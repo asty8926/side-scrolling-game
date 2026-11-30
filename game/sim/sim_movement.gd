@@ -22,7 +22,7 @@ static func step_fighter(world: SimWorld, f: SimFighter, history: InputHistory) 
 	var m: MovementParams = world.movement
 	var room: RoomLayout = world.room
 	var window: int = world.input_settings.double_tap_window_ticks
-	var attacking: bool = f.is_in_move() or f.is_in_hitstun()
+	var attacking: bool = f.is_in_move() or f.is_incapacitated()
 	var held: int = 0 if attacking else history.held_now()
 	var pressed: int = 0 if attacking else history.pressed_ago(0)
 	var dir: int = 0
@@ -83,7 +83,10 @@ static func step_fighter(world: SimWorld, f: SimFighter, history: InputHistory) 
 		return
 
 	# Gravity, then vertical move with one-way landing.
-	f.vy = maxi(f.vy - m.gravity, -m.max_fall_speed)
+	var gravity: int = m.gravity
+	if f.down_state == SimFighter.DOWN_FALLING and f.character < world.characters.size():
+		gravity = world.characters[f.character].down_fall_gravity
+	f.vy = maxi(f.vy - gravity, -m.max_fall_speed)
 	var old_y: int = f.y
 	var new_y: int = f.y + f.vy
 	# Platforms are ignored on every tick the drop timer is running, including

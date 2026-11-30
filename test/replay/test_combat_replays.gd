@@ -28,10 +28,10 @@ func test_zzzz_mashed_hits_four_times_at_expected_ticks() -> void:
 	# Each landed hit adds 2 ticks of hit-stop, so later hits land later than
 	# the raw cancel windows (5, 13, 22, 33 without hit-stop).
 	var expected: PackedStringArray = PackedStringArray([
-		"5:hit:1:2:ranger_z1:damage=163:kd=15",
-		"15:hit:1:2:ranger_z2:damage=201:kd=15",
-		"26:hit:1:2:ranger_z3:damage=249:kd=20",
-		"39:hit:1:2:ranger_z4:damage=339:kd=40",
+		"5:hit:1:2:ranger_z1:damage=163:kd=7",
+		"15:hit:1:2:ranger_z2:damage=201:kd=7",
+		"26:hit:1:2:ranger_z3:damage=249:kd=7",
+		"39:hit:1:2:ranger_z4:damage=339:kd=0",
 	])
 	assert_eq(hits, expected, "early presses are buffered into each cancel window")
 

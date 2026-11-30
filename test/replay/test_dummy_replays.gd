@@ -17,21 +17,20 @@ func _zzzz() -> ReplayRunner.Result:
 	return result
 
 
-func test_zzzz_on_the_dummy_counts_four_and_sums_kd() -> void:
+func test_zzzz_on_the_dummy_counts_four_and_the_fourth_knocks_down() -> void:
 	var result: ReplayRunner.Result = _zzzz()
 	var dummy: SimFighter = _dummy(result)
 	assert_eq(events_of(result, "hit").size(), 4)
 	var moves: MoveSet = (load(SimSetup.RANGER) as CharacterData).moveset
-	var kd_sum: int = 0
 	var damage_sum: int = 0
 	for move_id: StringName in [&"ranger_z1", &"ranger_z2", &"ranger_z3", &"ranger_z4"]:
-		var move: MoveData = moves.moves[moves.index_of(move_id)]
-		kd_sum += move.kd
-		damage_sum += move.damage_percent  # ranger attack = 100
+		damage_sum += moves.moves[moves.index_of(move_id)].damage_percent  # ranger attack = 100
+	assert_eq(moves.moves[moves.index_of(&"ranger_z4")].hit_type, MoveData.HitType.KNOCKDOWN, "ZZZZ is type KD (ElWiki)")
 	assert_eq(dummy.combo, 4, "combo counter 4: still in hitstun between the hits")
-	assert_eq(dummy.kd, kd_sum, "KD = sum of the 4 kicks' KD")
+	assert_eq(events_of(result, "knockdown").size(), 1, "the 4th kick knocks down")
+	assert_true(dummy.is_down(), "lying down (or getting up) after ZZZZ")
+	assert_eq(dummy.kd, 0, "a knockdown resets the gauge")
 	assert_eq(dummy.hp, (load(SimSetup.DUMMY) as CharacterData).max_hp - damage_sum)
-	assert_gt(dummy.hitstun, 0, "in hitstun after the last kick")
 	assert_eq(dummy.last_damage, 339)
 
 

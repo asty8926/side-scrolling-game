@@ -13,7 +13,7 @@ extends RefCounted
 
 ## Snapshot header. Bump SNAPSHOT_VERSION whenever the field list changes.
 const SNAPSHOT_MAGIC: int = 0x57534D53  # "SMSW"
-const SNAPSHOT_VERSION: int = 10
+const SNAPSHOT_VERSION: int = 11
 ## Players a world accepts input from (party of up to 4).
 const MAX_PLAYERS: int = 4
 ## Most fighters (players + dummies/mobs) a world and its snapshot hold.
@@ -133,6 +133,11 @@ func reset_dummies() -> void:
 			continue
 		fighter.hp = characters[fighter.character].max_hp
 		fighter.kd = 0
+		fighter.kd_bonus = 0
+		fighter.kd_bonus_ticks = 0
+		fighter.down_state = SimFighter.STANDING
+		fighter.down_ticks = 0
+		fighter.invuln_ticks = 0
 		fighter.hitstun = 0
 		fighter.combo = 0
 		fighter.last_damage = 0
@@ -287,7 +292,7 @@ func step(inputs: Array[InputFrame]) -> void:
 			if move != null:
 				SimCombat.try_dash_cancel(self, fighter, history, move, false)
 			var window: int = input_settings.double_tap_window_ticks
-			var attacking: bool = fighter.is_in_move() or fighter.is_in_hitstun()
+			var attacking: bool = fighter.is_in_move() or fighter.is_incapacitated()
 			var held: int = 0 if attacking else history.held_now()
 			var pressed: int = history.pressed_ago(0)
 			var dir: int = 0

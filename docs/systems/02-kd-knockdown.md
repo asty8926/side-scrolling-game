@@ -91,16 +91,36 @@ KD is what turns mashing into a puzzle: the player must spend the gauge wisely a
 ## What our version must do (acceptance criteria)
 
 - [ ] Every combat entity has `kd: f32/fixed` (current) and `kd_cap` (base PvE 130 equivalent, in data). Visible in a debug overlay above each entity at all times (number + bar).
-- [ ] Each hit definition has `kd_value` (can be negative), `hit_type` ∈ {normal, launch(LA/LA1/LA2/LA3), pass, knockdown, reset}.
-- [ ] Rule 1: a `knockdown` hit always knocks down. Rule 2: any hit that lands when `kd >= kd_cap` knocks down. After a cap-induced knockdown, `kd = 0`.
-- [ ] Launch hits apply a **temporary cap extension** (data: `+34%`, decay curve) rather than reducing KD, matching the S4 description; parameters in data so we can also emulate "classic" behavior.
-- [ ] Knocked-down state: target falls (faster if airborne), lies down for `down_time`, then gets up with `getup_invuln` ticks (our numbers; Elsword's unknown). Optional recovery attack on getup.
-- [ ] Damage taken while down is multiplied by `down_damage_mult` (< 1, data). PvE "reduced damage while on the ground" per wiki; exact value unknown.
-- [ ] KD decays toward 0 when the target isn't hit for `kd_decay_delay` ticks (**our assumption**; Elsword decay outside launches is not documented). Must be data-toggleable.
+- [x] Each hit definition has `kd` (can be negative) and `hit_type` ∈ {NORMAL, KNOCKDOWN, LAUNCH} (`MoveData`). Pass stays a move property (#61); reset (R) is not used by any base-Rena move yet.
+- [x] Rule 1: a `knockdown` hit always knocks down. Rule 2: any hit that lands when `kd >= kd_cap` knocks down. After any knockdown, `kd = 0` [ours: the wiki only says so for cap knockdowns].
+- [x] Launch hits apply a **temporary cap extension** (`launch_cap_bonus_pct` 34, fading linearly over `launch_bonus_ticks` 1800 = 30 s) rather than reducing KD.
+- [x] Knocked-down state: target falls (faster if airborne, `down_fall_gravity`), lies down for `down_ticks`, gets up for `getup_ticks` (invulnerable), then keeps `getup_invuln_ticks` of invulnerability. Recovery attack on getup: later.
+- [x] Damage taken while down is `down_damage_pct` (50) of normal, with no hitstun or KD. PvE "reduced damage while on the ground" per wiki; exact value unknown.
+- [x] KD decays toward 0 by `kd_recovery_per_tick` once out of hitstun (**our assumption**; 0 turns it off).
 - [ ] **Super Armor** flag per frame on moves; super-armored targets take damage but no hitstun, no KD.
 - [ ] **Stoic threshold** per monster type in data (hits, super-armor duration, push-back knockdown radius).
-- [ ] Unit tests: (a) 18 hits of 7 KD → 19th hit knocks down at cap 130; (b) launch extends cap; (c) reset move at cap sets 0; (d) knockdown hit always KDs.
+- [x] Unit tests (`test/replay/test_kd_knockdown.gd`): (a) 18 hits of 7 fit, the 19th crosses the cap and the 20th (landing at 133) knocks down; (b) launch extends cap and fades; (d) knockdown hit always KDs; plus down/get-up timings, half damage while down, airborne knockdown, invulnerable get-up. (c) reset: no base-Rena move uses it yet.
 - [ ] Mana Break: **later milestone** (M2+), needed mainly when monsters can juggle the player.
+
+## Our values (M1, `CharacterData` and `MoveData`)
+
+| Value | Ours | Tag |
+|---|---|---|
+| `kd_cap` | 130 | [doc] PvE |
+| `launch_cap_bonus_pct` / `launch_bonus_ticks` | 34% / 1800 ticks (30 s), linear fade | [doc] amount; [ours] curve |
+| `down_ticks` (lying) | 48 (0.8 s) | [est] |
+| `getup_ticks` (invulnerable, cannot act) | 24 (0.4 s) | [est] |
+| `getup_invuln_ticks` (can act) | 30 (0.5 s) | [ours] |
+| `down_damage_pct` | 50% | [ours] |
+| `down_fall_gravity` | 30 sub/tick² (normal 18) | [ours] |
+| `kd_recovery_per_tick` (out of hitstun) | 1 | [ours] |
+| Rena `Z`, `ZZ`, `ZZZ` | 7 each | [est] from Elsword's 6.6-7.3 (Rena's numbers are blank) |
+| Rena `ZZZZ`, `XXXX` | KNOCKDOWN | [doc] type KD |
+| Rena `X`, `XX` | 7 each; `XXX` 4 per arrow (two arrows) | [est] Elsword 7.4 |
+| Rena `>>Z` / `>>ZX` | 9 / 9 | [est] Elsword `>>Z` 9.2 |
+| Rena `>>ZZ` | LAUNCH, 0 KD | [doc] type LA; the physical launch arc comes with hit reactions |
+
+With these, `WWW<<>` at human speed loops 6 times (18 kicks, 126 KD) with the dummy in hitstun the whole time; the 19th kick crosses the cap and the 20th knocks down (`test_www_turn_loop_five_times_without_knockdown_then_the_cap_forces_it`).
 
 ## Open questions
 

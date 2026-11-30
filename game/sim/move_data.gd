@@ -11,6 +11,15 @@ extends Resource
 
 ## Which attack button starts this move.
 enum AttackButton { Z, X }
+## What a hit does to the target's KD gauge (ElWiki Knockdown legend).
+enum HitType {
+	## Adds `kd` to the gauge; knocks down only when the gauge was already at the cap.
+	NORMAL,
+	## Always knocks down (ElWiki type KD, e.g. Rena's `ZZZZ`, `XXXX`).
+	KNOCKDOWN,
+	## Adds `kd` and raises the cap for a while instead (ElWiki LA: +34%, decaying).
+	LAUNCH,
+}
 ## Most hitboxes per move, so hit keys (hitboxes x fighters) always fit a snapshot.
 const MAX_HITBOXES: int = SimFighter.MAX_HIT_KEYS / SimWorld.MAX_FIGHTERS
 ## Most projectiles one move fires. # proposal, tune
@@ -46,8 +55,11 @@ enum Start {
 @export_range(0, 2000, 1, "suffix:%") var damage_percent: int = 100
 ## Ticks the target stays in hitstun after this hit. # proposal, tune
 @export_range(0, 180, 1, "suffix:ticks") var hitstun_ticks: int = 30
-## KD (knockdown) gauge added per hit. # proposal, tune
-@export_range(0, 200, 1) var kd: int = 10
+## KD (knockdown) gauge added per hit; negative values reduce it (ElWiki
+## Kick: -20). Elsword basic hits are 6.6-7.4 [doc]. # proposal, tune
+@export_range(-200, 200, 1) var kd: int = 7
+## How the hit treats the KD gauge (normal, always knock down, launch).
+@export var hit_type: HitType = HitType.NORMAL
 ## Sub-units the target is pushed away per hit. # proposal, tune
 @export_range(0, 2000, 10, "suffix:sub") var pushback: int = 60
 ## Ticks both attacker and target pause after a hit (tick-based, not
@@ -120,8 +132,8 @@ func validate() -> Array[String]:
 		problems.append("id is empty")
 	if active < 1 or startup < 0 or recovery < 0:
 		problems.append("startup and recovery must be >= 0, active >= 1")
-	if hitstun_ticks < 0 or kd < 0 or damage_percent < 0 or pushback < 0 or hitstop_ticks < 0:
-		problems.append("damage_percent, hitstun_ticks, kd, pushback and hitstop_ticks must be >= 0")
+	if hitstun_ticks < 0 or damage_percent < 0 or pushback < 0 or hitstop_ticks < 0:
+		problems.append("damage_percent, hitstun_ticks, pushback and hitstop_ticks must be >= 0")
 	if hitboxes.size() > MAX_HITBOXES:
 		problems.append("%d hitboxes, at most %d per move" % [hitboxes.size(), MAX_HITBOXES])
 	for i: int in hitboxes.size():

@@ -8,9 +8,32 @@ extends Resource
 ## Damage of a 100% hit. # proposal, tune
 @export_range(0, 100000, 1) var attack: int = 100
 @export var hurtbox: HurtboxData
-## KD lost per tick once out of hitstun (placeholder rule until the M1 KD
-## system, docs/systems/02-kd-knockdown.md). # proposal, tune
+@export_group("Knockdown (docs/systems/02-kd-knockdown.md)")
+## KD lost per tick once out of hitstun (Elsword's decay outside launches is
+## not documented). # ours
 @export_range(0, 100, 1, "suffix:/tick") var kd_recovery_per_tick: int = 1
+## A hit that lands while the gauge is at or above this knocks down.
+## ElWiki: PvE 130, PvP 100 [doc].
+@export_range(1, 1000, 1) var kd_cap: int = 130
+## A launch raises the cap by this percent of kd_cap. ElWiki S4: +34% [doc].
+@export_range(0, 200, 1, "suffix:%") var launch_cap_bonus_pct: int = 34
+## The launch bonus fades linearly to 0 over this many ticks. ElWiki PvE:
+## "for the next 30 seconds" [doc]; the exact curve is unclear.
+@export_range(1, 7200, 1, "suffix:ticks") var launch_bonus_ticks: int = 1800
+## Ticks lying on the ground after a knockdown, before getting up. [est]
+@export_range(1, 600, 1, "suffix:ticks") var down_ticks: int = 48
+## Ticks of the get-up: invulnerable and unable to act. [est]
+@export_range(0, 300, 1, "suffix:ticks") var getup_ticks: int = 24
+## Extra invulnerable ticks once standing again (can act). Elsword's value is
+## not documented. # ours
+@export_range(0, 300, 1, "suffix:ticks") var getup_invuln_ticks: int = 30
+## Percent of damage taken by hits on a knocked-down target (ElWiki: PvE
+## "reduced damage while the enemy is on the ground"; value unknown). # ours
+@export_range(0, 100, 1, "suffix:%") var down_damage_pct: int = 50
+## Gravity while falling after a knockdown in the air ("will fall more
+## quickly", ElWiki). # ours
+@export_range(1, 200, 1, "suffix:sub/tick²") var down_fall_gravity: int = 30
+@export_group("")
 ## Null for characters that do not attack (the training dummy).
 @export var moveset: MoveSet
 
@@ -27,6 +50,12 @@ func validate() -> Array[String]:
 		problems.append_array(hurtbox.validate())
 	if kd_recovery_per_tick < 0:
 		problems.append("kd_recovery_per_tick must be >= 0 (0 = KD never wears off)")
+	if kd_cap < 1 or launch_cap_bonus_pct < 0 or launch_bonus_ticks < 1:
+		problems.append("kd_cap and launch_bonus_ticks must be >= 1, launch_cap_bonus_pct >= 0")
+	if down_ticks < 1 or getup_ticks < 0 or getup_invuln_ticks < 0 or down_fall_gravity < 1:
+		problems.append("down_ticks and down_fall_gravity must be >= 1, getup ticks >= 0")
+	if down_damage_pct < 0 or down_damage_pct > 100:
+		problems.append("down_damage_pct must be in [0, 100]")
 	if moveset != null:
 		problems.append_array(moveset.validate())
 	return problems
