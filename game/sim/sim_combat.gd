@@ -129,6 +129,9 @@ static func _tick_knockdown(world: SimWorld, f: SimFighter, data: CharacterData)
 			f.kd_bonus = 0
 	if f.invuln_ticks > 0:
 		f.invuln_ticks -= 1
+	if (f.down_state == SimFighter.DOWN_LYING or f.down_state == SimFighter.GETTING_UP) and not SimMovement.has_support(world, f):
+		# Pushed off a ledge last tick: fall before any get-up can finish.
+		SimMovement.lose_support(f)
 	match f.down_state:
 		SimFighter.DOWN_FALLING:
 			if f.is_grounded():

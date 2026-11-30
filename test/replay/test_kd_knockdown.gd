@@ -324,3 +324,24 @@ func test_www_turn_loop_at_fixed_frames_keeps_the_dummy_up_then_the_cap_forces_a
 	_play_fixed(world, [[Z, 1], [0, 9]] as Array[Array])
 	assert_eq(_hits, 20)
 	assert_eq(dummy.down_state, SimFighter.DOWN_LYING, "the 20th kick knocks down")
+
+
+func test_a_fighter_pushed_off_a_ledge_on_its_last_get_up_tick_falls_instead_of_standing() -> void:
+	var world: SimWorld = _world()
+	var dummy: SimFighter = _dummy(world)
+	var data: CharacterData = world.characters[dummy.character]
+	var platform: RoomPlatform = world.room.platforms[0]
+	dummy.ground = 0
+	dummy.x = platform.right() + world.movement.half_width + 100
+	dummy.y = 1700
+	dummy.down_state = SimFighter.GETTING_UP
+	dummy.down_ticks = 1
+	world.step([InputFrame.from_held(0, 0, 0)] as Array[InputFrame])
+	assert_eq(dummy.down_state, SimFighter.DOWN_FALLING, "no get-up in the air")
+	for _i: int in 60:
+		if dummy.is_grounded():
+			break
+		world.step([InputFrame.from_held(0, 0, 0)] as Array[InputFrame])
+	world.step([InputFrame.from_held(0, 0, 0)] as Array[InputFrame])
+	assert_eq(dummy.down_state, SimFighter.DOWN_LYING, "lies down again on landing")
+	assert_gte(dummy.down_ticks, data.down_ticks - 1, "with the full lying timer")
