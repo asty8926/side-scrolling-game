@@ -115,7 +115,9 @@ enum Start {
 @export_group("Air")
 ## Ends when the fighter lands (air attacks).
 @export var ends_on_landing: bool = false
-## Move started on landing instead (the `↑↑Z` shockwave), or empty.
+## Move started on landing instead (the `↑↑Z` shockwave), or empty. A move
+## with a land_move holds its last active tick while airborne, so any fall
+## height ends in the landing move.
 @export var land_move: StringName = &""
 ## Forward speed set when the move starts in the air; -1 keeps the current
 ## speed (air attacks keep their momentum). # ours

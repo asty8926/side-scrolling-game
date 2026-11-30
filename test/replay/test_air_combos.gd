@@ -124,3 +124,30 @@ func test_a_launched_target_can_be_juggled_with_jump_z() -> void:
 	assert_eq(_started, PackedStringArray(["ranger_air_z"]))
 	assert_eq(hits, 1, "the air kick catches the launched dummy")
 	assert_eq(dummy.juggle, 1, "one air hit in this juggle")
+
+
+func test_a_dive_from_far_up_still_ends_in_the_shockwave() -> void:
+	# CodeRabbit #94: a dive from above a tier-3 jump outlasted the move's 31
+	# ticks and lost its landing shockwave. It now holds its last active tick.
+	var world: SimWorld = _open()
+	var ranger: SimFighter = world.fighters[0]
+	_play(world, [[U, 1], [0, 10], [U, 1], [0, 4]])
+	ranger.y = 30000  # far higher than any reachable jump: the longest fall
+	_play(world, [[Z, 1], [0, 240]])
+	assert_eq(_started, PackedStringArray(["ranger_double_z", "ranger_double_z_land"]))
+	assert_true(ranger.is_grounded())
+
+
+func test_the_dive_hold_is_on_its_last_active_tick() -> void:
+	var world: SimWorld = _open()
+	var ranger: SimFighter = world.fighters[0]
+	_play(world, [[U, 1], [0, 10], [U, 1], [0, 4]])
+	ranger.y = 30000  # a long fall: well past the move's 31 ticks
+	_play(world, [[Z, 1], [0, 34]])
+	var dive: MoveData = SimCombat.current_move(world, ranger)
+	assert_eq(dive.id, &"ranger_double_z", "still diving after 35 ticks")
+	# Between ticks move_tick is one past the tick just simulated: the last
+	# active tick is replayed (hitbox checked) on every airborne tick.
+	assert_eq(ranger.move_tick, dive.startup + dive.active, "held on the last active tick")
+	_play(world, [[0, 5]])
+	assert_eq(ranger.move_tick, dive.startup + dive.active, "still held five ticks later")
