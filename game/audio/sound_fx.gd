@@ -37,12 +37,24 @@ func _ready() -> void:
 	driver.ticked.connect(_on_ticked)
 
 
-## Sets and saves the volume (0..100).
+## Sets and saves the volume (0..100). Sounds already playing follow it
+## (Off stops them).
 func set_volume(level: int) -> void:
 	volume = clampi(level, 0, 100)
+	for voice: AudioStreamPlayer in _voices:
+		if volume <= 0:
+			voice.stop()
+		else:
+			voice.volume_db = _volume_db()
 	var settings: GameSettings = GameSettings.load_from(settings_path)
 	settings.volume = volume
-	settings.save_to(settings_path)
+	var err: Error = settings.save_to(settings_path)
+	if err != OK:
+		push_error("SoundFx: could not save the volume to %s (%s)" % [settings_path, error_string(err)])
+
+
+func _volume_db() -> float:
+	return linear_to_db(float(volume) / 100.0)
 
 
 func _on_ticked(tick: int) -> void:
@@ -100,5 +112,5 @@ func play(sound: StringName, pitch: float = 1.0) -> void:
 	_next_voice = (_next_voice + 1) % _voices.size()
 	voice.stream = _bank[sound]
 	voice.pitch_scale = pitch
-	voice.volume_db = linear_to_db(float(volume) / 100.0)
+	voice.volume_db = _volume_db()
 	voice.play()
