@@ -16,7 +16,7 @@
 [ext_resource type="Script" uid="uid://cdd5twjj3h8np" path="res://game/view/display_mode.gd" id="12_display"]
 [ext_resource type="Script" uid="uid://culjax8cyho0f" path="res://game/view/combat_fx.gd" id="13_fx"]
 [ext_resource type="Script" uid="uid://dn4v6yt64n3qk" path="res://game/view/training_hud.gd" id="14_hud"]
-[ext_resource type="Script" path="res://game/ui/pause_menu.gd" id="15_pause"]
+[ext_resource type="Script" uid="uid://c2l1xt0xav7ft" path="res://game/ui/pause_menu.gd" id="15_pause"]
 [ext_resource type="Resource" uid="uid://ca3pskopkg48x" path="res://data/view/side_camera.tres" id="11_cam"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_material"]
