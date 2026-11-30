@@ -13,7 +13,7 @@ extends RefCounted
 
 ## Snapshot header. Bump SNAPSHOT_VERSION whenever the field list changes.
 const SNAPSHOT_MAGIC: int = 0x57534D53  # "SMSW"
-const SNAPSHOT_VERSION: int = 11
+const SNAPSHOT_VERSION: int = 12
 ## Players a world accepts input from (party of up to 4).
 const MAX_PLAYERS: int = 4
 ## Most fighters (players + dummies/mobs) a world and its snapshot hold.
@@ -138,6 +138,7 @@ func reset_dummies() -> void:
 		fighter.down_state = SimFighter.STANDING
 		fighter.down_ticks = 0
 		fighter.invuln_ticks = 0
+		fighter.juggle = 0
 		fighter.hitstun = 0
 		fighter.combo = 0
 		fighter.last_damage = 0

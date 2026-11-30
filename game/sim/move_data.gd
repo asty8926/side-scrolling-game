@@ -69,6 +69,15 @@ enum Start {
 @export_range(0, 30, 1, "suffix:ticks") var hitstop_ticks: int = 2
 ## Brief view-only camera shake when this move hits. # ours
 @export var camera_shake: bool = false
+## Upward speed given to the target (launch / knock-up / knocked-away hop).
+## 0 keeps a grounded target on the ground. # ours
+@export_range(0, 600, 1, "suffix:sub/tick") var launch_vy: int = 0
+## Horizontal speed away from the attacker while the target is airborne
+## after this hit (launch, knock-away, air knock-back). # ours
+@export_range(0, 600, 1, "suffix:sub/tick") var launch_vx: int = 0
+## Upward pop when this hit catches an airborne target (air juggle), before
+## the target's juggle decay. # ours
+@export_range(0, 600, 1, "suffix:sub/tick") var air_pop_vy: int = 90
 
 @export_group("String")
 ## Moves this one can cancel into (next nodes of the string).

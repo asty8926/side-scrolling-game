@@ -333,3 +333,27 @@ func test_zzzz_from_the_keyboard_knocks_the_dummy_down() -> void:
 		knocked = knocked or driver.world.fighters[1].is_down()
 	assert_eq(started, PackedStringArray(["ranger_z1", "ranger_z2", "ranger_z3", "ranger_z4"]))
 	assert_true(knocked or driver.world.fighters[1].is_down(), "the 4th kick (type KD) knocks the dummy down")
+
+
+func test_dash_zz_from_the_keyboard_launches_the_dummy() -> void:
+	var driver: SimDriver = _driver(&"training")
+	await get_tree().process_frame
+	var started: PackedStringArray = PackedStringArray()
+	var world: SimWorld = driver.world
+	world.fighters[0].x = world.fighters[1].x - 2400
+	await _tap(driver, KEY_RIGHT, 1, started)
+	_key(KEY_RIGHT, true)
+	await get_tree().process_frame
+	for _i: int in 3:
+		driver.step_once()
+	await _tap(driver, KEY_Z, 6, started)
+	_key(KEY_RIGHT, false)
+	var lifted: int = 0
+	for _round: int in 3:
+		await _tap(driver, KEY_Z, 6, started)
+		for _i: int in 6:
+			driver.step_once()
+			_collect_starts(world, started)
+			lifted = maxi(lifted, world.fighters[1].y)
+	assert_has(started, "ranger_dash_zz", ">>ZZ played: %s" % [started])
+	assert_gt(lifted, 600, "the dummy was launched into the air")

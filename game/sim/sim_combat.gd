@@ -231,7 +231,9 @@ static func apply_motion(world: SimWorld, f: SimFighter) -> void:
 	# Hitstun ticks down here, after this tick's attack and movement checks,
 	# so both stay blocked for the same ticks.
 	f.stunned_this_tick = f.hitstun > 0
-	if f.hitstun > 0:
+	# Airborne hitstun holds until landing: a launched or juggled target stays
+	# helpless in the air (Elsword air combos).
+	if f.hitstun > 0 and (f.is_grounded() or f.hitstun > 1):
 		f.hitstun -= 1
 	var move: MoveData = current_move(world, f)
 	if move == null:
@@ -609,13 +611,14 @@ static func _take_hit(world: SimWorld, dir: int, target: SimFighter, move: MoveD
 		return
 	var data: CharacterData = world.characters[target.character]
 	if move.hit_type == MoveData.HitType.KNOCKDOWN or target.kd >= kd_limit(data, target):
-		_knock_down(world, target)
+		_knock_down(world, target, move, dir)
 	else:
 		target.hitstun = move.hitstun_ticks
 		target.kd = maxi(0, target.kd + move.kd)
 		if move.hit_type == MoveData.HitType.LAUNCH:
 			target.kd_bonus = data.kd_cap * data.launch_cap_bonus_pct / 100
 			target.kd_bonus_ticks = data.launch_bonus_ticks
+		_react(target, data, move, dir)
 	target.move = SimFighter.NO_MOVE
 	target.move_tick = 0
 	target.hit_keys.clear()
@@ -630,14 +633,40 @@ static func _take_hit(world: SimWorld, dir: int, target: SimFighter, move: MoveD
 	target.x = clampi(target.x + move.pushback * dir, world.room.left + m.half_width, world.room.right - m.half_width)
 
 
+## Body reaction to a hit that did not knock down: a launch (launch_vy)
+## lifts a grounded target; an airborne target is popped up again by
+## air_pop_vy, less on every air hit of the same juggle (juggle decay), and
+## pushed away by launch_vx.
+static func _react(target: SimFighter, data: CharacterData, move: MoveData, dir: int) -> void:
+	if target.is_grounded():
+		if move.launch_vy <= 0:
+			return
+		target.ground = SimFighter.IN_AIR
+		target.vy = move.launch_vy
+		target.vx = move.launch_vx * dir
+		target.juggle = 0
+		return
+	var pop: int = maxi(move.launch_vy, move.air_pop_vy * maxi(0, 100 - target.juggle * data.juggle_decay_pct) / 100)
+	if pop > 0:
+		target.vy = maxi(target.vy, pop)
+	target.vx = move.launch_vx * dir
+	target.juggle += 1
+
+
 ## Knockdown (ElWiki): a KD-type hit, or any hit at the cap. The gauge and
-## the launch bonus reset; the target falls (fast) or lies down at once.
-static func _knock_down(world: SimWorld, target: SimFighter) -> void:
+## the launch bonus reset. With launch_vy the target is knocked away in a
+## hop; otherwise it falls (fast) or lies down at once.
+static func _knock_down(world: SimWorld, target: SimFighter, move: MoveData, dir: int) -> void:
 	target.kd = 0
 	target.kd_bonus = 0
 	target.kd_bonus_ticks = 0
 	target.hitstun = 0
-	if target.is_grounded():
+	if move.launch_vy > 0:
+		target.ground = SimFighter.IN_AIR
+		target.vy = move.launch_vy
+		target.vx = move.launch_vx * dir
+		target.down_state = SimFighter.DOWN_FALLING
+	elif target.is_grounded():
 		var data: CharacterData = world.characters[target.character]
 		target.down_state = SimFighter.DOWN_LYING
 		target.down_ticks = data.down_ticks
