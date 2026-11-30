@@ -17,6 +17,11 @@ signal stepped(frames: Array[InputFrame])
 @export var setup: StringName = &"test_room"
 
 var world: SimWorld = SimWorld.new(1)
+## Setup picked from the pause menu; survives the scene reload that applies it.
+static var setup_override: StringName = &""
+## change_setup reloads the scene (so views match the new world). Tests turn
+## this off and get the new world in place instead.
+var reload_on_change: bool = true
 ## Debug: when true the sim does not advance (F2); F3 steps one tick.
 var paused: bool = false
 ## Set by the pause menu: no ticks, and F2/F3/F4 are ignored, whatever the
@@ -37,6 +42,12 @@ var _sampler: InputSampler
 func _ready() -> void:
 	if Engine.physics_ticks_per_second != SimUnits.TICKS_PER_SECOND:
 		push_error("SimDriver: physics_ticks_per_second is %d, the sim expects %d" % [Engine.physics_ticks_per_second, SimUnits.TICKS_PER_SECOND])
+	# `godot --path . -- --setup=dungeon` starts in another room.
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--setup=") and setup_override == &"":
+			setup_override = StringName(arg.trim_prefix("--setup="))
+	if setup_override != &"" and SimSetup.has_setup(setup_override):
+		setup = setup_override
 	var created: SimWorld = SimSetup.create(setup, world_seed)
 	if created == null:
 		set_physics_process(false)
@@ -76,6 +87,32 @@ func _physics_process(_delta: float) -> void:
 		return
 	_step_requested = false
 	step_once()
+
+
+## Deferred scene reload for change_setup; a failed reload is reported, not
+## silently dropped (the current room then keeps running).
+func _reload_scene() -> void:
+	if not is_inside_tree():
+		return
+	var err: Error = get_tree().reload_current_scene()
+	if err != OK:
+		push_error("SimDriver.change_setup: could not reload the scene for '%s' (%s)" % [setup_override, error_string(err)])
+
+
+## Switches to another SimSetup (pause menu: training arena or the dungeon,
+## or a restart after a stage clear).
+func change_setup(next: StringName) -> void:
+	if not SimSetup.has_setup(next):
+		push_error("SimDriver.change_setup: unknown setup '%s'" % next)
+		return
+	setup_override = next
+	if reload_on_change and is_inside_tree():
+		_reload_scene.call_deferred()
+		return
+	var created: SimWorld = SimSetup.create(next, world_seed)
+	if created != null:
+		setup = next
+		world = created
 
 
 ## Interpolation fraction for views: 1.0 (hold the last tick) while no ticks

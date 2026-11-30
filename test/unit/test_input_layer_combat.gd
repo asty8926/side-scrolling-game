@@ -426,3 +426,24 @@ func test_rail_stinger_from_the_keyboard_skill_key() -> void:
 	await _tap(driver, KEY_A, 2, started)
 	assert_eq(started, PackedStringArray(["ranger_rail_stinger"]), "physical A (Q on AZERTY) is skill 1")
 	assert_lt(driver.world.fighters[0].mp_points(), 10, "100 MP spent")
+
+
+func test_walking_into_the_open_dungeon_gate_from_the_keyboard() -> void:
+	var driver: SimDriver = _driver(&"dungeon")
+	await get_tree().process_frame
+	var world: SimWorld = driver.world
+	for f: SimFighter in world.fighters:
+		if world.is_monster(f):
+			f.hp = 0
+			SimCombat._die(world, f, world.characters[f.character])
+	world.fighters[0].x = world.room.door_x - 3000
+	var entered: bool = false
+	_key(KEY_RIGHT, true)
+	await get_tree().process_frame
+	for _i: int in 120:
+		driver.step_once()
+		for event: SimEvent in world.events:
+			entered = entered or event.type == &"door_enter"
+	_key(KEY_RIGHT, false)
+	assert_true(entered, "holding physical → walks into the open gate")
+	SimDriver.setup_override = &""

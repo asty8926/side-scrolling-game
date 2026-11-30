@@ -49,7 +49,7 @@ func _build() -> void:
 	_built = true
 	var title: Label = get_node_or_null("Title") as Label
 	if title != null:
-		title.text = "Training Room"
+		title.text = room_title(driver.setup if driver != null else &"")
 		title.add_theme_font_size_override("font_size", 28)
 		title.add_theme_color_override("font_color", Color(0.93, 0.90, 0.82))
 		title.add_theme_color_override("font_outline_color", Color(0.08, 0.06, 0.04, 0.85))
@@ -294,6 +294,11 @@ static func skill_text(skill: MoveData, fighter: SimFighter) -> String:
 	if cooldown > 0:
 		text += "  -  %.1f s" % (float(cooldown) / 60.0)
 	return text
+
+
+## Top-left room name for a SimSetup.
+static func room_title(setup: StringName) -> String:
+	return "Dungeon  -  Stage 1" if setup == &"dungeon" else "Training Room"
 
 
 ## "KO" banner while the player is dead, with the respawn countdown.

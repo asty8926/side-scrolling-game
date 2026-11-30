@@ -75,6 +75,29 @@ From ElWiki Commands: jump = "up by a single platform in height... most dungeon 
 - [ ] Overall rank = rule on category letters (e.g. average of letter scores, capped by the worst category +2). Documented and unit-tested.
 - [ ] Co-op ready: per-player stats tracked by the simulation; party overall rank and per-player MVP.
 
+## First room with a gate (built)
+
+`dungeon` setup, `data/rooms/dungeon_1.tres`: a 36 m long room (−6000 to 30000 sub) with three platforms and four Phorus. All values are [ours].
+
+| Value | Ours |
+|---|---|
+| Room bounds | −6000 to 30000 sub, spawn −4000 |
+| Phorus | at 5000, 11000, 15000 and 21000 sub |
+| Gate | centered at 28500 sub, walk-in zone 1500 sub wide |
+| Monsters respawn | no (RoomLayout.monsters_respawn = false) |
+| Stage clear banner | 2.5 s, then the stage restarts |
+
+How it works:
+
+- The gate state is derived from the fighters, so it adds nothing to the snapshot. `SimWorld.door_open()` is true once no monster is left standing.
+- The death that clears the room raises a `door_open` event. A living player standing on the floor inside the open gate's zone raises `door_enter`.
+- The gate shows iron bars while it is shut and a pulsing blue glow once it opens. The banner reads "Monsters left: n", then "Gate open", then "STAGE CLEAR".
+- There is one stage so far, so clearing it restarts it. A second stage would replace the restart.
+- To get there: pause (Esc) and pick **Dungeon: stage 1**, or start with `godot --path . -- --setup=dungeon`. **Training room** in the same menu goes back.
+- Views for non-player fighters are now built per room by `FighterSpawner`: a MonsterView per monster, and a grey readout view for a dummy.
+
+Evidence: `docs/evidence/dungeon-stage-1.png`.
+
 ## Open questions
 
 1. Rank letters: confirm Asty's memory (S+, S, A, B, D...) vs SS/S+ naming; do we show F?

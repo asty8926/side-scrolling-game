@@ -1,11 +1,12 @@
-[gd_scene load_steps=22 format=3 uid="uid://ct4vh1ogesovc"]
+[gd_scene load_steps=23 format=3 uid="uid://ct4vh1ogesovc"]
 
 [ext_resource type="Script" uid="uid://dlr0ckqydok58" path="res://game/sim_driver.gd" id="1_driver"]
 [ext_resource type="Script" uid="uid://dmgaipp6eaeby" path="res://game/input/input_hint.gd" id="2_hint"]
 [ext_resource type="Script" uid="uid://b5qpvl7wrqr5d" path="res://game/debug/replay_recorder.gd" id="3_rec"]
 [ext_resource type="Script" uid="uid://eg077iqfrdmk" path="res://game/view/room_view.gd" id="4_room"]
 [ext_resource type="Script" uid="uid://c3qq16lyxiwcp" path="res://game/view/fighter_view.gd" id="5_fighter"]
-[ext_resource type="Script" uid="uid://bqdukwtqor8ay" path="res://game/view/monster_view.gd" id="5_monster"]
+[ext_resource type="Script" uid="uid://b3lo64qh7esxm" path="res://game/view/fighter_spawner.gd" id="5_spawner"]
+[ext_resource type="Script" uid="uid://c06452dfrsajk" path="res://game/ui/stage_banner.gd" id="16_stage"]
 [ext_resource type="Script" uid="uid://b3d8lbht3jx8o" path="res://game/debug/kd_gauge_view.gd" id="5_kd"]
 [ext_resource type="Script" uid="uid://bs5q1mojhfvt2" path="res://game/view/side_camera.gd" id="6_camera"]
 [ext_resource type="Script" uid="uid://x768xcox13cu" path="res://game/debug/rec_indicator.gd" id="7_rec_label"]
@@ -81,20 +82,9 @@ params = ExtResource("11_cam")
 script = ExtResource("5_fighter")
 driver = NodePath("../SimDriver")
 
-[node name="DummyView" type="Node3D" parent="." node_paths=PackedStringArray("driver")]
-script = ExtResource("5_fighter")
+[node name="Fighters" type="Node3D" parent="." node_paths=PackedStringArray("driver")]
+script = ExtResource("5_spawner")
 driver = NodePath("../SimDriver")
-fighter_index = 1
-show_readout = true
-body_color = Color(0.6, 0.6, 0.62, 1)
-nose_color = Color(0.3, 0.3, 0.32, 1)
-
-[node name="MonsterView" type="Node3D" parent="." node_paths=PackedStringArray("driver")]
-script = ExtResource("5_monster")
-driver = NodePath("../SimDriver")
-fighter_index = 2
-body_color = Color(0.95, 0.7, 0.25, 1)
-nose_color = Color(0.45, 0.25, 0.1, 1)
 
 [node name="KdGaugeView" type="Node3D" parent="." node_paths=PackedStringArray("driver")]
 script = ExtResource("5_kd")
@@ -178,3 +168,7 @@ script = ExtResource("12_display")
 script = ExtResource("15_pause")
 driver = NodePath("../SimDriver")
 display_mode = NodePath("../DisplayMode")
+
+[node name="StageBanner" type="CanvasLayer" parent="." node_paths=PackedStringArray("driver")]
+script = ExtResource("16_stage")
+driver = NodePath("../SimDriver")

@@ -20,6 +20,17 @@ extends Resource
 @export_range(50, 95, 1, "suffix:% of jump apex") var tier_percent: int = 85
 @export var platforms: Array[RoomPlatform] = []
 
+@export_group("Stage gate")
+## Dungeon rooms end at a gate that opens once every monster is dead
+## (docs/systems/09-dungeons.md). # ours
+@export var has_door: bool = false
+## Gate center x. # ours
+@export_range(-100000, 100000, 100, "suffix:sub") var door_x: int = 0
+## How wide the gate's walk-in zone is. # ours
+@export_range(300, 6000, 100, "suffix:sub") var door_width: int = 1500
+## Training rooms bring monsters back; dungeon rooms keep them dead so they can be cleared.
+@export var monsters_respawn: bool = true
+
 
 func tier_height(movement: MovementParams) -> int:
 	return movement.single_jump_height() * tier_percent / 100
@@ -36,6 +47,8 @@ func validate(movement: MovementParams) -> Array[String]:
 	var tier: int = tier_height(movement)
 	if tier <= 0:
 		problems.append("derived tier height is %d; raise jump_velocity or tier_percent" % tier)
+	if has_door and (door_x - door_width / 2 < left or door_x + door_width / 2 > right or door_width <= 0):
+		problems.append("the stage gate must fit inside the room")
 	for i: int in platforms.size():
 		var platform: RoomPlatform = platforms[i]
 		if platform == null:
