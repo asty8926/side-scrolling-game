@@ -82,3 +82,22 @@ func test_a_half_tilted_capsule_still_touches_the_floor() -> void:
 	# Lowest point of the rotated capsule: the bottom hemisphere's center sits
 	# `radius` up the body axis, so it is at radius*cos(angle) - radius + lift.
 	assert_almost_eq(body.position.y + radius * cos(angle) - radius, 0.0, 0.0001, "bottom on the floor, not above it")
+
+
+func test_the_floor_lift_handles_tilt_and_flinch_squash() -> void:
+	var r: float = 0.3
+	assert_almost_eq(FighterView.floor_lift(r, 0.0, 1.0, 1.0), 0.0, 0.0001, "upright: none")
+	assert_almost_eq(FighterView.floor_lift(r, PI * 0.5, 1.0, 1.0), r, 0.0001, "flat: one radius")
+	assert_almost_eq(FighterView.floor_lift(r, PI * 0.25, 1.0, 1.0), r * (1.0 - cos(PI * 0.25)), 0.0001)
+	# Squashed mid-tilt: sample the rotated, scaled bottom hemisphere and check
+	# its lowest point sits on the floor.
+	var sx: float = 1.05
+	var sy: float = 0.95
+	var angle: float = PI * 0.25
+	var lift: float = FighterView.floor_lift(r, angle, sx, sy)
+	var lowest: float = INF
+	for i: int in 721:
+		var t: float = TAU * float(i) / 720.0
+		var local: Vector2 = Vector2(r * sx * cos(t), r * sy + r * sy * sin(t))
+		lowest = minf(lowest, local.x * sin(angle) + local.y * cos(angle) + lift)
+	assert_almost_eq(lowest, 0.0, 0.0005, "the squashed capsule touches the floor")

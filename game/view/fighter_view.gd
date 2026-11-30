@@ -194,6 +194,15 @@ func _kd_limit(fighter: SimFighter) -> int:
 	return SimCombat.kd_limit(driver.world.characters[fighter.character], fighter)
 
 
+## How far to raise a body that pivots at its feet so its capsule (bottom
+## hemisphere `radius`, scaled by sx/sy, tilted by `angle`) just touches the
+## floor: one radius when flat and unscaled, 0 upright. View only.
+static func floor_lift(radius: float, angle: float, sx: float, sy: float) -> float:
+	var center_y: float = radius * sy * cos(angle)
+	var extent: float = sqrt(pow(radius * sx * sin(angle), 2.0) + pow(radius * sy * cos(angle), 2.0))
+	return extent - center_y
+
+
 ## View-only knockdown lean: 0 standing, 1 lying on the back (public for tests).
 func tilt_amount() -> float:
 	return _tilt
@@ -268,12 +277,9 @@ func _update_feel(delta: float) -> void:
 	# turns the body).
 	var lean: float = sin(_flinch * PI) * 0.18 * -float(_facing if _facing != 0 else 1)
 	_body.rotation.z = lean + _tilt * PI * 0.5
-	# The body pivots at the feet, so a tilted capsule's rounded bottom dips
-	# below the floor by radius * (1 - cos(angle)); lift it by exactly that
-	# (one radius when flat; view only).
-	_body.position.y = _body_radius * (1.0 - cos(_body.rotation.z))
 	var squash: float = _flinch * 0.1
 	_body.scale = Vector3(1.0 + squash, 1.0 - squash, 1.0 + squash)
+	_body.position.y = floor_lift(_body_radius, _body.rotation.z, _body.scale.x, _body.scale.y)
 	# Invulnerable (getting up and just after): blink.
 	if _invulnerable:
 		_blink_time += delta
