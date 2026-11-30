@@ -16,7 +16,6 @@ var _skill_labels: Array[Label] = []
 var _skill_panel: ColorRect
 ## Skill slot (0..3) -> ticks left on its red "not enough MP / cooling down" flash.
 var _denied_ticks: PackedInt32Array = PackedInt32Array([0, 0, 0, 0])
-## Key shown for each skill slot (physical keys, project.godot skill_1..4).
 const DENIED_FLASH_TICKS: int = 30
 var _enemy_panel: ColorRect
 var _enemy_fill: ColorRect
