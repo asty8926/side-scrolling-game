@@ -138,7 +138,9 @@ static func _tick_knockdown(world: SimWorld, f: SimFighter, data: CharacterData)
 				world.emit_event(&"down", f.id)
 		SimFighter.DOWN_LYING:
 			f.down_ticks -= 1
-			if f.down_ticks <= 0:
+			if f.down_ticks <= 0 and f.hp <= 0:
+				_die(world, f, data)
+			elif f.down_ticks <= 0:
 				f.down_state = SimFighter.GETTING_UP
 				f.down_ticks = data.getup_ticks
 				world.emit_event(&"getup", f.id)
@@ -148,6 +150,41 @@ static func _tick_knockdown(world: SimWorld, f: SimFighter, data: CharacterData)
 			f.down_ticks -= 1
 			if f.down_ticks <= 0:
 				_stand_up(world, f, data)
+		SimFighter.DEAD:
+			if data.respawn_ticks > 0:
+				f.down_ticks -= 1
+				if f.down_ticks <= 0:
+					_respawn(world, f, data)
+
+
+## HP 0 and done lying down: the fighter is gone until its respawn.
+static func _die(world: SimWorld, f: SimFighter, data: CharacterData) -> void:
+	f.down_state = SimFighter.DEAD
+	f.down_ticks = data.respawn_ticks
+	f.vx = 0
+	f.vy = 0
+	f.combo = 0
+	f.kd = 0
+	f.juggle = 0
+	world.emit_event(&"death", f.id)
+
+
+## Back at home with full HP, briefly invulnerable (like a get-up).
+static func _respawn(world: SimWorld, f: SimFighter, data: CharacterData) -> void:
+	f.hp = data.max_hp
+	f.x = f.home_x
+	f.y = world.room.floor_y if world.room != null else f.y
+	f.ground = SimFighter.ON_FLOOR
+	f.vx = 0
+	f.vy = 0
+	f.kd = 0
+	f.kd_bonus = 0
+	f.kd_bonus_ticks = 0
+	f.hitstun = 0
+	f.ai_ticks = 0
+	f.last_damage = 0
+	_stand_up(world, f, data)
+	world.emit_event(&"respawn", f.id)
 
 
 static func _stand_up(world: SimWorld, f: SimFighter, data: CharacterData) -> void:
@@ -455,7 +492,7 @@ static func separate(world: SimWorld) -> void:
 		for j: int in range(i + 1, world.fighters.size()):
 			var a: SimFighter = world.fighters[i]
 			var b: SimFighter = world.fighters[j]
-			if is_passing(world, a) or is_passing(world, b):
+			if is_passing(world, a) or is_passing(world, b) or a.is_dead() or b.is_dead():
 				continue
 			if absi(a.y - b.y) >= m.height:
 				continue
@@ -543,6 +580,9 @@ static func resolve_hits(world: SimWorld, f: SimFighter) -> void:
 			continue
 		for target: SimFighter in world.fighters:
 			if target.id == f.id or target.character >= world.characters.size() or not can_be_hit(target):
+				continue
+			if f.player == SimFighter.NO_PLAYER and target.player == SimFighter.NO_PLAYER:
+				# Monsters hit players only (not each other or the dummy).
 				continue
 			var hurtbox: HurtboxData = world.characters[target.character].hurtbox
 			var key: int = (index << 32) | target.id
@@ -692,7 +732,8 @@ static func _take_hit(world: SimWorld, dir: int, target: SimFighter, move: MoveD
 		# hitstun, KD or pushback; the down timer keeps running.
 		return
 	var data: CharacterData = world.characters[target.character]
-	if move.hit_type == MoveData.HitType.KNOCKDOWN or target.kd >= kd_limit(data, target):
+	# HP 0 always knocks down: the fighter dies once it has lain down.
+	if target.hp == 0 or move.hit_type == MoveData.HitType.KNOCKDOWN or target.kd >= kd_limit(data, target):
 		_knock_down(world, target, move, dir)
 	else:
 		target.hitstun = move.hitstun_ticks
@@ -908,6 +949,11 @@ static func _dash_command_dir(world: SimWorld, f: SimFighter, history: InputHist
 	if history.double_tap(InputFrame.LEFT, window):
 		return SimFighter.LEFT
 	return 0
+
+
+## The InputFrame button that starts `move` (Z or X).
+static func button_of(move: MoveData) -> int:
+	return _button(move)
 
 
 static func _button(move: MoveData) -> int:

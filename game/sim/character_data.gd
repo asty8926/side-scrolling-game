@@ -38,6 +38,26 @@ extends Resource
 @export_range(0, 100, 1, "suffix:%") var juggle_decay_pct: int = 12
 ## Extra gravity per air hit in one juggle (gravity scaling). # ours
 @export_range(0, 20, 1, "suffix:sub/tick²") var juggle_gravity_step: int = 1
+## Ticks from death (after lying down) to the respawn at home; 0 = stays
+## dead until the debug reset (F4). # ours
+@export_range(0, 36000, 1, "suffix:ticks") var respawn_ticks: int = 0
+@export_group("Monster AI (SimAI)")
+## NONE: no AI (the player, the training dummy). WALKER: walks up to the
+## nearest player, then attacks with `ai_attack_move` when in range.
+enum AiKind { NONE, WALKER }
+@export var ai: AiKind = AiKind.NONE
+## Own walk speed (0 = the shared MovementParams.walk_speed). # ours
+@export_range(0, 2000, 1, "suffix:sub/tick") var walk_speed: int = 0
+## Notices a player this close (horizontal distance). # ours
+@export_range(0, 50000, 100, "suffix:sub") var ai_aggro_range: int = 7000
+## Starts its attack when the player is this close. # ours
+@export_range(0, 10000, 50, "suffix:sub") var ai_attack_range: int = 900
+## Stops walking this close (so it does not walk through the player). # ours
+@export_range(0, 10000, 50, "suffix:sub") var ai_stop_range: int = 700
+## Ticks between two attacks (counted from the attack's start). # ours
+@export_range(0, 3600, 1, "suffix:ticks") var ai_cooldown_ticks: int = 90
+## NEUTRAL move the AI starts to attack (its button is pressed for it).
+@export var ai_attack_move: StringName = &""
 @export_group("")
 ## Null for characters that do not attack (the training dummy).
 @export var moveset: MoveSet
@@ -63,6 +83,17 @@ func validate() -> Array[String]:
 		problems.append("juggle_decay_pct must be in [0, 100] and juggle_gravity_step >= 0")
 	if down_damage_pct < 0 or down_damage_pct > 100:
 		problems.append("down_damage_pct must be in [0, 100]")
+	if respawn_ticks < 0 or walk_speed < 0:
+		problems.append("respawn_ticks and walk_speed must be >= 0")
+	if ai != AiKind.NONE:
+		if ai_attack_range < ai_stop_range:
+			problems.append("ai_attack_range must be >= ai_stop_range (else it stops out of reach)")
+		if ai_cooldown_ticks < 0:
+			problems.append("ai_cooldown_ticks must be >= 0")
+		if moveset == null or moveset.index_of(ai_attack_move) < 0:
+			problems.append("ai_attack_move '%s' is not in the moveset" % ai_attack_move)
+		elif moveset.moves[moveset.index_of(ai_attack_move)].start != MoveData.Start.NEUTRAL:
+			problems.append("ai_attack_move '%s' must be a NEUTRAL move" % ai_attack_move)
 	if moveset != null:
 		problems.append_array(moveset.validate())
 	return problems

@@ -9,13 +9,18 @@ extends RefCounted
 ##   player 0 at the spawn.
 ## - training: test_room plus a training dummy (data/characters/dummy.tres)
 ##   standing DUMMY_OFFSET in front of the spawn, facing the player.
+## - arena: training plus one Phoru monster (data/characters/phoru.tres) at
+##   PHORU_OFFSET. The game starts here.
 
-const SETUPS: Array[StringName] = [&"empty", &"test_room", &"training"]
+const SETUPS: Array[StringName] = [&"empty", &"test_room", &"training", &"arena"]
 const TEST_ROOM: String = "res://data/rooms/test_room.tres"
 const RANGER_MOVEMENT: String = "res://data/characters/ranger_movement.tres"
 const INPUT_SETTINGS: String = "res://data/input_settings.tres"
 const RANGER: String = "res://data/characters/ranger.tres"
 const DUMMY: String = "res://data/characters/dummy.tres"
+const PHORU: String = "res://data/characters/phoru.tres"
+## Phoru x relative to the spawn in the arena setup. # ours
+const PHORU_OFFSET: int = -6000
 ## Dummy x relative to the spawn. # proposal, tune
 const DUMMY_OFFSET: int = 1000
 
@@ -33,6 +38,8 @@ static func create(setup: StringName, world_seed: int) -> SimWorld:
 			return _test_room(world_seed)
 		&"training":
 			return _training(world_seed)
+		&"arena":
+			return _arena(world_seed)
 	push_error("SimSetup: unknown setup '%s'" % setup)
 	return null
 
@@ -70,6 +77,39 @@ static func _training(world_seed: int) -> SimWorld:
 	fighter.home_x = fighter.x
 	fighter.facing = SimFighter.LEFT
 	return world
+
+
+## The training room plus one Phoru (the first monster, SimAI WALKER) to the
+## left of the spawn (the dummy is on the right). It walks up, telegraphs, scratches, dies and respawns.
+static func _arena(world_seed: int) -> SimWorld:
+	var world: SimWorld = _training(world_seed)
+	if world == null:
+		return null
+	if add_monster_at(world, PHORU, world.room.spawn_x + PHORU_OFFSET) == null:
+		push_error("SimSetup: cannot add the Phoru from %s" % PHORU)
+		return null
+	return world
+
+
+## Adds the monster from `path` at `x`, facing the spawn. Returns it or null.
+static func add_monster_at(world: SimWorld, path: String, x: int) -> SimFighter:
+	var data: CharacterData = load(path) as CharacterData
+	if world == null or data == null:
+		return null
+	var index: int = -1
+	for i: int in world.characters.size():
+		if world.characters[i].id == data.id:
+			index = i
+			break
+	if index < 0:
+		index = world.add_character(data)
+	if index < 0 or world.add_fighter(SimFighter.NO_PLAYER, index) < 0:
+		return null
+	var fighter: SimFighter = world.fighters[world.fighters.size() - 1]
+	fighter.x = x
+	fighter.home_x = x
+	fighter.facing = SimFighter.LEFT if x > world.room.spawn_x else SimFighter.RIGHT
+	return fighter
 
 
 ## Places another training dummy at `x` (facing the spawn). Used by tests for

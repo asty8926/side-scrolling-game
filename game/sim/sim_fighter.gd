@@ -22,6 +22,9 @@ const DOWN_FALLING: int = 1
 const DOWN_LYING: int = 2
 ## Getting up: invulnerable, cannot act.
 const GETTING_UP: int = 3
+## Defeated (HP 0, after lying down): not drawn, not hittable; respawns after
+## CharacterData.respawn_ticks (0 = only the debug reset revives it).
+const DEAD: int = 4
 
 var id: int = 0
 ## Player index whose InputHistory drives this fighter, or NO_PLAYER.
@@ -85,9 +88,9 @@ var pending_dir_cancel: int = 0
 var chain_move: int = -1
 ## Ticks left for that continuation (InputSettings.combo_continue_ticks).
 var chain_ticks: int = 0
-## STANDING, DOWN_FALLING, DOWN_LYING or GETTING_UP.
+## STANDING, DOWN_FALLING, DOWN_LYING, GETTING_UP or DEAD.
 var down_state: int = STANDING
-## Ticks left in DOWN_LYING or GETTING_UP.
+## Ticks left in DOWN_LYING or GETTING_UP, or until the respawn when DEAD.
 var down_ticks: int = 0
 ## Ticks left of invulnerability after getting up (hits pass through).
 var invuln_ticks: int = 0
@@ -99,6 +102,8 @@ var kd_bonus_ticks: int = 0
 var juggle: int = 0
 ## Air attacks started since the last landing or double jump (one per jump).
 var air_moves: int = 0
+## Monster AI: ticks before it may attack again (SimAI).
+var ai_ticks: int = 0
 
 ## Fixed fields in snapshot order (hit_keys follow as a count + values).
 ## Append new fields at the end and bump SimWorld.SNAPSHOT_VERSION.
@@ -109,7 +114,7 @@ var stunned_this_tick: bool = false
 ## `<<>` this tick, so movement must not walk on the opposite press.
 var lock_x_this_tick: bool = false
 
-const FIELD_COUNT: int = 36
+const FIELD_COUNT: int = 37
 ## Most hits one move can record (hitboxes x targets).
 const MAX_HIT_KEYS: int = 256
 
@@ -136,13 +141,17 @@ func is_incapacitated() -> bool:
 	return hitstun > 0 or down_state != STANDING
 
 
-## Hits pass through: getting up, or the invulnerable ticks after it.
+## Hits pass through: getting up, the invulnerable ticks after it, or dead.
 func is_invulnerable() -> bool:
-	return invuln_ticks > 0 or down_state == GETTING_UP
+	return invuln_ticks > 0 or down_state == GETTING_UP or down_state == DEAD
+
+
+func is_dead() -> bool:
+	return down_state == DEAD
 
 
 func write_to(buf: StreamPeerBuffer) -> void:
-	for value: int in [id, player, character, x, y, vx, vy, facing, ground, air_jumps, dash_dir, drop_ticks, move, move_tick, idle_ticks, hp, hitstun, kd, combo, last_damage, home_x, dash_attack_ticks, hitstop, dir_cancel_facing, queued_dash_dir, queued_dash_ticks, pending_dir_cancel, chain_move, chain_ticks, down_state, down_ticks, invuln_ticks, kd_bonus, kd_bonus_ticks, juggle, air_moves]:
+	for value: int in [id, player, character, x, y, vx, vy, facing, ground, air_jumps, dash_dir, drop_ticks, move, move_tick, idle_ticks, hp, hitstun, kd, combo, last_damage, home_x, dash_attack_ticks, hitstop, dir_cancel_facing, queued_dash_dir, queued_dash_ticks, pending_dir_cancel, chain_move, chain_ticks, down_state, down_ticks, invuln_ticks, kd_bonus, kd_bonus_ticks, juggle, air_moves, ai_ticks]:
 		buf.put_64(value)
 	buf.put_32(hit_keys.size())
 	for key: int in hit_keys:
@@ -189,6 +198,7 @@ static func read_from(buf: StreamPeerBuffer) -> SimFighter:
 	f.kd_bonus_ticks = buf.get_64()
 	f.juggle = buf.get_64()
 	f.air_moves = buf.get_64()
+	f.ai_ticks = buf.get_64()
 	var key_count: int = buf.get_32()
 	if key_count < 0 or key_count > MAX_HIT_KEYS or buf.get_available_bytes() < key_count * 8:
 		return null
@@ -206,6 +216,6 @@ static func read_from(buf: StreamPeerBuffer) -> SimFighter:
 		return null
 	if absi(f.pending_dir_cancel) > 2 or f.chain_move < NO_MOVE or f.chain_ticks < 0:
 		return null
-	if f.down_state < STANDING or f.down_state > GETTING_UP or f.down_ticks < 0 or f.invuln_ticks < 0 or f.kd_bonus < 0 or f.kd_bonus_ticks < 0 or f.juggle < 0 or f.air_moves < 0:
+	if f.down_state < STANDING or f.down_state > DEAD or f.down_ticks < 0 or f.invuln_ticks < 0 or f.kd_bonus < 0 or f.kd_bonus_ticks < 0 or f.juggle < 0 or f.air_moves < 0 or f.ai_ticks < 0:
 		return null
 	return f

@@ -391,3 +391,17 @@ func test_zzz_up_z_from_the_keyboard_plays_the_upper_kick() -> void:
 		lifted = maxi(lifted, driver.world.fighters[1].y)
 	assert_eq(started, PackedStringArray(["ranger_z1", "ranger_z2", "ranger_z3", "ranger_z_up"]), "ZZZ↑Z: %s" % [started])
 	assert_gt(lifted, 600, "the dummy is launched")
+
+
+func test_kicking_the_phoru_from_the_keyboard_damages_it() -> void:
+	var driver: SimDriver = _driver(&"arena")
+	await get_tree().process_frame
+	var started: PackedStringArray = PackedStringArray()
+	var world: SimWorld = driver.world
+	var phoru: SimFighter = world.fighters[2]
+	world.fighters[0].facing = SimFighter.LEFT
+	phoru.x = world.fighters[0].x - 700
+	var hp: int = phoru.hp
+	await _tap(driver, KEY_Z, 10, started)
+	assert_eq(started, PackedStringArray(["ranger_z1"]))
+	assert_lt(phoru.hp, hp, "the kick lands on the monster")

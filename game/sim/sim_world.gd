@@ -13,7 +13,7 @@ extends RefCounted
 
 ## Snapshot header. Bump SNAPSHOT_VERSION whenever the field list changes.
 const SNAPSHOT_MAGIC: int = 0x57534D53  # "SMSW"
-const SNAPSHOT_VERSION: int = 13
+const SNAPSHOT_VERSION: int = 14
 ## Players a world accepts input from (party of up to 4).
 const MAX_PLAYERS: int = 4
 ## Most fighters (players + dummies/mobs) a world and its snapshot hold.
@@ -126,7 +126,8 @@ func add_character(data: CharacterData) -> int:
 
 
 ## Debug reset (F4), between ticks: every fighter without a player (the
-## training dummy) gets full HP, no KD/hitstun/combo, and goes back home.
+## training dummy, monsters, dead or alive) gets full HP, no
+## KD/hitstun/combo, and goes back home.
 func reset_dummies() -> void:
 	for fighter: SimFighter in fighters:
 		if fighter.player != SimFighter.NO_PLAYER:
@@ -139,6 +140,7 @@ func reset_dummies() -> void:
 		fighter.down_ticks = 0
 		fighter.invuln_ticks = 0
 		fighter.juggle = 0
+		fighter.ai_ticks = 0
 		fighter.hitstun = 0
 		fighter.combo = 0
 		fighter.last_damage = 0
@@ -308,6 +310,8 @@ func step(inputs: Array[InputFrame]) -> void:
 		return
 	for fighter: SimFighter in fighters:
 		var history: InputHistory = histories[fighter.player] if fighter.player >= 0 and fighter.player < histories.size() else empty_history
+		if fighter.player == SimFighter.NO_PLAYER and fighter.character < characters.size() and characters[fighter.character].ai != CharacterData.AiKind.NONE:
+			history = SimAI.history_for(SimAI.think(self, fighter))
 		SimCombat.begin_tick(self, fighter, history)
 		SimMovement.step_fighter(self, fighter, history)
 	for fighter: SimFighter in fighters:
