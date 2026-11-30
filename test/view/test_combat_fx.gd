@@ -57,6 +57,16 @@ func test_an_enabled_trail_follows_a_running_fighter_in_white() -> void:
 	var after_first: int = fx.active_count()
 	fx.present(world)
 	assert_gt(fx.active_count(), after_first, "a ghost is spawned on even trailing ticks")
+	var ghosts: int = 0
+	for child: Node in fx.get_children():
+		var ghost: MeshInstance3D = child as MeshInstance3D
+		if ghost == null or not (ghost.mesh is CapsuleMesh):
+			continue
+		ghosts += 1
+		var material: StandardMaterial3D = ghost.mesh.surface_get_material(0) as StandardMaterial3D
+		assert_not_null(material, "the ghost has a material")
+		assert_true(material.albedo_color.is_equal_approx(fx.dash_trail_color), "the spawned ghost uses the whitish trail color, got %s" % [material.albedo_color])
+	assert_gt(ghosts, 0, "a ghost capsule was spawned")
 
 
 func test_notify_hit_flashes_the_fighter_and_then_fades() -> void:
