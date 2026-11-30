@@ -6,7 +6,7 @@
 [ext_resource type="Script" uid="uid://eg077iqfrdmk" path="res://game/view/room_view.gd" id="4_room"]
 [ext_resource type="Script" uid="uid://c3qq16lyxiwcp" path="res://game/view/fighter_view.gd" id="5_fighter"]
 [ext_resource type="Script" uid="uid://bqdukwtqor8ay" path="res://game/view/monster_view.gd" id="5_monster"]
-[ext_resource type="Script" path="res://game/debug/kd_gauge_view.gd" id="5_kd"]
+[ext_resource type="Script" uid="uid://b3d8lbht3jx8o" path="res://game/debug/kd_gauge_view.gd" id="5_kd"]
 [ext_resource type="Script" uid="uid://bs5q1mojhfvt2" path="res://game/view/side_camera.gd" id="6_camera"]
 [ext_resource type="Script" uid="uid://x768xcox13cu" path="res://game/debug/rec_indicator.gd" id="7_rec_label"]
 [ext_resource type="Script" uid="uid://0ennsf1ibs54" path="res://game/view/projectile_view.gd" id="8_arrows"]
