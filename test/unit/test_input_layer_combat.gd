@@ -257,3 +257,65 @@ func test_www_left_right_flips_in_place_from_the_keyboard() -> void:
 	assert_eq(ranger.facing, SimFighter.RIGHT, "quick > flips facing in place")
 	assert_eq(ranger.dash_dir, 0, "no run starts")
 	assert_eq(ranger.x, x_at_queue, "WWW<<> does not run the other way")
+
+
+## Taps `key` for one tick, then steps `idle` more ticks with nothing held.
+func _tap(driver: SimDriver, key: Key, idle: int, started: PackedStringArray) -> void:
+	_key(key, true)
+	await get_tree().process_frame
+	driver.step_once()
+	_collect_starts(driver.world, started)
+	_key(key, false)
+	await get_tree().process_frame
+	for _i: int in idle:
+		driver.step_once()
+		_collect_starts(driver.world, started)
+
+
+func test_xxx_left_right_x_at_human_speed_from_the_keyboard() -> void:
+	# t25u: the `<<>` comes while X3 is still in its backflip (startup +
+	# active = 16 ticks). It used to be dropped so the next X became X4.
+	var driver: SimDriver = _driver(&"training")
+	await get_tree().process_frame
+	var started: PackedStringArray = PackedStringArray()
+	await _tap(driver, KEY_X, 16, started)
+	await _tap(driver, KEY_X, 16, started)
+	await _tap(driver, KEY_X, 5, started)
+	await _tap(driver, KEY_LEFT, 2, started)
+	await _tap(driver, KEY_LEFT, 0, started)
+	await _tap(driver, KEY_RIGHT, 2, started)
+	await _tap(driver, KEY_X, 30, started)
+	assert_eq(started, PackedStringArray(["ranger_x1", "ranger_x2", "ranger_x3", "ranger_x1"]), "XXX<<>X ends on X1, got %s" % [started])
+	assert_eq(driver.world.fighters[0].facing, SimFighter.RIGHT)
+	assert_eq(driver.world.fighters[0].dash_dir, 0, "no run")
+
+
+func test_w_wait_w_continues_the_string_from_the_keyboard() -> void:
+	var driver: SimDriver = _driver(&"test_room")
+	await get_tree().process_frame
+	var started: PackedStringArray = PackedStringArray()
+	# z1 is 22 ticks; the second press comes 12 ticks after it ended.
+	await _tap(driver, KEY_Z, 33, started)
+	await _tap(driver, KEY_Z, 30, started)
+	assert_eq(started, PackedStringArray(["ranger_z1", "ranger_z2"]), "a short pause still continues: %s" % [started])
+	# Long pause: the next press restarts the string.
+	await _tap(driver, KEY_Z, 22 + driver.world.input_settings.combo_continue_ticks + 30, started)
+	await _tap(driver, KEY_Z, 10, started)
+	assert_eq(started[started.size() - 1], "ranger_z1", "past the window it restarts: %s" % [started])
+
+
+func test_double_tap_in_the_air_does_not_run_from_the_keyboard() -> void:
+	var driver: SimDriver = _driver(&"test_room")
+	await get_tree().process_frame
+	var started: PackedStringArray = PackedStringArray()
+	await _tap(driver, KEY_UP, 4, started)
+	await _tap(driver, KEY_RIGHT, 1, started)
+	_key(KEY_RIGHT, true)
+	await get_tree().process_frame
+	for _i: int in 60:
+		driver.step_once()
+	var ranger: SimFighter = driver.world.fighters[0]
+	assert_true(ranger.is_grounded(), "landed")
+	assert_eq(ranger.dash_dir, 0, "the air double-tap never became a run")
+	assert_eq(ranger.vx, driver.world.movement.walk_speed, "holding right after landing walks")
+	_key(KEY_RIGHT, false)

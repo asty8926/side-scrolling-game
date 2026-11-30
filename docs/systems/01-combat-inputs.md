@@ -113,6 +113,7 @@ The command list *is* the character. Short strings with branch points (`ZZZ` →
 
 **Movement**
 - [ ] Walk, dash (double-tap), jump of exactly one platform height, double jump, drop-through (`↓`), dash jump. Platform height and jump height are tied by data (one jump = one platform tier).
+- [x] Runs start only on the ground (a double-tap in the air does nothing). In the air, ← / → steer with limited acceleration (`air_accel`, `air_max_speed`); a dash jump keeps `dash_jump_speed` (t25u).
 - [ ] Dashing backward (`<<`) turns the character to face backward; pressing the opposite direction while dashing stops the dash and turns the character (the "reverse" used by `ZZZ<<>`).
 
 **Commands**

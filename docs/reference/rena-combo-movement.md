@@ -100,14 +100,33 @@ Feel pass 3 re-measured walk on FqgY37BAtX4 with window-edge landmarks (not phas
 
 Asty found 65 sub/tick (6.5 CW/s) too slow on screen and 120 sub/tick (12.0 CW/s) too fast. 6.5 sits at the measured cruise, so this pass puts walk back there. If 6.5 still feels slow, the cause is camera FOV or sprite scale (our visible width is ~25 CW; the footage frame is 1280/50 ≈ 25.6 CW), not a missing 2× on walk speed.
 
-A clean open-field grounded dash was not available in the Twilight training-room footage: almost every long double-tap hold is a combo, a slide (`dzx`), or a dash jump (UP is now readable on the overlay at (921, 660)). The best grounded mid-hold that looked like a run (25.3-26.8, caption `zzz`) was visually a walk pose and moved at walk speed. Re:Boot clips in the same hall were also combo or jump. Extra downloads for this pass (Combat Ranger 2-5, a town/field clip, and an Aisha training-room run clip) were either mid-combat, idle in town, or a different character, so they were not used to set the number. Run is therefore **150 sub/tick (15.0 CW/s)** [est], 2.3× the measured walk and the value from before the 12/24 doubling, not above a measured cruise we do not have.
+A clean open-field grounded dash was not available in the Twilight training-room footage: almost every long double-tap hold is a combo, a slide (`dzx`), or a dash jump (UP is readable on the overlay at (921, 660)). The best grounded mid-hold that looked like a run (25.3-26.8, caption `zzz`) was visually a walk pose and moved at walk speed. Extra downloads in feel pass 3 (Combat Ranger 2-5, a town/field clip, an Aisha run clip) were mid-combat, idle, or another character.
 
-| | Previous (#76) | Ours | Notes |
+Feel pass 4 (t25u: "the running speed is too high") tried once more with a base-Rena dungeon run (YouTube `XaD33K-v61s`, first 4 min, 996×720 at 30 fps). It uses the old perspective dungeon camera: the background is 3D (parallax), the camera stays mostly still while Rena crosses the screen, and her sprite is ~20 px wide. Phase correlation over the whole clip found no steady pan segment, and a 20 px sprite gives no usable CW scale, so it was not used. Run is therefore set from the walk: **105 sub/tick (10.5 CW/s) ≈ 1.6× the measured walk** [est], down from 150 (15.0 CW/s), which felt too fast.
+
+| | Previous (#78) | Ours | Notes |
 |---|---|---|---|
-| Walk | 120 sub/tick (12.0 CW/s) | **65 sub/tick (6.5 CW/s, 3.9 m/s)** | At the measured mid-walk, not above it. |
-| Run | 240 sub/tick (24.0 CW/s) | **150 sub/tick (15.0 CW/s, 9.0 m/s)** | [est] 2.3× walk; no clean grounded cruise in the clips. |
+| Walk | 65 sub/tick (6.5 CW/s) | **65 sub/tick (6.5 CW/s, 3.9 m/s)** | [seen] measured mid-walk (unchanged). |
+| Run | 150 sub/tick (15.0 CW/s) | **105 sub/tick (10.5 CW/s, 6.3 m/s)** | [est] ~1.6× walk; no measurable grounded run in any clip. |
 
 Both values live in `data/characters/ranger_movement.tres`.
+
+## Jump and air control (feel pass 4)
+
+Elwiki [doc]: a jump moves you "up by a single platform in height", and dungeon layers are "exactly one jump apart"; a "high jump" is `>>↑` then `←`. No frame data or heights are published, and the footage camera follows vertically, so jump height is [ours]. Asty (t25u): a running jump went "a bit too high and too far", and there should be "a tiny bit of aerial movement".
+
+| | Previous | Ours | Notes |
+|---|---|---|---|
+| `jump_velocity` / `double_jump_velocity` | 230 / 230 (apex 2530 sub, 1.81 body heights) | **210 / 210 (apex 2100 sub, 1.50 body heights)** | [ours]. Platform tiers follow at 85% (1785 sub, was 2150), so one jump is still one tier. |
+| Running-jump carry | full run speed in the air (150 sub/tick, ~11.5 CW per jump) | **`dash_jump_speed` 90 sub/tick (~4-6 CW per jump)** | [ours]. Holding forward keeps it; a tap back is still the Elwiki high jump (carry stops, turn). |
+| Air steering | instant walk speed in the air | **`air_accel` 5 sub/tick², up to `air_max_speed` 65** | [ours]. Steering from standing reaches walk speed in 13 ticks; with no direction held the fighter keeps its speed. |
+| Run start in the air | a double-tap in the air started a run | **ground only** | Asty (t25u). An air double-tap does nothing and does not turn into a run on landing; holding the direction after landing walks. |
+
+Training-room reach (tests in `test/replay/test_feel_pass_4.gd`): a standing jump lands on tier 1, tier 1 → tier 2 with a standing jump, tier 1 → tier 3 with a double jump, a running jump crosses the floor gap onto the right tier-1 platform, and a running jump from the centre tier 2 reaches the right tier 3.
+
+## Combo continuation (feel pass 4)
+
+Asty (t25u): "pressing W or X, then pressing it again even if not in absolutely rapid succession, should still continue the combo." Before this pass a press after a string move's `cancel_to` was dropped, and a press after the move ended restarted on hit 1. Now a string move that ends on its own leaves `combo_continue_ticks` (**24 ticks, 0.4 s**, `data/input_settings.tres`) during which a buffered press of the next move's button continues the string. Walking, running, a queued run, jumping, or being hit ends the window. Footage only shows mashed follow-ups 6-11 ticks apart [seen] (FqgY37BAtX4 0-40 s); it never shows how late a follow-up may come, so 24 is [ours].
 
 ## Display
 
