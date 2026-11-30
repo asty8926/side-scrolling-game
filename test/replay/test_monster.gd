@@ -185,6 +185,13 @@ func test_ai_attack_move_must_not_share_its_button_with_another_neutral_move() -
 	assert_true(problems.any(func(p: String) -> bool: return p.contains("shares its button")), str(problems))
 
 
+func test_validate_reports_an_empty_move_slot_instead_of_crashing() -> void:
+	var data: CharacterData = (load(SimSetup.PHORU) as CharacterData).duplicate(true) as CharacterData
+	data.moveset.moves.append(null)
+	var problems: Array[String] = data.validate()
+	assert_true(problems.any(func(p: String) -> bool: return p.contains("is empty")), str(problems))
+
+
 func test_the_ai_is_deterministic() -> void:
 	var a: SimWorld = _arena()
 	var b: SimWorld = _arena()
