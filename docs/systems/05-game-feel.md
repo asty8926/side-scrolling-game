@@ -94,3 +94,18 @@ None specific on ElWiki. Recommended: capture GIFs from our own builds for befor
 
 ![Phoru knocked down, F5 gauges](../evidence/m1-phoru-kd-gauge-down.png)
 ![Enemy HP bar](../evidence/m1-phoru-enemy-bar.png)
+
+## Placeholder sound effects (built)
+
+`game/audio/sfx_bank.gd` builds every sound in code from sine sweeps, square beeps and seeded noise. There are no audio files yet, so there is nothing to license. The bank is the same on every run. `SoundFx` (in main.tscn) plays a sound for these sim events:
+
+| Event | Sound |
+|---|---|
+| hit | short noise burst + low thump; bigger hits play lower |
+| knockdown | low falling thud |
+| player projectile / monster projectile | whoosh / short sling |
+| skill / skill denied | rising sweep / two low beeps |
+| death | long falling sweep |
+| stage gate opens / stage clear | 3-note chime / 4-note jingle (at most once per 5 s) |
+
+Volume: the pause menu **Sound** button cycles Off, 25%, 50%, 80% and 100%. The choice is saved in `user://settings.cfg` under `audio/volume`, default 80. These are stand-ins. Each one can be swapped for a recorded sound later without touching the sim.

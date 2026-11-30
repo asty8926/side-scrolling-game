@@ -6,6 +6,7 @@ extends CanvasLayer
 
 @export var driver: SimDriver
 @export var display_mode: DisplayMode
+@export var sound_fx: SoundFx
 
 ## Gameplay actions and what they do, in the order shown.
 const CONTROLS: Array[Array] = [
@@ -37,6 +38,7 @@ const DEBUG_CONTROLS: Array[Array] = [
 
 var _root: Control
 var _fullscreen_button: Button
+var _sound_button: Button
 var _resume_button: Button
 var _controls_label: Label
 
@@ -90,6 +92,22 @@ func go_to(setup: StringName) -> void:
 		driver.change_setup(setup)
 
 
+## Volume steps the Sound button cycles through.
+const VOLUME_STEPS: Array[int] = [0, 25, 50, 80, 100]
+
+
+## Next volume step (Off, 25, 50, 80, 100, then Off again); saved.
+func cycle_volume() -> void:
+	if sound_fx != null:
+		var next: int = VOLUME_STEPS[0]
+		for step: int in VOLUME_STEPS:
+			if step > sound_fx.volume:
+				next = step
+				break
+		sound_fx.set_volume(next)
+	_refresh()
+
+
 func toggle_fullscreen() -> void:
 	if display_mode != null:
 		display_mode.set_fullscreen(not display_mode.is_fullscreen())
@@ -120,6 +138,8 @@ static func _row(row: Array) -> String:
 func _refresh() -> void:
 	var on: bool = display_mode.is_fullscreen() if display_mode != null else false
 	_fullscreen_button.text = "Fullscreen: %s" % ("On" if on else "Off")
+	var level: int = sound_fx.volume if sound_fx != null else 0
+	_sound_button.text = "Sound: %s" % ("Off" if level == 0 else "%d%%" % level)
 	_controls_label.text = controls_text()
 
 
@@ -138,8 +158,8 @@ func _build() -> void:
 	panel.set_anchors_preset(Control.PRESET_CENTER)
 	panel.offset_left = -330
 	panel.offset_right = 330
-	panel.offset_top = -370
-	panel.offset_bottom = 370
+	panel.offset_top = -400
+	panel.offset_bottom = 400
 	var style: StyleBoxFlat = StyleBoxFlat.new()
 	style.bg_color = Color(0.07, 0.08, 0.11, 0.94)
 	style.set_corner_radius_all(10)
@@ -156,6 +176,7 @@ func _build() -> void:
 	column.add_child(title)
 	_resume_button = _button(column, "Resume", "ResumeButton", close)
 	_fullscreen_button = _button(column, "Fullscreen", "FullscreenButton", toggle_fullscreen)
+	_sound_button = _button(column, "Sound", "SoundButton", cycle_volume)
 	var rooms: HBoxContainer = HBoxContainer.new()
 	rooms.name = "Rooms"
 	rooms.add_theme_constant_override("separation", 12)
