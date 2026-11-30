@@ -732,7 +732,7 @@ script = ExtResource("2_hit")
 offset_x = 300
 offset_y = 0
 width = 1800
-height = 500
+height = 2600
 from_tick = 4
 to_tick = 6
 
@@ -754,6 +754,7 @@ kd = 0
 pushback = 0
 hitstop_ticks = 3
 next_move = &"ranger_assault_kick_rise"
+start_vx = 0
 cancel_into = Array[StringName]([])
 
 [sub_resource type="Resource" id="move_ak_rise"]
@@ -776,6 +777,7 @@ pushback = 0
 hitstop_ticks = 4
 camera_shake = true
 next_move = &"ranger_assault_kick_wave"
+start_vx = 0
 cancel_into = Array[StringName]([])
 
 [sub_resource type="Resource" id="move_ak_wave"]
@@ -795,6 +797,7 @@ hit_type = 2
 launch_vy = 220
 launch_vx = 20
 pushback = 0
+start_vx = 0
 cancel_into = Array[StringName]([])
 
 [sub_resource type="Resource" id="shot_storm"]
