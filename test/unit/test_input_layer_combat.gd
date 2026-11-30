@@ -447,3 +447,12 @@ func test_walking_into_the_open_dungeon_gate_from_the_keyboard() -> void:
 	_key(KEY_RIGHT, false)
 	assert_true(entered, "holding physical → walks into the open gate")
 	SimDriver.setup_override = &""
+
+
+func test_assault_kick_from_the_keyboard_skill_key() -> void:
+	var driver: SimDriver = _driver(&"training")
+	await get_tree().process_frame
+	var started: PackedStringArray = PackedStringArray()
+	driver.world.fighters[0].mp = 70 * SimFighter.MP_UNIT
+	await _tap(driver, KEY_S, 40, started)
+	assert_eq(started, PackedStringArray(["ranger_assault_kick", "ranger_assault_kick_rise", "ranger_assault_kick_wave"]), "physical S is skill 2")

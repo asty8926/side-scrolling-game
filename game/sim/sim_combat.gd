@@ -59,6 +59,10 @@ static func begin_tick(world: SimWorld, f: SimFighter, history: InputHistory) ->
 		_finish_pass(world, f)
 		if move.turn_at_end:
 			_face_hit_targets(world, f)
+		# A multi-part move goes straight into its next part.
+		if move.next_move != &"" and moveset.index_of(move.next_move) >= 0:
+			_start(world, f, moveset.index_of(move.next_move))
+			return
 		# A string move that ends on its own may still continue (W, wait, W).
 		if not move.cancel_into.is_empty() and world.input_settings.combo_continue_ticks > 0:
 			f.chain_move = f.move
