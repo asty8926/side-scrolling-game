@@ -280,11 +280,17 @@ static func first_skill(world: SimWorld, fighter: SimFighter) -> MoveData:
 	return null
 
 
+## Label of the key bound to a skill's slot (A on QWERTY, Q on AZERTY).
+static func skill_key(skill: MoveData) -> String:
+	var action: StringName = StringName("skill_%d" % (SimCombat.skill_slot(skill) + 1))
+	return KeyLabel.for_action(action) if InputMap.has_action(action) else "?"
+
+
 ## Slot text: key, name, MP cost, and the cooldown while it runs.
 static func skill_text(skill: MoveData, fighter: SimFighter) -> String:
 	var skill_name: String = String(skill.id).trim_prefix("ranger_").capitalize()
 	var cooldown: int = fighter.skill_cooldown(SimCombat.skill_slot(skill))
-	var text: String = "[A]  %s  %d MP" % [skill_name, skill.mp_cost]
+	var text: String = "[%s]  %s  %d MP" % [skill_key(skill), skill_name, skill.mp_cost]
 	if cooldown > 0:
 		text += "  -  %.1f s" % (float(cooldown) / 60.0)
 	return text
