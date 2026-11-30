@@ -17,7 +17,7 @@ func _key(key: Key, pressed: bool) -> void:
 	Input.flush_buffered_events()
 
 
-func _menu() -> Array:
+func _menu() -> Array[Node]:
 	var driver: SimDriver = SimDriver.new()
 	driver.setup = &"training"
 	add_child_autofree(driver)
@@ -28,19 +28,19 @@ func _menu() -> Array:
 	menu.driver = driver
 	menu.display_mode = display
 	add_child_autofree(menu)
-	return [driver, display, menu]
+	return [driver, display, menu] as Array[Node]
 
 
 func test_esc_pauses_the_sim_and_esc_again_resumes() -> void:
-	var parts: Array = _menu()
-	var driver: SimDriver = parts[0]
-	var menu: PauseMenu = parts[2]
+	var parts: Array[Node] = _menu()
+	var driver: SimDriver = parts[0] as SimDriver
+	var menu: PauseMenu = parts[2] as PauseMenu
 	await get_tree().process_frame
 	_key(KEY_ESCAPE, true)
 	_key(KEY_ESCAPE, false)
 	await get_tree().process_frame
 	assert_true(menu.is_open())
-	assert_true(driver.paused, "the sim stops while the menu is open")
+	assert_true(driver.menu_paused, "the sim stops while the menu is open")
 	var tick: int = driver.world.tick
 	await wait_physics_frames(3)
 	assert_eq(driver.world.tick, tick, "no ticks while paused")
@@ -48,13 +48,14 @@ func test_esc_pauses_the_sim_and_esc_again_resumes() -> void:
 	_key(KEY_ESCAPE, false)
 	await get_tree().process_frame
 	assert_false(menu.is_open())
-	assert_false(driver.paused, "resumes")
+	assert_false(driver.menu_paused, "resumes")
+	assert_false(driver.paused, "the debug pause was never touched")
 
 
 func test_a_press_made_in_the_menu_does_not_reach_the_sim() -> void:
-	var parts: Array = _menu()
-	var driver: SimDriver = parts[0]
-	var menu: PauseMenu = parts[2]
+	var parts: Array[Node] = _menu()
+	var driver: SimDriver = parts[0] as SimDriver
+	var menu: PauseMenu = parts[2] as PauseMenu
 	await get_tree().process_frame
 	menu.open()
 	_key(KEY_UP, true)
@@ -67,9 +68,9 @@ func test_a_press_made_in_the_menu_does_not_reach_the_sim() -> void:
 
 
 func test_fullscreen_is_saved_and_loaded() -> void:
-	var parts: Array = _menu()
-	var display: DisplayMode = parts[1]
-	var menu: PauseMenu = parts[2]
+	var parts: Array[Node] = _menu()
+	var display: DisplayMode = parts[1] as DisplayMode
+	var menu: PauseMenu = parts[2] as PauseMenu
 	await get_tree().process_frame
 	var before: bool = display.is_fullscreen()
 	menu.toggle_fullscreen()
@@ -93,3 +94,42 @@ func test_the_controls_list_shows_the_bound_keys() -> void:
 	assert_string_contains(text, "X      arrows")
 	assert_string_contains(text, "A      skill 1")
 	assert_string_contains(text, "F5")
+
+
+func test_debug_pause_and_step_cannot_run_the_sim_behind_the_menu() -> void:
+	var parts: Array[Node] = _menu()
+	var driver: SimDriver = parts[0] as SimDriver
+	var menu: PauseMenu = parts[2] as PauseMenu
+	await get_tree().process_frame
+	menu.open()
+	var tick: int = driver.world.tick
+	for key: Key in [KEY_F2, KEY_F3, KEY_F2]:
+		_key(key, true)
+		_key(key, false)
+		await wait_physics_frames(2)
+	assert_eq(driver.world.tick, tick, "F2/F3 are ignored while the menu is open")
+	assert_false(driver.paused, "and leave the debug pause alone")
+	menu.close()
+	await wait_physics_frames(2)
+	assert_gt(driver.world.tick, tick, "runs again after closing")
+
+
+func test_f11_refreshes_the_open_menu_label() -> void:
+	var parts: Array[Node] = _menu()
+	var display: DisplayMode = parts[1] as DisplayMode
+	var menu: PauseMenu = parts[2] as PauseMenu
+	await get_tree().process_frame
+	menu.open()
+	var button: Button = menu.find_child("FullscreenButton", true, false) as Button
+	display.set_fullscreen(not display.is_fullscreen())
+	assert_eq(button.text, "Fullscreen: %s" % ("On" if display.is_fullscreen() else "Off"))
+
+
+func test_a_failed_save_is_reported_and_the_mode_still_changes() -> void:
+	var display: DisplayMode = DisplayMode.new()
+	display.settings_path = "user://no_such_dir/deeper/settings.cfg"
+	add_child_autofree(display)
+	var before: bool = display.is_fullscreen()
+	display.set_fullscreen(not before)
+	assert_ne(display.last_save_error, OK, "the failed save is reported")
+	assert_eq(display.is_fullscreen(), not before, "the mode still changes")
