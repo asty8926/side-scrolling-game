@@ -1,0 +1,62 @@
+class_name SimAI
+extends RefCounted
+## Deterministic monster AI (M1 step 4). Each tick a monster's brain turns the
+## world state into the buttons it "holds" for that tick; the usual combat and
+## movement code then plays them, like a player's input. No randomness, so
+## replays and rollback stay exact.
+##
+## WALKER: face the nearest living player; walk toward it while it is within
+## `ai_aggro_range` and farther than `ai_stop_range`; when it is within
+## `ai_attack_range` on about the same height and the cooldown is over,
+## press the attack move's button (its long startup is the telegraph).
+
+
+## Buttons `f` holds this tick (an InputFrame bitmask), and its cooldown tick.
+static func think(world: SimWorld, f: SimFighter) -> int:
+	if f.character >= world.characters.size():
+		return 0
+	var data: CharacterData = world.characters[f.character]
+	if data.ai == CharacterData.AiKind.NONE or f.is_dead():
+		return 0
+	if f.ai_ticks > 0:
+		f.ai_ticks -= 1
+	if f.is_incapacitated() or f.is_in_move() or not f.is_grounded():
+		return 0
+	var target: SimFighter = nearest_player(world, f)
+	if target == null:
+		return 0
+	var dx: int = target.x - f.x
+	var dir: int = SimFighter.RIGHT if dx > 0 else (SimFighter.LEFT if dx < 0 else f.facing)
+	var distance: int = absi(dx)
+	if distance > data.ai_aggro_range:
+		return 0
+	f.facing = dir
+	var height: int = world.movement.height if world.movement != null else 0
+	if distance <= data.ai_attack_range and absi(target.y - f.y) < height and f.ai_ticks == 0:
+		var moveset: MoveSet = data.moveset
+		f.ai_ticks = data.ai_cooldown_ticks
+		return SimCombat.button_of(moveset.moves[moveset.index_of(data.ai_attack_move)])
+	if distance > data.ai_stop_range:
+		return InputFrame.RIGHT if dir == SimFighter.RIGHT else InputFrame.LEFT
+	return 0
+
+
+## The closest living player-controlled fighter (ties: lowest id), or null.
+static func nearest_player(world: SimWorld, f: SimFighter) -> SimFighter:
+	var best: SimFighter = null
+	var best_distance: int = 0
+	for other: SimFighter in world.fighters:
+		if other.player == SimFighter.NO_PLAYER or other.is_dead():
+			continue
+		var distance: int = absi(other.x - f.x)
+		if best == null or distance < best_distance:
+			best = other
+			best_distance = distance
+	return best
+
+
+## A one-frame history holding `held` (pressed on this tick).
+static func history_for(held: int) -> InputHistory:
+	var history: InputHistory = InputHistory.new()
+	history.push(InputFrame.from_held(0, 0, held))
+	return history

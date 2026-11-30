@@ -18,6 +18,13 @@ extends RefCounted
 ## - One-way platforms only stop downward motion from above; walls clamp x.
 
 
+## The fighter's walk speed: its character's own (monsters) or the shared one.
+static func walk_speed(world: SimWorld, f: SimFighter) -> int:
+	if f.character < world.characters.size() and world.characters[f.character].walk_speed > 0:
+		return world.characters[f.character].walk_speed
+	return world.movement.walk_speed
+
+
 ## False when `f` stands on a platform it no longer overlaps (walked or was
 ## pushed off the edge).
 static func has_support(world: SimWorld, f: SimFighter) -> bool:
@@ -68,7 +75,7 @@ static func step_fighter(world: SimWorld, f: SimFighter, history: InputHistory) 
 	elif f.dash_dir != 0:
 		f.vx = f.dash_dir * m.dash_speed
 	else:
-		f.vx = dir * m.walk_speed
+		f.vx = dir * walk_speed(world, f)
 		if dir != 0:
 			f.facing = dir
 

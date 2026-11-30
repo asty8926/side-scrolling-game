@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="MoveSet" load_steps=5 format=3 uid="uid://dsihams8n4cbh"]
+
+[ext_resource type="Script" uid="uid://du5h0ty03rudi" path="res://game/sim/move_data.gd" id="1_move"]
+[ext_resource type="Script" uid="uid://cnyj8ycuh8wsn" path="res://game/sim/hitbox_data.gd" id="2_hit"]
+[ext_resource type="Script" uid="uid://cw2xu5p1cr50c" path="res://game/sim/move_set.gd" id="3_set"]
+
+[sub_resource type="Resource" id="hit_scratch"]
+script = ExtResource("2_hit")
+offset_x = 450
+offset_y = 250
+width = 700
+height = 600
+from_tick = 30
+to_tick = 35
+
+[sub_resource type="Resource" id="move_scratch"]
+script = ExtResource("1_move")
+id = &"phoru_scratch"
+button = 0
+start = 1
+startup = 30
+active = 6
+recovery = 30
+hitboxes = Array[ExtResource("2_hit")]([SubResource("hit_scratch")])
+damage_percent = 100
+hitstun_ticks = 24
+kd = 20
+pushback = 150
+
+[resource]
+script = ExtResource("3_set")
+moves = Array[ExtResource("1_move")]([SubResource("move_scratch")])
