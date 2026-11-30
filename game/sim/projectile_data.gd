@@ -21,8 +21,21 @@ extends Resource
 @export_range(10, 2000, 10, "suffix:sub") var height: int = 120
 
 
+## Hits before it is spent. 1 = an arrow (stops on its first target).
+## More = a lingering area (Perfect Storm's tornado): it flies on and hits
+## every target it overlaps, then waits `rehit_ticks` before hitting again.
+@export_range(1, 50, 1, "suffix:hits") var max_hits: int = 1
+@export_range(0, 120, 1, "suffix:ticks") var rehit_ticks: int = 0
+
+
+func is_multi_hit() -> bool:
+	return max_hits > 1
+
+
 func validate(first_active: int, last_active: int) -> Array[String]:
 	var problems: Array[String] = []
+	if max_hits < 1 or rehit_ticks < 0 or (max_hits > 1 and rehit_ticks < 1):
+		problems.append("max_hits must be >= 1, and a multi-hit projectile needs rehit_ticks >= 1")
 	if speed <= 0 or lifetime_ticks < 1 or width <= 0 or height <= 0:
 		problems.append("speed, lifetime_ticks, width and height must be > 0")
 	if spawn_tick < first_active or spawn_tick > last_active:

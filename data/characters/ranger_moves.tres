@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="MoveSet" load_steps=56 format=3 uid="uid://bi1rsnelcgypp"]
+[gd_resource type="Resource" script_class="MoveSet" load_steps=58 format=3 uid="uid://bi1rsnelcgypp"]
 
 [ext_resource type="Script" uid="uid://du5h0ty03rudi" path="res://game/sim/move_data.gd" id="1_move"]
 [ext_resource type="Script" uid="uid://cnyj8ycuh8wsn" path="res://game/sim/hitbox_data.gd" id="2_hit"]
@@ -797,6 +797,40 @@ launch_vx = 20
 pushback = 0
 cancel_into = Array[StringName]([])
 
+[sub_resource type="Resource" id="shot_storm"]
+script = ExtResource("4_shot")
+spawn_tick = 16
+offset_x = 900
+offset_y = 0
+speed = 10
+lifetime_ticks = 150
+width = 1400
+height = 2600
+max_hits = 7
+rehit_ticks = 18
+
+[sub_resource type="Resource" id="move_storm"]
+script = ExtResource("1_move")
+id = &"ranger_perfect_storm"
+button = 4
+start = 6
+mp_cost = 200
+cooldown_ticks = 780
+startup = 16
+active = 2
+recovery = 26
+hitboxes = Array[ExtResource("2_hit")]([])
+projectiles = Array[ExtResource("4_shot")]([SubResource("shot_storm")])
+damage_percent = 640
+hitstun_ticks = 24
+kd = 4
+pushback = 40
+hitstop_ticks = 1
+mp_gain = 2
+cancel_into = Array[StringName]([])
+invincible_to = 17
+root_motion = PackedInt32Array(-70,-70,-70,-70,-70,-70,-70,-70,-70,-70)
+
 [resource]
 script = ExtResource("3_set")
-moves = Array[ExtResource("1_move")]([SubResource("move_0"), SubResource("move_1"), SubResource("move_2"), SubResource("move_3"), SubResource("move_4"), SubResource("move_5"), SubResource("move_6"), SubResource("move_7"), SubResource("move_8"), SubResource("move_9"), SubResource("move_10"), SubResource("move_11"), SubResource("move_12"), SubResource("move_13"), SubResource("move_14"), SubResource("move_15"), SubResource("move_16"), SubResource("move_17"), SubResource("move_18"), SubResource("move_19"), SubResource("move_rail"), SubResource("move_ak"), SubResource("move_ak_rise"), SubResource("move_ak_wave")])
+moves = Array[ExtResource("1_move")]([SubResource("move_0"), SubResource("move_1"), SubResource("move_2"), SubResource("move_3"), SubResource("move_4"), SubResource("move_5"), SubResource("move_6"), SubResource("move_7"), SubResource("move_8"), SubResource("move_9"), SubResource("move_10"), SubResource("move_11"), SubResource("move_12"), SubResource("move_13"), SubResource("move_14"), SubResource("move_15"), SubResource("move_16"), SubResource("move_17"), SubResource("move_18"), SubResource("move_19"), SubResource("move_rail"), SubResource("move_ak"), SubResource("move_ak_rise"), SubResource("move_ak_wave"), SubResource("move_storm")])
