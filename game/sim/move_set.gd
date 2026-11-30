@@ -35,4 +35,6 @@ func validate() -> Array[String]:
 				problems.append("move %s: cancel_into '%s' does not exist" % [move.id, next])
 		if move.land_move != &"" and index_of(move.land_move) < 0:
 			problems.append("move %s: land_move '%s' does not exist" % [move.id, move.land_move])
+		if move.next_move != &"" and (index_of(move.next_move) < 0 or move.next_move == move.id):
+			problems.append("move %s: next_move '%s' does not exist or is itself" % [move.id, move.next_move])
 	return problems

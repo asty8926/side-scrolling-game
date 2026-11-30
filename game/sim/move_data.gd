@@ -112,6 +112,10 @@ enum Start {
 ## into a facing twitch (used by `ZZZ<<>`). -1 = never. # proposal, tune
 @export_range(-1, 300, 1, "suffix:tick") var dir_cancel_from: int = -1
 
+## Started automatically when this move ends (multi-part skills such as
+## Assault Kick: stomp, rising kick, shockwave). Empty = none.
+@export var next_move: StringName = &""
+
 @export_group("Air")
 ## Ends when the fighter lands (air attacks).
 @export var ends_on_landing: bool = false

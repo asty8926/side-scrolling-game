@@ -11,9 +11,13 @@ var _hp_label: Label
 var _mp_fill: ColorRect
 var _mp_label: Label
 var _ko_label: Label
-var _skill_label: Label
-## Ticks left on the red "not enough MP / cooling down" flash of the skill slot.
-var _denied_ticks: int = 0
+## One label per skill key in use: "SkillLabel" (A), "SkillLabel2" (S), ...
+var _skill_labels: Array[Label] = []
+var _skill_panel: ColorRect
+## Skill slot (0..3) -> ticks left on its red "not enough MP / cooling down" flash.
+var _denied_ticks: PackedInt32Array = PackedInt32Array([0, 0, 0, 0])
+## Key shown for each skill slot (physical keys, project.godot skill_1..4).
+const SKILL_KEYS: Array[String] = ["A", "S", "D", "C"]
 const DENIED_FLASH_TICKS: int = 30
 var _enemy_panel: ColorRect
 var _enemy_fill: ColorRect
@@ -115,12 +119,16 @@ func _build() -> void:
 	_mp_label.add_theme_font_size_override("font_size", 14)
 	_mp_label.add_theme_color_override("font_color", Color(0.75, 0.84, 1.0))
 	panel.add_child(_mp_label)
-	_skill_label = Label.new()
-	_skill_label.name = "SkillLabel"
-	_skill_label.position = Vector2(10, 84)
-	_skill_label.size = Vector2(300, 22)
-	_skill_label.add_theme_font_size_override("font_size", 14)
-	panel.add_child(_skill_label)
+	_skill_panel = panel
+	for slot: int in SimFighter.SKILL_SLOTS:
+		var label: Label = Label.new()
+		label.name = "SkillLabel" if slot == 0 else "SkillLabel%d" % (slot + 1)
+		label.position = Vector2(10, 84 + 20 * slot)
+		label.size = Vector2(300, 22)
+		label.add_theme_font_size_override("font_size", 14)
+		label.visible = false
+		panel.add_child(label)
+		_skill_labels.append(label)
 	_ko_label = Label.new()
 	_ko_label.name = "KoLabel"
 	_ko_label.anchor_left = 0.5
@@ -249,42 +257,54 @@ static func enemy_text(world: SimWorld, enemy: SimFighter) -> String:
 
 
 func _refresh_skill(world: SimWorld, fighter: SimFighter) -> void:
+	var skills: Array[MoveData] = skills_of(world, fighter)
 	for event: SimEvent in world.events:
 		if event.type == &"skill_denied" and event.actor == fighter.id:
-			_denied_ticks = DENIED_FLASH_TICKS
-	var skill: MoveData = first_skill(world, fighter)
-	_skill_label.visible = skill != null
-	if skill == null:
-		return
-	_skill_label.text = skill_text(skill, fighter)
-	var usable: bool = fighter.skill_cooldown(SimCombat.skill_slot(skill)) == 0 and fighter.mp_points() >= skill.mp_cost
-	if _denied_ticks > 0:
-		_denied_ticks -= 1
-		_skill_label.add_theme_color_override("font_color", Color(1.0, 0.36, 0.30))
-	elif usable:
-		_skill_label.add_theme_color_override("font_color", Color(0.98, 0.88, 0.45))
-	else:
-		_skill_label.add_theme_color_override("font_color", Color(0.55, 0.58, 0.64))
+			for skill: MoveData in skills:
+				if skill.id == event.move_id:
+					_denied_ticks[SimCombat.skill_slot(skill)] = DENIED_FLASH_TICKS
+	var shown: int = 0
+	for label: Label in _skill_labels:
+		label.visible = false
+	for skill: MoveData in skills:
+		var slot: int = SimCombat.skill_slot(skill)
+		if slot < 0 or slot >= _skill_labels.size():
+			continue
+		var label: Label = _skill_labels[slot]
+		label.visible = true
+		shown = maxi(shown, slot + 1)
+		label.text = skill_text(skill, fighter)
+		var usable: bool = fighter.skill_cooldown(slot) == 0 and fighter.mp_points() >= skill.mp_cost
+		if _denied_ticks[slot] > 0:
+			_denied_ticks[slot] -= 1
+			label.add_theme_color_override("font_color", Color(1.0, 0.36, 0.30))
+		elif usable:
+			label.add_theme_color_override("font_color", Color(0.98, 0.88, 0.45))
+		else:
+			label.add_theme_color_override("font_color", Color(0.55, 0.58, 0.64))
+	_skill_panel.size = Vector2(320, 92 + 20 * shown)
 
 
-## The fighter's first skill-key move (shown in the slot), or null.
-static func first_skill(world: SimWorld, fighter: SimFighter) -> MoveData:
+## The fighter's skill-key moves (one per slot), in move order.
+static func skills_of(world: SimWorld, fighter: SimFighter) -> Array[MoveData]:
+	var out: Array[MoveData] = []
 	if fighter.character < 0 or fighter.character >= world.characters.size():
-		return null
+		return out
 	var moveset: MoveSet = world.characters[fighter.character].moveset
 	if moveset == null:
-		return null
+		return out
 	for move: MoveData in moveset.moves:
 		if move.start == MoveData.Start.SKILL:
-			return move
-	return null
+			out.append(move)
+	return out
 
 
 ## Slot text: key, name, MP cost, and the cooldown while it runs.
 static func skill_text(skill: MoveData, fighter: SimFighter) -> String:
 	var skill_name: String = String(skill.id).trim_prefix("ranger_").capitalize()
-	var cooldown: int = fighter.skill_cooldown(SimCombat.skill_slot(skill))
-	var text: String = "[A]  %s  %d MP" % [skill_name, skill.mp_cost]
+	var slot: int = SimCombat.skill_slot(skill)
+	var cooldown: int = fighter.skill_cooldown(slot)
+	var text: String = "[%s]  %s  %d MP" % [SKILL_KEYS[slot], skill_name, skill.mp_cost]
 	if cooldown > 0:
 		text += "  -  %.1f s" % (float(cooldown) / 60.0)
 	return text

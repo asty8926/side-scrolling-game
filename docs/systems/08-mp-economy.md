@@ -77,6 +77,22 @@ How it works:
 
 This answers open question 2 for now: skills do give MP on their own hits (5 per hit, the ElWiki value), not 0.
 
+## Second skill: Assault Kick (built)
+
+Skill key 2 (physical **S**). It plays three moves in a row, chained with the new `MoveData.next_move`: a stomp, then a rising kick that launches, then a short-range shockwave that also launches. The two follow-up parts are CHAIN_ONLY, so no plain press can start them.
+
+| Value | Ours | Tag |
+|---|---|---|
+| MP cost | 70 | [doc] ElWiki |
+| Cooldown | 7 s (420 ticks) | [doc] ElWiki |
+| Stomp / rising kick / shockwave | 813% / 1029% / 257% (PvE) | [doc] ElWiki |
+| Frames (startup/active/recovery) | 10/4/0, 6/4/0, 4/3/22 | [ours] |
+| Launch | rising kick vy 300, shockwave vy 220 | [ours] |
+
+The HUD now lists every skill key in use (`[A] Rail Stinger 100 MP`, `[S] Assault Kick 70 MP`). Each slot has its own cooldown readout and its own red flash when denied.
+
+Deviation: Rena does not travel during the flips; she kicks in place.
+
 ## Open questions
 
 1. Should hits received give MP (comeback mechanic) at the same rate as Elsword (community: yes)? Proposal: yes.

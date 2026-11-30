@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="MoveSet" load_steps=50 format=3 uid="uid://bi1rsnelcgypp"]
+[gd_resource type="Resource" script_class="MoveSet" load_steps=56 format=3 uid="uid://bi1rsnelcgypp"]
 
 [ext_resource type="Script" uid="uid://du5h0ty03rudi" path="res://game/sim/move_data.gd" id="1_move"]
 [ext_resource type="Script" uid="uid://cnyj8ycuh8wsn" path="res://game/sim/hitbox_data.gd" id="2_hit"]
@@ -709,6 +709,94 @@ camera_shake = true
 mp_gain = 5
 cancel_into = Array[StringName]([])
 
+[sub_resource type="Resource" id="hit_ak_stomp"]
+script = ExtResource("2_hit")
+offset_x = 450
+offset_y = 0
+width = 800
+height = 700
+from_tick = 10
+to_tick = 13
+
+[sub_resource type="Resource" id="hit_ak_rise"]
+script = ExtResource("2_hit")
+offset_x = 400
+offset_y = 300
+width = 800
+height = 1400
+from_tick = 6
+to_tick = 9
+
+[sub_resource type="Resource" id="hit_ak_wave"]
+script = ExtResource("2_hit")
+offset_x = 300
+offset_y = 0
+width = 1800
+height = 500
+from_tick = 4
+to_tick = 6
+
+[sub_resource type="Resource" id="move_ak"]
+script = ExtResource("1_move")
+id = &"ranger_assault_kick"
+button = 3
+start = 6
+mp_cost = 70
+cooldown_ticks = 420
+startup = 10
+active = 4
+recovery = 0
+hitboxes = Array[ExtResource("2_hit")]([SubResource("hit_ak_stomp")])
+projectiles = Array[ExtResource("4_shot")]([])
+damage_percent = 813
+hitstun_ticks = 30
+kd = 0
+pushback = 0
+hitstop_ticks = 3
+next_move = &"ranger_assault_kick_rise"
+cancel_into = Array[StringName]([])
+
+[sub_resource type="Resource" id="move_ak_rise"]
+script = ExtResource("1_move")
+id = &"ranger_assault_kick_rise"
+button = 0
+start = 0
+startup = 6
+active = 4
+recovery = 0
+hitboxes = Array[ExtResource("2_hit")]([SubResource("hit_ak_rise")])
+projectiles = Array[ExtResource("4_shot")]([])
+damage_percent = 1029
+hitstun_ticks = 40
+kd = 0
+hit_type = 2
+launch_vy = 300
+launch_vx = 30
+pushback = 0
+hitstop_ticks = 4
+camera_shake = true
+next_move = &"ranger_assault_kick_wave"
+cancel_into = Array[StringName]([])
+
+[sub_resource type="Resource" id="move_ak_wave"]
+script = ExtResource("1_move")
+id = &"ranger_assault_kick_wave"
+button = 0
+start = 0
+startup = 4
+active = 3
+recovery = 22
+hitboxes = Array[ExtResource("2_hit")]([SubResource("hit_ak_wave")])
+projectiles = Array[ExtResource("4_shot")]([])
+damage_percent = 257
+hitstun_ticks = 40
+kd = 0
+hit_type = 2
+launch_vy = 220
+launch_vx = 20
+pushback = 0
+cancel_into = Array[StringName]([])
+
 [resource]
 script = ExtResource("3_set")
-moves = Array[ExtResource("1_move")]([SubResource("move_0"), SubResource("move_1"), SubResource("move_2"), SubResource("move_3"), SubResource("move_4"), SubResource("move_5"), SubResource("move_6"), SubResource("move_7"), SubResource("move_8"), SubResource("move_9"), SubResource("move_10"), SubResource("move_11"), SubResource("move_12"), SubResource("move_13"), SubResource("move_14"), SubResource("move_15"), SubResource("move_16"), SubResource("move_17"), SubResource("move_18"), SubResource("move_19"), SubResource("move_rail")])
+moves = Array[ExtResource("1_move")]([SubResource("move_0"), SubResource("move_1"), SubResource("move_2"), SubResource("move_3"), SubResource("move_4"), SubResource("move_5"), SubResource("move_6"), SubResource("move_7"), SubResource("move_8"), SubResource("move_9"), SubResource("move_10"), SubResource("move_11"), SubResource("move_12"), SubResource("move_13"), SubResource("move_14"), SubResource("move_15"), SubResource("move_16"), SubResource("move_17"), SubResource("move_18"), SubResource("move_19"), SubResource("move_rail"), SubResource("move_ak"), SubResource("move_ak_rise"), SubResource("move_ak_wave")])
