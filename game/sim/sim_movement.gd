@@ -80,6 +80,11 @@ static func step_fighter(world: SimWorld, f: SimFighter, history: InputHistory) 
 			f.ground = SimFighter.IN_AIR
 			f.vy = 0
 			f.air_jumps = 1
+			if f.is_down():
+				# Pushed off an edge while lying or getting up: fall, and lie
+				# down again (full timer) on landing.
+				f.down_state = SimFighter.DOWN_FALLING
+				f.down_ticks = 0
 
 	if f.is_grounded():
 		return

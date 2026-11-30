@@ -445,7 +445,6 @@ class PendingHit:
 	var dir: int
 	var target: SimFighter
 	var move: MoveData
-	var damage: int
 
 
 ## Step 2: hits every overlapping hurtbox once per box, with every fighter
@@ -467,21 +466,22 @@ static func resolve_hits(world: SimWorld, f: SimFighter) -> void:
 			var key: int = (index << 32) | target.id
 			if not f.hit_keys.has(key) and overlaps(f, box, target, hurtbox):
 				f.hit_keys.append(key)
-				var damage: int = hit_damage(world, f.character, target, move)
 				var hit: PendingHit = PendingHit.new()
 				hit.attacker = f
 				hit.dir = f.facing
 				hit.target = target
 				hit.move = move
-				hit.damage = damage
 				world.pending_hits.append(hit)
-				world.emit_hit(f.id, target.id, move, damage)
 
 
 ## Step 2b: applies the melee contacts of this tick (in the order found).
+## Damage is resolved here, per contact, so a second contact on a target the
+## first one knocked down already takes the down reduction.
 static func apply_hits(world: SimWorld) -> void:
 	for hit: PendingHit in world.pending_hits:
-		_take_hit(world, hit.dir, hit.target, hit.move, hit.damage)
+		var damage: int = hit_damage(world, hit.attacker.character, hit.target, hit.move)
+		world.emit_hit(hit.attacker.id, hit.target.id, hit.move, damage)
+		_take_hit(world, hit.dir, hit.target, hit.move, damage)
 		_apply_hitstop(hit.attacker, hit.target, hit.move)
 	world.pending_hits.clear()
 
