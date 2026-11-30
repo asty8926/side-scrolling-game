@@ -23,7 +23,8 @@ const DOWN_LYING: int = 2
 ## Getting up: invulnerable, cannot act.
 const GETTING_UP: int = 3
 ## Defeated (HP 0, after lying down): not drawn, not hittable; respawns after
-## CharacterData.respawn_ticks (0 = only the debug reset revives it).
+## CharacterData.respawn_ticks (0 = only the debug reset revives it, and that
+## reset skips players).
 const DEAD: int = 4
 
 var id: int = 0
