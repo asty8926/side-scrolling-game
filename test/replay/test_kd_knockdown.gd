@@ -345,3 +345,30 @@ func test_a_fighter_pushed_off_a_ledge_on_its_last_get_up_tick_falls_instead_of_
 	world.step([InputFrame.from_held(0, 0, 0)] as Array[InputFrame])
 	assert_eq(dummy.down_state, SimFighter.DOWN_LYING, "lies down again on landing")
 	assert_gte(dummy.down_ticks, data.down_ticks - 1, "with the full lying timer")
+
+
+func test_with_one_tick_down_and_no_get_up_a_ledge_push_still_falls_and_lies_again() -> void:
+	# down_ticks 1 and getup_ticks 0 are valid data: the support check must
+	# still run before the lying timer can stand the fighter up in the air.
+	var world: SimWorld = _world()
+	var dummy: SimFighter = _dummy(world)
+	var data: CharacterData = world.characters[dummy.character].duplicate() as CharacterData
+	data.down_ticks = 1
+	data.getup_ticks = 0
+	world.characters[dummy.character] = data
+	var platform: RoomPlatform = world.room.platforms[0]
+	dummy.ground = 0
+	dummy.x = platform.right() + world.movement.half_width + 100
+	dummy.y = 1700
+	dummy.down_state = SimFighter.DOWN_LYING
+	dummy.down_ticks = 1
+	world.step([InputFrame.from_held(0, 0, 0)] as Array[InputFrame])
+	assert_eq(dummy.down_state, SimFighter.DOWN_FALLING, "falls instead of standing up in the air")
+	var states: Array[int] = []
+	for _i: int in 80:
+		world.step([InputFrame.from_held(0, 0, 0)] as Array[InputFrame])
+		states.append(dummy.down_state)
+		if dummy.down_state == SimFighter.STANDING:
+			break
+	assert_has(states, SimFighter.DOWN_LYING, "lies down again after landing")
+	assert_true(dummy.is_grounded())
