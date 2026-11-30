@@ -468,7 +468,7 @@ func test_dash_w_chains_from_recovery_with_no_idle_gap() -> void:
 func test_walk_and_run_speeds_match_the_tuned_values() -> void:
 	var world: SimWorld = SimSetup.create(&"test_room", 1)
 	assert_eq(world.movement.walk_speed, 65, "walk is 65 sub/tick (6.5 CW/s), matching footage")
-	assert_eq(world.movement.dash_speed, 105, "run is 105 sub/tick (10.5 CW/s), ~1.6× walk")
+	assert_eq(world.movement.dash_speed, 125, "run is 125 sub/tick (12.5 CW/s), ~1.9× walk")
 	var ranger: SimFighter = world.fighters[0]
 	var previous: int = 0
 	var walk_start: int = ranger.x
@@ -487,4 +487,4 @@ func test_walk_and_run_speeds_match_the_tuned_values() -> void:
 	for _j: int in 10:
 		previous = _held(world, previous, R)
 	assert_eq(ranger.dash_dir, SimFighter.RIGHT)
-	assert_eq(ranger.x - run_start, 105 * 10, "run covers 105 sub per tick")
+	assert_eq(ranger.x - run_start, 125 * 10, "run covers 125 sub per tick")
