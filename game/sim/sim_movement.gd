@@ -59,6 +59,8 @@ static func step_fighter(world: SimWorld, f: SimFighter, history: InputHistory) 
 	if reversed or f.lock_x_this_tick:
 		f.vx = 0
 		f.lock_x_this_tick = false
+	elif not f.is_grounded() and f.is_incapacitated():
+		pass  # launched, juggled or knocked away: keep the hit's speed
 	elif not f.is_grounded() and not attacking:
 		f.vx = air_speed(m, f.vx, dir)
 		if dir != 0 and f.dash_dir == 0:
@@ -101,8 +103,12 @@ static func step_fighter(world: SimWorld, f: SimFighter, history: InputHistory) 
 
 	# Gravity, then vertical move with one-way landing.
 	var gravity: int = m.gravity
-	if f.down_state == SimFighter.DOWN_FALLING and f.character < world.characters.size():
-		gravity = world.characters[f.character].down_fall_gravity
+	if f.character < world.characters.size():
+		var data: CharacterData = world.characters[f.character]
+		if f.down_state == SimFighter.DOWN_FALLING:
+			gravity = data.down_fall_gravity
+		else:
+			gravity += f.juggle * data.juggle_gravity_step
 	f.vy = maxi(f.vy - gravity, -m.max_fall_speed)
 	var old_y: int = f.y
 	var new_y: int = f.y + f.vy
@@ -132,6 +138,9 @@ static func step_fighter(world: SimWorld, f: SimFighter, history: InputHistory) 
 		f.ground = landed_on
 		f.air_jumps = 1
 		f.drop_ticks = 0
+		f.juggle = 0
+		if f.is_incapacitated():
+			f.vx = 0
 		world.emit_event(&"land", f.id)
 	else:
 		f.y = new_y

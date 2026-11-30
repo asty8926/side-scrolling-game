@@ -69,6 +69,15 @@ enum Start {
 @export_range(0, 30, 1, "suffix:ticks") var hitstop_ticks: int = 2
 ## Brief view-only camera shake when this move hits. # ours
 @export var camera_shake: bool = false
+## Upward speed given to the target (launch / knock-up / knocked-away hop).
+## 0 keeps a grounded target on the ground. # ours
+@export_range(0, 600, 1, "suffix:sub/tick") var launch_vy: int = 0
+## Horizontal speed away from the attacker while the target is airborne
+## after this hit (launch, knock-away, air knock-back). # ours
+@export_range(0, 600, 1, "suffix:sub/tick") var launch_vx: int = 0
+## Upward pop when this hit catches an airborne target (air juggle), before
+## the target's juggle decay. # ours
+@export_range(0, 600, 1, "suffix:sub/tick") var air_pop_vy: int = 90
 
 @export_group("String")
 ## Moves this one can cancel into (next nodes of the string).
@@ -134,6 +143,8 @@ func validate() -> Array[String]:
 		problems.append("startup and recovery must be >= 0, active >= 1")
 	if hitstun_ticks < 0 or damage_percent < 0 or pushback < 0 or hitstop_ticks < 0:
 		problems.append("damage_percent, hitstun_ticks, pushback and hitstop_ticks must be >= 0")
+	if launch_vy < 0 or launch_vx < 0 or air_pop_vy < 0:
+		problems.append("launch_vy, launch_vx and air_pop_vy must be >= 0 (launch_vx points away from the attacker)")
 	if hitboxes.size() > MAX_HITBOXES:
 		problems.append("%d hitboxes, at most %d per move" % [hitboxes.size(), MAX_HITBOXES])
 	for i: int in hitboxes.size():

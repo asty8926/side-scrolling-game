@@ -122,6 +122,20 @@ KD is what turns mashing into a puzzle: the player must spend the gauge wisely a
 
 With these, `WWW<<>` at human speed loops 6 times (18 kicks, 126 KD) with the dummy in hitstun the whole time; the 19th kick crosses the cap and the 20th knocks down (`test_www_turn_loop_five_times_without_knockdown_then_the_cap_forces_it`).
 
+## Hit reactions (M1 step 2)
+
+| Reaction | Rule | Values | Tag |
+|---|---|---|---|
+| Flinch / pushback | Grounded hits push the target `pushback` sub away and stun it for `hitstun_ticks` (#45). | per move | [ours] |
+| Launch (`launch_vy`, `launch_vx`) | Lifts a grounded target. Rena `>>ZZ` is type LA (cap +34%). | `>>ZZ` 270 up, 20 away (apex about one jump, ~2000 sub) | [doc] type, [ours] numbers |
+| Air juggle (`air_pop_vy`) | A hit on an airborne target pops it up again by `air_pop_vy`, minus `juggle_decay_pct` (12%) per earlier air hit in the same juggle. Gravity grows by `juggle_gravity_step` (1 sub/tick²) per air hit, so air combos end on their own. | kicks 90, `X`/`XX` arrows 70, `XXX` arrows 50 | [ours] |
+| Airborne hitstun | Hitstun does not run out in the air: a launched or juggled target stays helpless until it lands, then lands without a knockdown (so it can be "put back down" and looped, as Asty described). | | [ours] |
+| Knock-away | A knockdown hit with `launch_vy` sends the target away in a short hop (falling with `down_fall_gravity`), then it lies down. | `ZZZZ` 150 up / 90 away, `XXXX` 90 / 80 | [ours] |
+| Down hits (OTG) | Allowed (ElWiki: PvE "reduced damage while the enemy is on the ground"): `down_damage_pct` damage, no hitstun, KD or pushback. | 50% | [ours] |
+| Wall bounce | None: Elsword has no wall bounce; walls only stop the target. | | [doc] (absence) |
+
+Tests: `test/replay/test_hit_reactions.gd`, plus the keyboard `>>ZZ` launch in `test/unit/test_input_layer_combat.gd`.
+
 ## Open questions
 
 1. Classic (Season 1) vs Season 4 KD rules? Proposal: S4 rules with data knobs; tune by feel.

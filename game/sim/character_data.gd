@@ -33,6 +33,11 @@ extends Resource
 ## Gravity while falling after a knockdown in the air ("will fall more
 ## quickly", ElWiki). # ours
 @export_range(1, 200, 1, "suffix:sub/tick²") var down_fall_gravity: int = 30
+## Each air hit in one juggle lowers the next pop by this percent of the
+## move's air_pop_vy (juggle decay), so air combos end. # ours
+@export_range(0, 100, 1, "suffix:%") var juggle_decay_pct: int = 12
+## Extra gravity per air hit in one juggle (gravity scaling). # ours
+@export_range(0, 20, 1, "suffix:sub/tick²") var juggle_gravity_step: int = 1
 @export_group("")
 ## Null for characters that do not attack (the training dummy).
 @export var moveset: MoveSet
@@ -54,6 +59,8 @@ func validate() -> Array[String]:
 		problems.append("kd_cap and launch_bonus_ticks must be >= 1, launch_cap_bonus_pct >= 0")
 	if down_ticks < 1 or getup_ticks < 0 or getup_invuln_ticks < 0 or down_fall_gravity < 1:
 		problems.append("down_ticks and down_fall_gravity must be >= 1, getup ticks >= 0")
+	if juggle_decay_pct < 0 or juggle_decay_pct > 100 or juggle_gravity_step < 0:
+		problems.append("juggle_decay_pct must be in [0, 100] and juggle_gravity_step >= 0")
 	if down_damage_pct < 0 or down_damage_pct > 100:
 		problems.append("down_damage_pct must be in [0, 100]")
 	if moveset != null:
