@@ -268,9 +268,10 @@ func _update_feel(delta: float) -> void:
 	# turns the body).
 	var lean: float = sin(_flinch * PI) * 0.18 * -float(_facing if _facing != 0 else 1)
 	_body.rotation.z = lean + _tilt * PI * 0.5
-	# The body pivots at the feet, so lying flat would sink half the capsule
-	# into the floor: lift it by up to one radius (view only).
-	_body.position.y = _body_radius * sin(_tilt * PI * 0.5)
+	# The body pivots at the feet, so a tilted capsule's rounded bottom dips
+	# below the floor by radius * (1 - cos(angle)); lift it by exactly that
+	# (one radius when flat; view only).
+	_body.position.y = _body_radius * (1.0 - cos(_body.rotation.z))
 	var squash: float = _flinch * 0.1
 	_body.scale = Vector3(1.0 + squash, 1.0 - squash, 1.0 + squash)
 	# Invulnerable (getting up and just after): blink.

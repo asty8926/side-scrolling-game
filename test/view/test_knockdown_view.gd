@@ -65,3 +65,20 @@ func test_the_readout_shows_the_kd_limit_and_the_down_timer() -> void:
 	assert_string_contains(text, "DOWN %d" % dummy.down_ticks)
 	dummy.down_state = SimFighter.GETTING_UP
 	assert_string_contains(FighterView.readout_text(dummy, 130), "GETTING UP")
+
+
+func test_a_half_tilted_capsule_still_touches_the_floor() -> void:
+	var view: FighterView = _view()
+	await get_tree().process_frame
+	_knock_down(view)
+	view.driver.step_once()
+	view._tilt = 0.5
+	view._flinch = 0.0
+	view._update_feel(0.0)
+	var body: Node3D = view.get_node("Body") as Node3D
+	var radius: float = ((body.get_node("Capsule") as MeshInstance3D).mesh as CapsuleMesh).radius
+	var angle: float = body.rotation.z
+	assert_almost_eq(angle, PI * 0.25, 0.001)
+	# Lowest point of the rotated capsule: the bottom hemisphere's center sits
+	# `radius` up the body axis, so it is at radius*cos(angle) - radius + lift.
+	assert_almost_eq(body.position.y + radius * cos(angle) - radius, 0.0, 0.0001, "bottom on the floor, not above it")
