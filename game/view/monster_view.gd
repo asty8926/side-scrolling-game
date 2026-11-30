@@ -37,6 +37,34 @@ static func telegraph_of(world: SimWorld, fighter: SimFighter) -> float:
 	return clampf(float(fighter.move_tick + 1) / float(move.startup), 0.0, 1.0)
 
 
+## Phoru-style placeholder features on top of the capsule: two ears and two
+## eyes, so monsters read as creatures, not as players. View only.
+func _build_placeholder() -> void:
+	super()
+	var height: float = body_height()
+	var radius: float = minf(0.3, height * 0.25)
+	var ear_material: StandardMaterial3D = _material(body_color.darkened(0.15))
+	for side: float in [-1.0, 1.0]:
+		var ear: MeshInstance3D = MeshInstance3D.new()
+		ear.name = "EarLeft" if side < 0.0 else "EarRight"
+		var prism: PrismMesh = PrismMesh.new()
+		prism.size = Vector3(0.22, 0.34, 0.12)
+		prism.material = ear_material
+		ear.mesh = prism
+		ear.position = Vector3(-0.02, height + 0.08, side * radius * 0.55)
+		ear.rotation.x = side * 0.25
+		_body.add_child(ear)
+		var eye: MeshInstance3D = MeshInstance3D.new()
+		eye.name = "EyeLeft" if side < 0.0 else "EyeRight"
+		var ball: SphereMesh = SphereMesh.new()
+		ball.radius = 0.055
+		ball.height = 0.11
+		ball.material = _material(Color(0.08, 0.06, 0.05))
+		eye.mesh = ball
+		eye.position = Vector3(radius * 0.92, height * 0.8, side * radius * 0.4)
+		_body.add_child(eye)
+
+
 func _update_feel(delta: float) -> void:
 	super(delta)
 	if _body_material == null or _telegraph <= 0.0:

@@ -5,17 +5,33 @@ extends Node3D
 
 @export var driver: SimDriver
 @export var arrow_color: Color = Color(1.0, 0.2, 0.6)
+## Skill arrows (Rail Stinger): bigger, glowing.
+@export var skill_color: Color = Color(0.15, 0.7, 1.0)
+## Monster shots (Slinger Phoru stones).
+@export var stone_color: Color = Color(0.5, 0.47, 0.42)
 
 ## Projectile id -> [previous, current] positions in meters.
 var _tracks: Dictionary[int, PackedVector3Array] = {}
 var _meshes: Dictionary[int, MeshInstance3D] = {}
 var _material: StandardMaterial3D
+var _skill_material: StandardMaterial3D
+var _stone_material: StandardMaterial3D
+## Projectile id -> look (&"arrow", &"skill" or &"stone").
+var _styles: Dictionary[int, StringName] = {}
 
 
 func _ready() -> void:
 	_material = StandardMaterial3D.new()
 	_material.albedo_color = arrow_color
 	_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_skill_material = StandardMaterial3D.new()
+	_skill_material.albedo_color = skill_color
+	_skill_material.emission_enabled = true
+	_skill_material.emission = skill_color
+	_skill_material.emission_energy_multiplier = 2.2
+	_stone_material = StandardMaterial3D.new()
+	_stone_material.albedo_color = stone_color
+	_stone_material.roughness = 1.0
 	if driver == null:
 		return
 	if not driver.is_node_ready():
@@ -29,11 +45,30 @@ func drawn_count() -> int:
 	return _meshes.size()
 
 
-func _process(_delta: float) -> void:
+## Look of a projectile in flight (public for tests): a monster's stone, a
+## skill's big arrow, or a plain arrow.
+static func style_of(world: SimWorld, projectile: SimProjectile) -> StringName:
+	for f: SimFighter in world.fighters:
+		if f.id == projectile.owner and f.player == SimFighter.NO_PLAYER:
+			return &"stone"
+	var moves: MoveSet = world.characters[projectile.character].moveset if projectile.character < world.characters.size() else null
+	if moves != null and projectile.move >= 0 and projectile.move < moves.moves.size() and moves.moves[projectile.move].start == MoveData.Start.SKILL:
+		return &"skill"
+	return &"arrow"
+
+
+## Looks of the projectiles drawn now, by id (public for tests).
+func styles() -> Dictionary[int, StringName]:
+	return _styles
+
+
+func _process(delta: float) -> void:
 	var fraction: float = SimDriver.view_fraction(driver)
 	for id: int in _meshes:
 		var track: PackedVector3Array = _tracks[id]
 		_meshes[id].position = track[0].lerp(track[1], fraction)
+		if _styles.get(id, &"arrow") == &"stone":
+			_meshes[id].rotation.z -= delta * 14.0
 
 
 func _on_ticked(_tick: int) -> void:
@@ -47,12 +82,10 @@ func _on_ticked(_tick: int) -> void:
 		if _meshes.has(projectile.id):
 			_tracks[projectile.id] = PackedVector3Array([_tracks[projectile.id][1], now])
 		else:
-			var mesh: MeshInstance3D = MeshInstance3D.new()
-			var box: BoxMesh = BoxMesh.new()
-			box.size = Vector3(SimUnits.to_meters(shot.width), SimUnits.to_meters(shot.height), 0.08)
-			mesh.mesh = box
-			mesh.material_override = _material
+			var style: StringName = style_of(driver.world, projectile)
+			var mesh: MeshInstance3D = _make_mesh(style, shot, projectile.dir)
 			mesh.position = now
+			_styles[projectile.id] = style
 			add_child(mesh)
 			_meshes[projectile.id] = mesh
 			_tracks[projectile.id] = PackedVector3Array([now, now])
@@ -61,3 +94,43 @@ func _on_ticked(_tick: int) -> void:
 			_meshes[id].queue_free()
 			_meshes.erase(id)
 			_tracks.erase(id)
+			_styles.erase(id)
+
+
+func _make_mesh(style: StringName, shot: ProjectileData, dir: int) -> MeshInstance3D:
+	var mesh: MeshInstance3D = MeshInstance3D.new()
+	var width: float = SimUnits.to_meters(shot.width)
+	var height: float = SimUnits.to_meters(shot.height)
+	match style:
+		&"stone":
+			var ball: SphereMesh = SphereMesh.new()
+			ball.radius = minf(width, height) * 0.5
+			ball.height = ball.radius * 2.0
+			ball.radial_segments = 8
+			ball.rings = 4
+			mesh.mesh = ball
+			mesh.material_override = _stone_material
+		&"skill":
+			# A thick glowing shaft with a fading trail behind it.
+			var shaft: BoxMesh = BoxMesh.new()
+			shaft.size = Vector3(width, height * 0.7, 0.2)
+			mesh.mesh = shaft
+			mesh.material_override = _skill_material
+			var trail: MeshInstance3D = MeshInstance3D.new()
+			trail.name = "Trail"
+			var ribbon: BoxMesh = BoxMesh.new()
+			ribbon.size = Vector3(width * 1.6, height * 0.25, 0.06)
+			trail.mesh = ribbon
+			var fade: StandardMaterial3D = StandardMaterial3D.new()
+			fade.albedo_color = Color(skill_color, 0.35)
+			fade.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			fade.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			trail.material_override = fade
+			trail.position = Vector3(-float(dir) * width * 1.2, 0.0, 0.0)
+			mesh.add_child(trail)
+		_:
+			var box: BoxMesh = BoxMesh.new()
+			box.size = Vector3(width, height, 0.08)
+			mesh.mesh = box
+			mesh.material_override = _material
+	return mesh

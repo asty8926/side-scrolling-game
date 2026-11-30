@@ -109,3 +109,11 @@ None specific on ElWiki. Recommended: capture GIFs from our own builds for befor
 | stage gate opens / stage clear | 3-note chime / 4-note jingle (at most once per 5 s) |
 
 Volume: the pause menu **Sound** button cycles Off, 25%, 50%, 80% and 100%. The choice is saved in `user://settings.cfg` under `audio/volume`, default 80. These are stand-ins. Each one can be swapped for a recorded sound later without touching the sim.
+
+## Placeholder art polish (built)
+
+- Monsters get two ears and two eyes on top of the capsule (`MonsterView._build_placeholder`), so they read as creatures rather than players.
+- Projectiles look like what fired them (`ProjectileView.style_of`):
+  - a plain pink arrow for commands;
+  - a thick glowing cyan shaft with a fading trail for skills (Rail Stinger);
+  - a spinning grey stone for monster shots (Slinger Phoru).
