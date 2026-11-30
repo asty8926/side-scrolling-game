@@ -24,6 +24,9 @@ static var setup_override: StringName = &""
 var reload_on_change: bool = true
 ## Debug: when true the sim does not advance (F2); F3 steps one tick.
 var paused: bool = false
+## Set by the pause menu: no ticks, and F2/F3/F4 are ignored, whatever the
+## debug pause says; the debug pause is kept for when the menu closes.
+var menu_paused: bool = false
 var _step_requested: bool = false
 var input_settings: InputSettings
 var _sampler: InputSampler
@@ -59,7 +62,7 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	# Debug only: F4 resets the training dummy between two ticks.
-	if not OS.is_debug_build() or event.is_echo():
+	if not OS.is_debug_build() or event.is_echo() or menu_paused:
 		return
 	if event.is_action_pressed(&"debug_reset"):
 		world.reset_dummies()
@@ -72,7 +75,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _physics_process(_delta: float) -> void:
 	# Pausing skips sim steps (not Engine.time_scale), so a step is exactly one tick.
-	if paused and not _step_requested:
+	if menu_paused or (paused and not _step_requested):
 		return
 	_step_requested = false
 	step_once()
