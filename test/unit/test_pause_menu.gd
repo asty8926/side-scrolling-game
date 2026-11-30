@@ -121,7 +121,11 @@ func test_f11_refreshes_the_open_menu_label() -> void:
 	await get_tree().process_frame
 	menu.open()
 	var button: Button = menu.find_child("FullscreenButton", true, false) as Button
-	display.set_fullscreen(not display.is_fullscreen())
+	var before: bool = display.is_fullscreen()
+	_key(KEY_F11, true)
+	_key(KEY_F11, false)
+	await get_tree().process_frame
+	assert_ne(display.is_fullscreen(), before, "F11 reaches DisplayMode with the menu open")
 	assert_eq(button.text, "Fullscreen: %s" % ("On" if display.is_fullscreen() else "Off"))
 
 
@@ -133,3 +137,14 @@ func test_a_failed_save_is_reported_and_the_mode_still_changes() -> void:
 	display.set_fullscreen(not before)
 	assert_ne(display.last_save_error, OK, "the failed save is reported")
 	assert_eq(display.is_fullscreen(), not before, "the mode still changes")
+
+
+func test_views_hold_the_last_tick_while_the_menu_is_open() -> void:
+	var parts: Array[Node] = _menu()
+	var driver: SimDriver = parts[0] as SimDriver
+	var menu: PauseMenu = parts[2] as PauseMenu
+	await get_tree().process_frame
+	menu.open()
+	assert_eq(SimDriver.view_fraction(driver), 1.0, "no interpolation drift behind the menu")
+	menu.close()
+	assert_eq(SimDriver.view_fraction(driver), Engine.get_physics_interpolation_fraction())

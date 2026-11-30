@@ -97,6 +97,14 @@ func change_setup(next: StringName) -> void:
 		world = created
 
 
+## Interpolation fraction for views: 1.0 (hold the last tick) while no ticks
+## run, so a paused picture stands still; the engine's fraction otherwise.
+static func view_fraction(driver: SimDriver) -> float:
+	if driver != null and (driver.menu_paused or driver.paused):
+		return 1.0
+	return Engine.get_physics_interpolation_fraction()
+
+
 ## Drops input pressed while paused (see InputSampler.discard_latches).
 func discard_buffered_input() -> void:
 	if _sampler != null:
