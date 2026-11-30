@@ -74,6 +74,12 @@ func test_a_kick_on_the_dummy_plays_a_hit_and_the_volume_is_saved() -> void:
 	assert_true(sfx.played.has(&"hit"))
 	sfx.set_volume(25)
 	assert_eq(GameSettings.load_from(_path).volume, 25)
+	var voice: AudioStreamPlayer = sfx.get_node("Voice0") as AudioStreamPlayer
+	assert_almost_eq(voice.volume_db, linear_to_db(0.25), 0.01, "a playing sound follows the new volume")
+	voice.play()
+	sfx.set_volume(0)
+	for i: int in SoundFx.VOICES:
+		assert_false((sfx.get_node("Voice%d" % i) as AudioStreamPlayer).playing, "Off stops what is playing")
 
 
 func test_the_pause_menu_sound_button_cycles_and_saves() -> void:
