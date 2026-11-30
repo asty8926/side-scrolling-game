@@ -34,6 +34,11 @@ const PILASTER_SPACING: float = 4.0
 const BACKDROP_PARALLAX: float = 0.18
 
 var _platform_meshes: Array[MeshInstance3D] = []
+## Stage gate (dungeon rooms): bars while closed, a glow once open. Null without a gate.
+var _gate: Node3D
+var _gate_bars: Node3D
+var _gate_glow: MeshInstance3D
+var _gate_time: float = 0.0
 var _door_roots: Array[Node3D] = []
 var _decor: Node3D
 var _backdrop: MeshInstance3D
@@ -54,7 +59,8 @@ func _ready() -> void:
 		build(world.room, world.tier_height)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_update_gate(delta)
 	if _backdrop == null or not is_inside_tree():
 		return
 	var camera: Camera3D = get_viewport().get_camera_3d()
@@ -71,6 +77,9 @@ func build(layout: RoomLayout, tier_height: int) -> void:
 	_door_roots.clear()
 	_decor = null
 	_backdrop = null
+	_gate = null
+	_gate_bars = null
+	_gate_glow = null
 	_ensure_materials()
 	var left: float = SimUnits.to_meters(layout.left)
 	var right: float = SimUnits.to_meters(layout.right)
@@ -119,6 +128,60 @@ func build(layout: RoomLayout, tier_height: int) -> void:
 		_reparent_to_decor(cap)
 
 	_build_decor(left, right, floor_y, top, width, center_x, wall_height, pad)
+	if layout.has_door:
+		_add_stage_gate(SimUnits.to_meters(layout.door_x), SimUnits.to_meters(layout.door_width), floor_y)
+
+
+## The stage gate root, or null when the room has none (public for tests).
+func stage_gate() -> Node3D:
+	return _gate
+
+
+## True when the gate is drawn open (the bars are gone, the glow shows).
+func gate_shown_open() -> bool:
+	return _gate_glow != null and _gate_glow.visible
+
+
+func _add_stage_gate(x: float, zone_width: float, floor_y: float) -> void:
+	_gate = Node3D.new()
+	_gate.name = "StageGate"
+	add_child(_gate)
+	var width: float = maxf(zone_width, DOOR_WIDTH)
+	var height: float = DOOR_HEIGHT + 0.6
+	var z: float = -back_wall_distance * 0.5
+	var stone: Color = Color(0.42, 0.40, 0.38)
+	_add_box_to(_gate, "PillarLeft", Vector3(0.5, height, 0.7), Vector3(x - width * 0.5, floor_y + height * 0.5, z), stone, _stone)
+	_add_box_to(_gate, "PillarRight", Vector3(0.5, height, 0.7), Vector3(x + width * 0.5, floor_y + height * 0.5, z), stone, _stone)
+	_add_box_to(_gate, "Arch", Vector3(width + 0.9, 0.5, 0.8), Vector3(x, floor_y + height + 0.25, z), stone.darkened(0.1), _stone)
+	_gate_bars = Node3D.new()
+	_gate_bars.name = "Bars"
+	_gate.add_child(_gate_bars)
+	var bars: int = 5
+	for i: int in bars:
+		var bar_x: float = x - width * 0.5 + width * float(i + 1) / float(bars + 1)
+		_add_box_to(_gate_bars, "Bar%d" % i, Vector3(0.12, height, 0.12), Vector3(bar_x, floor_y + height * 0.5, z), Color(0.35, 0.12, 0.08))
+	var glow_material: StandardMaterial3D = StandardMaterial3D.new()
+	glow_material.albedo_color = Color(0.45, 0.85, 1.0, 0.55)
+	glow_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glow_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow_material.emission_enabled = true
+	glow_material.emission = Color(0.4, 0.8, 1.0)
+	glow_material.emission_energy_multiplier = 1.5
+	_gate_glow = _add_box_to(_gate, "Glow", Vector3(width - 0.4, height - 0.1, 0.1), Vector3(x, floor_y + height * 0.5, z), Color.WHITE, glow_material)
+	_gate_glow.visible = false
+
+
+func _update_gate(delta: float) -> void:
+	if _gate == null or driver == null:
+		return
+	var open: bool = driver.world.door_open()
+	_gate_bars.visible = not open
+	_gate_glow.visible = open
+	if open:
+		_gate_time += delta
+		var material: StandardMaterial3D = (_gate_glow.mesh as BoxMesh).material as StandardMaterial3D
+		if material != null:
+			material.emission_energy_multiplier = 1.2 + 0.6 * sin(_gate_time * 4.0)
 
 
 ## The platform meshes in RoomLayout.platforms order (one per platform).

@@ -21,6 +21,11 @@ const CONTROLS: Array[Array] = [
 	[&"skill_4", "skill 4"],
 	[&"awaken", "awaken"],
 ]
+## Rooms the menu can jump to: [setup, button text].
+const ROOMS: Array[Array] = [
+	[&"arena", "Training room"],
+	[&"dungeon", "Dungeon: stage 1"],
+]
 const DEBUG_CONTROLS: Array[Array] = [
 	[&"debug_overlay", "debug overlay"],
 	[&"debug_pause", "pause the sim"],
@@ -78,6 +83,13 @@ func close() -> void:
 		driver.discard_buffered_input()
 
 
+## Leaves the menu and loads another room (a restart when it is the current one).
+func go_to(setup: StringName) -> void:
+	close()
+	if driver != null:
+		driver.change_setup(setup)
+
+
 func toggle_fullscreen() -> void:
 	if display_mode != null:
 		display_mode.set_fullscreen(not display_mode.is_fullscreen())
@@ -126,8 +138,8 @@ func _build() -> void:
 	panel.set_anchors_preset(Control.PRESET_CENTER)
 	panel.offset_left = -330
 	panel.offset_right = 330
-	panel.offset_top = -330
-	panel.offset_bottom = 330
+	panel.offset_top = -370
+	panel.offset_bottom = 370
 	var style: StyleBoxFlat = StyleBoxFlat.new()
 	style.bg_color = Color(0.07, 0.08, 0.11, 0.94)
 	style.set_corner_radius_all(10)
@@ -144,6 +156,15 @@ func _build() -> void:
 	column.add_child(title)
 	_resume_button = _button(column, "Resume", "ResumeButton", close)
 	_fullscreen_button = _button(column, "Fullscreen", "FullscreenButton", toggle_fullscreen)
+	var rooms: HBoxContainer = HBoxContainer.new()
+	rooms.name = "Rooms"
+	rooms.add_theme_constant_override("separation", 12)
+	column.add_child(rooms)
+	for entry: Array in ROOMS:
+		var room_setup: StringName = entry[0]
+		var label: String = entry[1]
+		var button: Button = _button(rooms, label, "Room_%s" % room_setup, go_to.bind(room_setup))
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_button(column, "Quit", "QuitButton", func() -> void: get_tree().quit())
 	var heading: Label = Label.new()
 	heading.text = "Controls"

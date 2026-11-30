@@ -162,7 +162,7 @@ static func _tick_knockdown(world: SimWorld, f: SimFighter, data: CharacterData)
 			if f.down_ticks <= 0:
 				_stand_up(world, f, data)
 		SimFighter.DEAD:
-			if data.respawn_ticks > 0:
+			if data.respawn_ticks > 0 and not world.stays_dead(f):
 				f.down_ticks -= 1
 				if f.down_ticks <= 0:
 					_respawn(world, f, data)
@@ -211,6 +211,8 @@ static func _die(world: SimWorld, f: SimFighter, data: CharacterData) -> void:
 	f.kd = 0
 	f.juggle = 0
 	world.emit_event(&"death", f.id)
+	if world.is_monster(f) and world.door_open():
+		world.emit_event(&"door_open", f.id)
 
 
 ## Back at home with full HP, briefly invulnerable (like a get-up).

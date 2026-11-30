@@ -1,0 +1,52 @@
+class_name FighterSpawner
+extends Node3D
+## Builds a view for every non-player fighter in the world: a MonsterView for
+## SimAI monsters, a FighterView with the KD readout for training dummies.
+## Rooms differ in how many monsters they hold, so these are not fixed in
+## main.tscn. View only; never writes to the sim.
+
+@export var driver: SimDriver
+@export var dummy_color: Color = Color(0.6, 0.6, 0.62, 1)
+@export var dummy_nose_color: Color = Color(0.3, 0.3, 0.32, 1)
+@export var monster_color: Color = Color(0.95, 0.7, 0.25, 1)
+@export var monster_nose_color: Color = Color(0.45, 0.25, 0.1, 1)
+
+
+func _ready() -> void:
+	if driver == null:
+		return
+	if not driver.is_node_ready():
+		await driver.ready
+	spawn()
+
+
+## Adds the views (once per fighter index; safe to call again).
+func spawn() -> void:
+	var world: SimWorld = driver.world
+	for i: int in world.fighters.size():
+		var fighter: SimFighter = world.fighters[i]
+		if fighter.player != SimFighter.NO_PLAYER or get_node_or_null("Fighter%d" % i) != null:
+			continue
+		var view: FighterView
+		if world.is_monster(fighter):
+			view = MonsterView.new()
+			view.body_color = monster_color
+			view.nose_color = monster_nose_color
+		else:
+			view = FighterView.new()
+			view.show_readout = true
+			view.body_color = dummy_color
+			view.nose_color = dummy_nose_color
+		view.name = "Fighter%d" % i
+		view.driver = driver
+		view.fighter_index = i
+		add_child(view)
+
+
+## The views built so far, in fighter order (public for tests).
+func views() -> Array[FighterView]:
+	var out: Array[FighterView] = []
+	for child: Node in get_children():
+		if child is FighterView:
+			out.append(child as FighterView)
+	return out

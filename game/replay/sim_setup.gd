@@ -11,9 +11,15 @@ extends RefCounted
 ##   standing DUMMY_OFFSET in front of the spawn, facing the player.
 ## - arena: training plus one Phoru monster (data/characters/phoru.tres) at
 ##   PHORU_OFFSET. The game starts here.
+## - dungeon: data/rooms/dungeon_1.tres, the first dungeon stage: the ranger
+##   and DUNGEON_PHORUS Phorus that stay dead; the gate on the right opens
+##   once they are all down.
 
-const SETUPS: Array[StringName] = [&"empty", &"test_room", &"training", &"arena"]
+const SETUPS: Array[StringName] = [&"empty", &"test_room", &"training", &"arena", &"dungeon"]
 const TEST_ROOM: String = "res://data/rooms/test_room.tres"
+const DUNGEON_ROOM: String = "res://data/rooms/dungeon_1.tres"
+## Phoru x positions in the first dungeon stage. # ours
+const DUNGEON_PHORUS: Array[int] = [5000, 11000, 15000, 21000]
 const RANGER_MOVEMENT: String = "res://data/characters/ranger_movement.tres"
 const INPUT_SETTINGS: String = "res://data/input_settings.tres"
 const RANGER: String = "res://data/characters/ranger.tres"
@@ -40,16 +46,18 @@ static func create(setup: StringName, world_seed: int) -> SimWorld:
 			return _training(world_seed)
 		&"arena":
 			return _arena(world_seed)
+		&"dungeon":
+			return _dungeon(world_seed)
 	push_error("SimSetup: unknown setup '%s'" % setup)
 	return null
 
 
-static func _test_room(world_seed: int) -> SimWorld:
-	var room: RoomLayout = load(TEST_ROOM) as RoomLayout
+static func _test_room(world_seed: int, room_path: String = TEST_ROOM) -> SimWorld:
+	var room: RoomLayout = load(room_path) as RoomLayout
 	var movement: MovementParams = load(RANGER_MOVEMENT) as MovementParams
 	var settings: InputSettings = load(INPUT_SETTINGS) as InputSettings
 	if room == null or movement == null or settings == null:
-		push_error("SimSetup: cannot load %s, %s or %s" % [TEST_ROOM, RANGER_MOVEMENT, INPUT_SETTINGS])
+		push_error("SimSetup: cannot load %s, %s or %s" % [room_path, RANGER_MOVEMENT, INPUT_SETTINGS])
 		return null
 	var world: SimWorld = SimWorld.new(world_seed)
 	var problems: Array[String] = world.configure(room, movement, settings)
@@ -89,6 +97,18 @@ static func _arena(world_seed: int) -> SimWorld:
 	if add_monster_at(world, PHORU, world.room.spawn_x + PHORU_OFFSET) == null:
 		push_error("SimSetup: cannot add the Phoru from %s" % PHORU)
 		return null
+	return world
+
+
+## The first dungeon stage: clear the Phorus, then walk into the gate.
+static func _dungeon(world_seed: int) -> SimWorld:
+	var world: SimWorld = _test_room(world_seed, DUNGEON_ROOM)
+	if world == null:
+		return null
+	for x: int in DUNGEON_PHORUS:
+		if add_monster_at(world, PHORU, x) == null:
+			push_error("SimSetup: cannot add a Phoru from %s" % PHORU)
+			return null
 	return world
 
 

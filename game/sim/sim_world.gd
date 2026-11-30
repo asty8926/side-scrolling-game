@@ -325,12 +325,52 @@ func step(inputs: Array[InputFrame]) -> void:
 		SimCombat.fire_projectiles(self, fighter)
 	for fighter: SimFighter in fighters:
 		SimCombat.advance(fighter)
+	_check_door()
 
 	for entity: SimEntity in entities:
 		entity.x += entity.vx
 		entity.y += entity.vy
 
 	tick += 1
+
+
+## A fighter run by SimAI (not a player, not a training dummy).
+func is_monster(f: SimFighter) -> bool:
+	return f.player == SimFighter.NO_PLAYER and f.character >= 0 and f.character < characters.size() and characters[f.character].ai != CharacterData.AiKind.NONE
+
+
+## Monsters in a room with monsters_respawn off stay dead (the room can be cleared).
+func stays_dead(f: SimFighter) -> bool:
+	return room != null and not room.monsters_respawn and is_monster(f)
+
+
+## Monsters still standing (not dead).
+func monsters_left() -> int:
+	var n: int = 0
+	for f: SimFighter in fighters:
+		if is_monster(f) and not f.is_dead():
+			n += 1
+	return n
+
+
+## The stage gate is open once every monster in the room is dead.
+func door_open() -> bool:
+	return room != null and room.has_door and monsters_left() == 0
+
+
+## True while `f` stands inside the open gate's zone.
+func at_open_door(f: SimFighter) -> bool:
+	return door_open() and f.is_grounded() and absi(f.x - room.door_x) <= room.door_width / 2
+
+
+## A living player standing in the open gate raises door_enter (every such tick;
+## the game reacts to the first one).
+func _check_door() -> void:
+	if room == null or not room.has_door:
+		return
+	for f: SimFighter in fighters:
+		if f.player != SimFighter.NO_PLAYER and not f.is_dead() and at_open_door(f):
+			emit_event(&"door_enter", f.id)
 
 
 ## Next id for a fighter, entity or projectile (shared, increasing).
