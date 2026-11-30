@@ -13,7 +13,7 @@ extends RefCounted
 
 ## Snapshot header. Bump SNAPSHOT_VERSION whenever the field list changes.
 const SNAPSHOT_MAGIC: int = 0x57534D53  # "SMSW"
-const SNAPSHOT_VERSION: int = 14
+const SNAPSHOT_VERSION: int = 15
 ## Players a world accepts input from (party of up to 4).
 const MAX_PLAYERS: int = 4
 ## Most fighters (players + dummies/mobs) a world and its snapshot hold.
@@ -173,6 +173,8 @@ func replace_character(index: int, data: CharacterData) -> Array[String]:
 	for fighter: SimFighter in fighters:
 		if fighter.character != index:
 			continue
+		# Stored MP never exceeds the new cap (0 when MP is turned off).
+		fighter.mp = mini(fighter.mp, data.max_mp * SimFighter.MP_UNIT)
 		if fighter.move != SimFighter.NO_MOVE:
 			fighter.move = _same_move(old_moves, new_moves, fighter.move)
 			if fighter.move == SimFighter.NO_MOVE:
@@ -291,6 +293,10 @@ func step(inputs: Array[InputFrame]) -> void:
 		# and move ticks stay frozen.
 		for fighter: SimFighter in fighters:
 			var history: InputHistory = histories[fighter.player] if fighter.player >= 0 and fighter.player < histories.size() else empty_history
+			# A button during the pause restarts the MP stance delay (no regen
+			# and no delay progress while frozen).
+			if history.held_now() != 0:
+				fighter.still_ticks = 0
 			var move: MoveData = SimCombat.current_move(self, fighter)
 			if move != null:
 				SimCombat.try_dash_cancel(self, fighter, history, move, false)

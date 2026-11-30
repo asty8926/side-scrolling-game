@@ -43,4 +43,5 @@ The first dungeon (Ruben, Tree of El) is full of **Phoru**: small creatures that
 - [x] Takes hits and KD like the dummy; knocked down at the cap.
 - [x] Dies after lying down, respawns by timer or F4.
 - [x] Deterministic: two runs with the same input give the same snapshot.
+- [x] M1 step 5: the player can die too. Rena (10000 HP) takes 300 per scratch, flinches (hitstun), dies after lying down at 0 HP, shows a KO banner with the countdown and respawns at the spawn after 180 ticks (3 s) [ours], briefly invulnerable. Monsters never target a dead player.
 - [ ] More mob types, super armor and bosses (M2).

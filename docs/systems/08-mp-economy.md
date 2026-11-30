@@ -45,6 +45,7 @@ The economy must make **comboing the way you earn skills**.
 ## What our version must do (acceptance criteria)
 
 - [ ] **No MP potions exist** in the game's item data (lint check in CI: no consumable with an MP-restore effect).
+- [x] M1 step 5 (first pass): MP meter on Rena (`max_mp` 300 [doc]); +5 MP per landed hit (`mp_on_hit`, per-move `mp_gain` override) [est, community], +7 MP per hit taken (`mp_when_hit`) [est], 1 MP/s passive (`mp_regen`) [est, community], 5 MP/s after 1 s standing still with no key held (`mp_still_regen`, `mp_still_after_ticks` 60) [doc]. Stored in 1/60 MP steps so the rates are exact integers per tick. HUD bar in 3 segments of 100. Nothing spends MP yet.
 - [ ] MP sources (all values in one data file): MP per hit dealt by commands (start ~5, per-move override), MP per hit received (start ~5-10), idle regen (start 1 MP/s), Rena-like **charge stance** (stand still ≥1 s → 5 MP/s, interrupted by any input), class passives/skills that grant MP.
 - [ ] MP sinks: arrow commands (2-15), skills by tier (Active ~30-60, Tenacity ~70-120, Strength ~130-240, Bravery ~250-300), Mana Break (later).
 - [ ] Max MP 300 at start (+100 via passive later). Optional: MP bar drawn in 3 segments of 100 so tiers read instantly (classic look, to confirm with Asty).

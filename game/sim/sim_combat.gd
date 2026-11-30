@@ -33,6 +33,7 @@ static func begin_tick(world: SimWorld, f: SimFighter, history: InputHistory) ->
 		return
 	var data: CharacterData = world.characters[f.character]
 	_tick_knockdown(world, f, data)
+	_tick_mp(f, data, history)
 	if f.is_down():
 		f.idle_ticks = 0
 		f.dash_attack_ticks = 0
@@ -162,6 +163,36 @@ static func _tick_knockdown(world: SimWorld, f: SimFighter, data: CharacterData)
 				f.down_ticks -= 1
 				if f.down_ticks <= 0:
 					_respawn(world, f, data)
+
+
+## MP regeneration (docs/systems/08-mp-economy.md): a slow passive rate, or
+## Rena's faster stance after standing still with no button held.
+static func _tick_mp(f: SimFighter, data: CharacterData, history: InputHistory) -> void:
+	if data.max_mp <= 0 or f.is_dead():
+		return
+	var still: bool = f.is_grounded() and not f.is_in_move() and not f.is_incapacitated() and f.vx == 0 and history.held_now() == 0
+	f.still_ticks = mini(f.still_ticks + 1, data.mp_still_after_ticks) if still else 0
+	var rate: int = data.mp_still_regen if f.still_ticks >= data.mp_still_after_ticks else data.mp_regen
+	add_mp(f, data, rate * SimFighter.MP_UNIT / 60)
+
+
+## Adds `amount` MP steps, capped at the character's max MP.
+static func add_mp(f: SimFighter, data: CharacterData, amount: int) -> void:
+	if data.max_mp <= 0:
+		return
+	f.mp = clampi(f.mp + amount, 0, data.max_mp * SimFighter.MP_UNIT)
+
+
+## MP for a landed hit: the attacker per move, the target for being hit.
+static func _hit_mp(world: SimWorld, attacker_id: int, target: SimFighter, move: MoveData) -> void:
+	for f: SimFighter in world.fighters:
+		if f.id == attacker_id and f.character < world.characters.size():
+			var data: CharacterData = world.characters[f.character]
+			add_mp(f, data, (move.mp_gain if move.mp_gain >= 0 else data.mp_on_hit) * SimFighter.MP_UNIT)
+			break
+	if target.character < world.characters.size():
+		var target_data: CharacterData = world.characters[target.character]
+		add_mp(target, target_data, target_data.mp_when_hit * SimFighter.MP_UNIT)
 
 
 ## HP 0 and done lying down: the fighter is gone until its respawn.
@@ -613,6 +644,7 @@ static func apply_hits(world: SimWorld) -> void:
 		var damage: int = hit_damage(world, hit.attacker.character, hit.target, hit.move)
 		world.emit_hit(hit.attacker.id, hit.target.id, hit.move, damage)
 		_take_hit(world, hit.dir, hit.target, hit.move, damage)
+		_hit_mp(world, hit.attacker.id, hit.target, hit.move)
 		_apply_hitstop(hit.attacker, hit.target, hit.move)
 	world.pending_hits.clear()
 
@@ -709,6 +741,7 @@ static func _projectile_hit(world: SimWorld, projectile: SimProjectile, shot: Pr
 	var damage: int = hit_damage(world, projectile.character, best, move)
 	_take_hit(world, projectile.dir, best, move, damage)
 	world.emit_hit(projectile.owner, best.id, move, damage)
+	_hit_mp(world, projectile.owner, best, move)
 	var attacker: SimFighter = null
 	for fighter: SimFighter in world.fighters:
 		if fighter.id == projectile.owner:

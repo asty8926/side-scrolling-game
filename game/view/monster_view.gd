@@ -1,7 +1,7 @@
 class_name MonsterView
 extends FighterView
 ## FighterView for a monster: glows red during its attack's wind-up (the
-## telegraph), and disappears while dead. View only; never writes to the sim.
+## telegraph); like every FighterView it disappears while dead. View only; never writes to the sim.
 
 ## Color the body pulses toward during the telegraph.
 @export var telegraph_color: Color = Color(1.0, 0.15, 0.1)
@@ -26,7 +26,6 @@ func _on_ticked(tick: int) -> void:
 		return
 	var fighter: SimFighter = fighters[fighter_index]
 	_dead = fighter.is_dead()
-	visible = not _dead
 	_telegraph = telegraph_of(driver.world, fighter)
 
 

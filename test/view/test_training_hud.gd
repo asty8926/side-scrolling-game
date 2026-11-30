@@ -48,3 +48,30 @@ func test_the_combo_label_follows_the_dummy_and_clears_on_reset() -> void:
 	assert_eq(dummy.combo, 0)
 	assert_eq(combo.visible, false, "resetting the dummy hides the combo")
 
+
+
+func test_the_hud_shows_mp_and_a_ko_banner() -> void:
+	var driver: SimDriver = SimDriver.new()
+	driver.setup = &"training"
+	driver.paused = true
+	add_child_autofree(driver)
+	await wait_physics_frames(1)
+	var hud: TrainingHud = TrainingHud.new()
+	hud.driver = driver
+	add_child_autofree(hud)
+	await wait_physics_frames(1)
+	var ranger: SimFighter = driver.world.fighters[0]
+	ranger.mp = 150 * SimFighter.MP_UNIT
+	driver.step_once()
+	var mp_label: Label = hud.get_node("PlayerPanel/MpLabel") as Label
+	assert_string_contains(mp_label.text, "MP  150 / 300")
+	var fill: ColorRect = hud.get_node("PlayerPanel/MpBack/MpFill") as ColorRect
+	assert_almost_eq(fill.size.x, 150.0, 1.0)
+	var ko: Label = hud.get_node("KoLabel") as Label
+	assert_false(ko.visible)
+	ranger.hp = 0
+	ranger.down_state = SimFighter.DEAD
+	ranger.down_ticks = 120
+	driver.step_once()
+	assert_true(ko.visible)
+	assert_string_contains(ko.text, "KO")

@@ -15,5 +15,6 @@ id = &"ranger"
 max_hp = 10000
 attack = 100
 respawn_ticks = 180
+max_mp = 300
 hurtbox = SubResource("hurtbox")
 moveset = ExtResource("3_moves")

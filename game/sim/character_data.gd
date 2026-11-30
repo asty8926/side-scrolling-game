@@ -42,6 +42,19 @@ extends Resource
 ## dead until the debug reset (F4), which revives only fighters without a
 ## player, so a player character needs a positive value. # ours
 @export_range(0, 36000, 1, "suffix:ticks") var respawn_ticks: int = 0
+@export_group("MP (docs/systems/08-mp-economy.md)")
+## 0 = no MP at all (the dummy, monsters). Elsword starts every class at 300. # doc
+@export_range(0, 1000, 1, "suffix:MP") var max_mp: int = 0
+## MP for each hit landed (a move's mp_gain overrides it). ~5 per Z hit. # est (community)
+@export_range(0, 100, 1, "suffix:MP") var mp_on_hit: int = 5
+## MP for each hit taken (comeback). Elsword gives MP when hit too. # est
+@export_range(0, 100, 1, "suffix:MP") var mp_when_hit: int = 7
+## Passive regeneration. ~1 MP/s. # est (community)
+@export_range(0, 100, 1, "suffix:MP/s") var mp_regen: int = 1
+## Rena's stance: after standing still for mp_still_after_ticks, 5 MP/s. # doc
+@export_range(0, 100, 1, "suffix:MP/s") var mp_still_regen: int = 5
+## "After a second standing still" (ElWiki, Rena). # doc
+@export_range(1, 600, 1, "suffix:ticks") var mp_still_after_ticks: int = 60
 @export_group("Monster AI (SimAI)")
 ## NONE: no AI (the player, the training dummy). WALKER: walks up to the
 ## nearest player, then attacks with `ai_attack_move` when in range.
@@ -84,6 +97,8 @@ func validate() -> Array[String]:
 		problems.append("juggle_decay_pct must be in [0, 100] and juggle_gravity_step >= 0")
 	if down_damage_pct < 0 or down_damage_pct > 100:
 		problems.append("down_damage_pct must be in [0, 100]")
+	if max_mp < 0 or mp_on_hit < 0 or mp_when_hit < 0 or mp_regen < 0 or mp_still_regen < 0 or mp_still_after_ticks < 1:
+		problems.append("MP values must be >= 0 and mp_still_after_ticks >= 1")
 	if respawn_ticks < 0 or walk_speed < 0:
 		problems.append("respawn_ticks and walk_speed must be >= 0")
 	if ai != AiKind.NONE:
