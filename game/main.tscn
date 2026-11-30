@@ -7,7 +7,7 @@
 [ext_resource type="Script" uid="uid://c3qq16lyxiwcp" path="res://game/view/fighter_view.gd" id="5_fighter"]
 [ext_resource type="Script" uid="uid://b3lo64qh7esxm" path="res://game/view/fighter_spawner.gd" id="5_spawner"]
 [ext_resource type="Script" uid="uid://c06452dfrsajk" path="res://game/ui/stage_banner.gd" id="16_stage"]
-[ext_resource type="Script" path="res://game/audio/sound_fx.gd" id="17_sound"]
+[ext_resource type="Script" uid="uid://c5tgkfxivu7us" path="res://game/audio/sound_fx.gd" id="17_sound"]
 [ext_resource type="Script" uid="uid://b3d8lbht3jx8o" path="res://game/debug/kd_gauge_view.gd" id="5_kd"]
 [ext_resource type="Script" uid="uid://bs5q1mojhfvt2" path="res://game/view/side_camera.gd" id="6_camera"]
 [ext_resource type="Script" uid="uid://x768xcox13cu" path="res://game/debug/rec_indicator.gd" id="7_rec_label"]
