@@ -88,10 +88,11 @@ Skill key 2 (physical **S**). It plays three moves in a row, chained with the ne
 | Stomp / rising kick / shockwave | 813% / 1029% / 257% (PvE) | [doc] ElWiki |
 | Frames (startup/active/recovery) | 10/4/0, 6/4/0, 4/3/22 | [ours] |
 | Launch | rising kick vy 300, shockwave vy 220 | [ours] |
+| Shockwave reach | 1.8 m wide, 2.6 m tall, so it still catches the target the rising kick launched | [ours] |
 
 The HUD now lists every skill key in use (`[A] Rail Stinger 100 MP`, `[S] Assault Kick 70 MP`). Each slot has its own cooldown readout and its own red flash when denied.
 
-Deviation: Rena does not travel during the flips; she kicks in place.
+Deviation: Rena does not travel during the flips; she kicks in place. Every part sets `start_vx = 0`, so an air cast also stops her sideways drift. `MoveSet.validate` now rejects a `next_move` chain that loops back on itself.
 
 ## Open questions
 
