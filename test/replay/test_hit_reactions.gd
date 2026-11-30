@@ -138,3 +138,22 @@ func test_negative_reaction_speeds_fail_validation() -> void:
 		move.id = &"test_bad"
 		move.set(field, -10)
 		assert_false(move.validate().is_empty(), "%s < 0 is rejected" % field)
+
+
+func test_a_launcher_on_an_airborne_target_decays_with_the_juggle() -> void:
+	var world: SimWorld = _world()
+	var dummy: SimFighter = world.fighters[1]
+	var data: CharacterData = world.characters[dummy.character]
+	var launcher: MoveData = MoveData.new()
+	launcher.id = &"test_launcher"
+	launcher.launch_vy = 270
+	launcher.air_pop_vy = 90
+	launcher.hitstun_ticks = 20
+	launcher.pushback = 0
+	dummy.ground = SimFighter.IN_AIR
+	dummy.y = 2000
+	dummy.vy = -50
+	dummy.juggle = 3
+	SimCombat._react(dummy, data, launcher, 1)
+	assert_eq(dummy.vy, 270 * maxi(0, 100 - 3 * data.juggle_decay_pct) / 100, "the launch speed decays like an air pop")
+	assert_eq(dummy.juggle, 4)
