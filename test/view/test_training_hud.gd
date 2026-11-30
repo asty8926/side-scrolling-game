@@ -75,3 +75,29 @@ func test_the_hud_shows_mp_and_a_ko_banner() -> void:
 	driver.step_once()
 	assert_true(ko.visible)
 	assert_string_contains(ko.text, "KO")
+
+
+func test_the_skill_slot_shows_cost_cooldown_and_flashes_when_denied() -> void:
+	var driver: SimDriver = SimDriver.new()
+	driver.setup = &"training"
+	driver.paused = true
+	add_child_autofree(driver)
+	await wait_physics_frames(1)
+	var hud: TrainingHud = TrainingHud.new()
+	hud.driver = driver
+	add_child_autofree(hud)
+	await wait_physics_frames(1)
+	var ranger: SimFighter = driver.world.fighters[0]
+	driver.step_once()
+	var slot: Label = hud.get_node("PlayerPanel/SkillLabel") as Label
+	assert_eq(slot.text, "[A]  Rail Stinger  100 MP")
+	assert_eq(slot.get_theme_color("font_color"), Color(0.55, 0.58, 0.64), "greyed out without MP")
+	ranger.mp = 300 * SimFighter.MP_UNIT
+	driver.step_once()
+	assert_eq(slot.get_theme_color("font_color"), Color(0.98, 0.88, 0.45), "lit when ready")
+	ranger.set_skill_cooldown(0, 210)
+	driver.step_once()
+	assert_string_contains(slot.text, "3.5 s")
+	driver.world.emit_event(&"skill_denied", ranger.id, 0, &"ranger_rail_stinger")
+	hud.call("_refresh")
+	assert_eq(slot.get_theme_color("font_color"), Color(1.0, 0.36, 0.30), "denied flash")

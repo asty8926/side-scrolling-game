@@ -1,0 +1,110 @@
+extends GutTest
+## Rena's first skill: Rail Stinger on A (skill 1). ElWiki: 100 MP, 7 s
+## cooldown, PvE 2305%, pushes the target, 5 MP back per hit [doc].
+
+const A: int = InputFrame.SKILL_1
+
+var _previous: int = 0
+var _events: Array[SimEvent] = []
+
+
+func before_each() -> void:
+	_previous = 0
+	_events.clear()
+
+
+func _step(world: SimWorld, held: int = 0, ticks: int = 1) -> void:
+	for _i: int in ticks:
+		world.step([InputFrame.from_held(0, _previous, held)] as Array[InputFrame])
+		_previous = held
+		_events.append_array(world.events)
+
+
+func _count(type: StringName) -> int:
+	var n: int = 0
+	for event: SimEvent in _events:
+		if event.type == type:
+			n += 1
+	return n
+
+
+func _world_with_mp(mp: int) -> SimWorld:
+	var world: SimWorld = SimSetup.create(&"training", 1)
+	world.fighters[0].mp = mp * SimFighter.MP_UNIT
+	return world
+
+
+func _rail(world: SimWorld) -> MoveData:
+	var moves: MoveSet = world.characters[0].moveset
+	return moves.moves[moves.index_of(&"ranger_rail_stinger")]
+
+
+func test_rail_stinger_data_matches_elwiki() -> void:
+	var world: SimWorld = _world_with_mp(0)
+	var rail: MoveData = _rail(world)
+	assert_eq(rail.start, MoveData.Start.SKILL)
+	assert_eq(rail.button, MoveData.AttackButton.SKILL_1)
+	assert_eq(rail.mp_cost, 100)
+	assert_eq(rail.cooldown_ticks, 7 * 60)
+	assert_eq(rail.damage_percent, 2305)
+	assert_eq(rail.validate(), [] as Array[String])
+
+
+func test_without_enough_mp_the_skill_is_denied_and_nothing_starts() -> void:
+	var world: SimWorld = _world_with_mp(99)
+	_step(world, A)
+	_step(world, 0, 10)
+	assert_eq(_count(&"skill_denied"), 1, "reported once, not on every buffered tick")
+	assert_eq(world.fighters[0].move, SimFighter.NO_MOVE)
+	assert_eq(world.fighters[0].skill_cd_1, 0, "no cooldown for a denied skill")
+
+
+func test_the_skill_spends_mp_fires_and_hits_hard() -> void:
+	var world: SimWorld = _world_with_mp(150)
+	var ranger: SimFighter = world.fighters[0]
+	var dummy: SimFighter = world.fighters[1]
+	var hp: int = dummy.hp
+	_step(world, A)
+	assert_eq(_count(&"skill"), 1)
+	assert_eq(SimCombat.current_move(world, ranger).id, &"ranger_rail_stinger")
+	assert_eq(ranger.mp_points(), 50, "100 MP spent")
+	assert_eq(ranger.skill_cd_1, 420)
+	var x: int = dummy.x
+	_step(world, 0, 40)
+	assert_eq(hp - dummy.hp, 2305 * world.characters[0].attack / 100, "2305% of attack")
+	assert_gt(dummy.x - x, 600, "pushes the target")
+	assert_gte(ranger.mp_points(), 55, "5 MP back for the hit")
+
+
+func test_the_cooldown_blocks_a_second_cast_until_it_ends() -> void:
+	var world: SimWorld = _world_with_mp(300)
+	_step(world, A)
+	_step(world, 0, 60)
+	_step(world, A)
+	assert_eq(_count(&"skill"), 1)
+	assert_eq(_count(&"skill_denied"), 1, "still cooling down")
+	_step(world, 0, 420)
+	_step(world, A)
+	assert_eq(_count(&"skill"), 2, "ready again after 7 s")
+
+
+func test_a_skill_cancels_a_kick_once_it_is_out() -> void:
+	var world: SimWorld = _world_with_mp(150)
+	_step(world, InputFrame.Z)
+	_step(world, 0, 6)
+	_step(world, A)
+	_step(world, 0, 2)  # the press waits out the Z1 hit-stop in the buffer
+	var started: PackedStringArray = PackedStringArray()
+	for event: SimEvent in _events:
+		if event.type == &"move_start":
+			started.append(String(event.move_id))
+	assert_eq(started, PackedStringArray(["ranger_z1", "ranger_rail_stinger"]))
+
+
+func test_it_also_works_in_the_air() -> void:
+	var world: SimWorld = _world_with_mp(150)
+	_step(world, InputFrame.UP)
+	_step(world, 0, 5)
+	_step(world, A)
+	assert_eq(_count(&"skill"), 1)
+	assert_false(world.fighters[0].is_grounded())

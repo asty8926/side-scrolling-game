@@ -416,3 +416,13 @@ func test_a_kick_from_the_keyboard_fills_the_mp_meter() -> void:
 	await _tap(driver, KEY_Z, 12, started)
 	assert_eq(started, PackedStringArray(["ranger_z1"]))
 	assert_gte(ranger.mp_points(), driver.world.characters[0].mp_on_hit, "MP after a landed kick")
+
+
+func test_rail_stinger_from_the_keyboard_skill_key() -> void:
+	var driver: SimDriver = _driver(&"training")
+	await get_tree().process_frame
+	var started: PackedStringArray = PackedStringArray()
+	driver.world.fighters[0].mp = 100 * SimFighter.MP_UNIT
+	await _tap(driver, KEY_A, 2, started)
+	assert_eq(started, PackedStringArray(["ranger_rail_stinger"]), "physical A (Q on AZERTY) is skill 1")
+	assert_lt(driver.world.fighters[0].mp_points(), 10, "100 MP spent")

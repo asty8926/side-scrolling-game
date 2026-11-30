@@ -65,6 +65,11 @@ static func begin_tick(world: SimWorld, f: SimFighter, history: InputHistory) ->
 		f.pending_dir_cancel = 0
 		f.hit_keys.clear()
 		move = null
+	if move != null and move.start != MoveData.Start.SKILL and phase_at(move, f.move_tick) != Phase.STARTUP:
+		# Skills cancel a command once its attack is out (Elsword: skills
+		# from commands).
+		if _try_skill(world, f, history, moveset, data, world.input_settings.buffer_ticks):
+			return
 	if move != null:
 		# A new `>>` / `<<` during recovery queues a run (and a possible new
 		# dash attack) and beats cancel_into (so `>>W` `>>W` is a new slide,
@@ -88,6 +93,8 @@ static func begin_tick(world: SimWorld, f: SimFighter, history: InputHistory) ->
 			return
 	var buffer: int = mini(world.input_settings.buffer_ticks, f.idle_ticks)
 	f.idle_ticks = mini(f.idle_ticks + 1, InputHistory.CAPACITY)
+	if _try_skill(world, f, history, moveset, data, buffer):
+		return
 	if not f.is_grounded():
 		_end_chain(f)
 		_age_dash_attack_window(f)
@@ -164,6 +171,9 @@ static func _tick_knockdown(world: SimWorld, f: SimFighter, data: CharacterData)
 ## MP regeneration (docs/systems/08-mp-economy.md): a slow passive rate, or
 ## Rena's faster stance after standing still with no button held.
 static func _tick_mp(f: SimFighter, data: CharacterData, history: InputHistory) -> void:
+	for slot: int in SimFighter.SKILL_SLOTS:
+		if f.skill_cooldown(slot) > 0:
+			f.set_skill_cooldown(slot, f.skill_cooldown(slot) - 1)
 	if data.max_mp <= 0 or f.is_dead():
 		return
 	var still: bool = f.is_grounded() and not f.is_in_move() and not f.is_incapacitated() and f.vx == 0 and history.held_now() == 0
@@ -994,4 +1004,56 @@ static func button_of(move: MoveData) -> int:
 
 
 static func _button(move: MoveData) -> int:
-	return InputFrame.Z if move.button == MoveData.AttackButton.Z else InputFrame.X
+	match move.button:
+		MoveData.AttackButton.Z:
+			return InputFrame.Z
+		MoveData.AttackButton.X:
+			return InputFrame.X
+		MoveData.AttackButton.SKILL_1:
+			return InputFrame.SKILL_1
+		MoveData.AttackButton.SKILL_2:
+			return InputFrame.SKILL_2
+		MoveData.AttackButton.SKILL_3:
+			return InputFrame.SKILL_3
+	return InputFrame.SKILL_4
+
+
+## Skill slot (0..3) of a skill move's key, or -1.
+static func skill_slot(move: MoveData) -> int:
+	match move.button:
+		MoveData.AttackButton.SKILL_1:
+			return 0
+		MoveData.AttackButton.SKILL_2:
+			return 1
+		MoveData.AttackButton.SKILL_3:
+			return 2
+		MoveData.AttackButton.SKILL_4:
+			return 3
+	return -1
+
+
+## A skill key press starts its skill if the MP and the slot's cooldown
+## allow it (spending the MP, starting the cooldown); otherwise a
+## `skill_denied` event tells the HUD, and nothing else is eaten.
+static func _try_skill(world: SimWorld, f: SimFighter, history: InputHistory, moveset: MoveSet, data: CharacterData, buffer: int) -> bool:
+	for i: int in moveset.moves.size():
+		var skill: MoveData = moveset.moves[i]
+		if skill.start != MoveData.Start.SKILL or not history.buffered_press(_button(skill), buffer):
+			continue
+		var slot: int = skill_slot(skill)
+		if slot < 0:
+			continue
+		if f.mp < skill.mp_cost * SimFighter.MP_UNIT or f.skill_cooldown(slot) > 0:
+			# buffered_press consumed the press, so this reports it once.
+			world.emit_event(&"skill_denied", f.id, 0, skill.id)
+			return false
+		f.mp -= skill.mp_cost * SimFighter.MP_UNIT
+		f.set_skill_cooldown(slot, skill.cooldown_ticks)
+		_finish_pass(world, f)
+		_end_chain(f)
+		f.pending_dir_cancel = 0
+		f.dash_dir = 0
+		_start(world, f, i)
+		world.emit_event(&"skill", f.id, 0, skill.id)
+		return true
+	return false
