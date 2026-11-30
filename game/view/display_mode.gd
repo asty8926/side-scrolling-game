@@ -4,10 +4,16 @@ extends Node
 ## GameSettings (fullscreen by default); Alt+Enter, F11 or the pause menu
 ## toggle it and save the choice. Not part of the sim.
 
+## After every mode change (F11, Alt+Enter or the pause menu).
+signal fullscreen_changed(on: bool)
+
 const WINDOWED_SIZE: Vector2i = Vector2i(1920, 1080)
 
 ## Where the choice is saved (tests point it at a temporary file).
 @export var settings_path: String = GameSettings.PATH
+
+## Result of the last settings save (OK, or why the choice was not saved).
+var last_save_error: Error = OK
 
 ## Headless runs have no real window mode; remember the requested one.
 var _headless_fullscreen: bool = true
@@ -56,4 +62,8 @@ func set_fullscreen(on: bool, save: bool = true) -> void:
 	if save:
 		var settings: GameSettings = GameSettings.load_from(settings_path)
 		settings.fullscreen = on
-		settings.save_to(settings_path)
+		last_save_error = settings.save_to(settings_path)
+		if last_save_error != OK:
+			# The window keeps the new mode; only the saved preference is stale.
+			push_warning("DisplayMode: could not save %s (%s); fullscreen=%s lasts until restart" % [settings_path, error_string(last_save_error), on])
+	fullscreen_changed.emit(on)

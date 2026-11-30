@@ -41,7 +41,6 @@ var _fullscreen_button: Button
 var _sound_button: Button
 var _resume_button: Button
 var _controls_label: Label
-var _was_paused: bool = false
 
 
 func _ready() -> void:
@@ -49,6 +48,8 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build()
 	_root.visible = false
+	if display_mode != null:
+		display_mode.fullscreen_changed.connect(func(_on: bool) -> void: _refresh())
 
 
 func is_open() -> bool:
@@ -69,8 +70,7 @@ func open() -> void:
 	if is_open():
 		return
 	if driver != null:
-		_was_paused = driver.paused
-		driver.paused = true
+		driver.menu_paused = true
 	_refresh()
 	_root.visible = true
 	_resume_button.grab_focus()
@@ -81,7 +81,7 @@ func close() -> void:
 		return
 	_root.visible = false
 	if driver != null:
-		driver.paused = _was_paused
+		driver.menu_paused = false
 		driver.discard_buffered_input()
 
 
