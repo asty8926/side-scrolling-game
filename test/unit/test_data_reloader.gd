@@ -136,6 +136,26 @@ func test_a_fighter_whose_move_was_removed_stops_it() -> void:
 	assert_eq(fighter.move, SimFighter.NO_MOVE, "z1 is gone, z2 (now in slot 0) does not take over")
 
 
+func test_a_continuation_window_follows_its_move_by_id() -> void:
+	var fighter: SimFighter = _driver.world.fighters[0]
+	fighter.chain_move = 1  # ranger_z2 just ended
+	fighter.chain_ticks = 10
+	_save_with(_drop_first_move)
+	assert_eq(_reloader.reload_path(MOVES), [] as Array[String])
+	assert_eq(fighter.chain_move, 0, "still continues from z2, now in slot 0")
+	assert_eq(fighter.chain_ticks, 10)
+
+
+func test_a_continuation_window_closes_when_its_move_is_removed() -> void:
+	var fighter: SimFighter = _driver.world.fighters[0]
+	fighter.chain_move = 0  # ranger_z1 just ended
+	fighter.chain_ticks = 10
+	_save_with(_drop_first_move)
+	assert_eq(_reloader.reload_path(MOVES), [] as Array[String])
+	assert_eq(fighter.chain_move, SimFighter.NO_MOVE, "z2 in slot 0 is not continued from")
+	assert_eq(fighter.chain_ticks, 0)
+
+
 func test_room_reload_redraws_the_room_and_reseats_standing_fighters() -> void:
 	var view: RoomView = RoomView.new()
 	add_child_autofree(view)
