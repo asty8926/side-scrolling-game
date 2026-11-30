@@ -113,3 +113,28 @@ func test_the_fourth_kick_knocks_the_target_away_then_it_lies_down() -> void:
 	_idle(world, 40)
 	assert_eq(dummy.down_state, SimFighter.DOWN_LYING, "lands and lies down")
 	assert_gt(dummy.x - start_x, kick.pushback + 600, "slid at least a body width away")
+
+
+func test_an_airborne_knockdown_without_launch_drops_the_targets_own_drift() -> void:
+	var world: SimWorld = _world()
+	var dummy: SimFighter = world.fighters[1]
+	dummy.ground = SimFighter.IN_AIR
+	dummy.y = 2000
+	dummy.vx = -100
+	var move: MoveData = MoveData.new()
+	move.id = &"test_air_kd"
+	move.hit_type = MoveData.HitType.KNOCKDOWN
+	SimCombat._take_hit(world, 0, dummy, move, 10)
+	assert_eq(dummy.down_state, SimFighter.DOWN_FALLING)
+	assert_eq(dummy.vx, 0, "launch_vx 0: no drift back toward the attacker")
+	var x: int = dummy.x
+	_idle(world, 1)
+	assert_eq(dummy.x, x, "falls straight down")
+
+
+func test_negative_reaction_speeds_fail_validation() -> void:
+	for field: StringName in [&"launch_vy", &"launch_vx", &"air_pop_vy"]:
+		var move: MoveData = MoveData.new()
+		move.id = &"test_bad"
+		move.set(field, -10)
+		assert_false(move.validate().is_empty(), "%s < 0 is rejected" % field)

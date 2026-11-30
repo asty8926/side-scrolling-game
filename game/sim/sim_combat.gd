@@ -677,6 +677,8 @@ static func _knock_down(world: SimWorld, target: SimFighter, move: MoveData, dir
 	else:
 		target.down_state = SimFighter.DOWN_FALLING
 		target.vy = mini(target.vy, 0)
+		# Drop the target's own drift: it falls along the hit (often straight down).
+		target.vx = move.launch_vx * dir
 	world.emit_event(&"knockdown", target.id)
 
 
