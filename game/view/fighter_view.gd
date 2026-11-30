@@ -31,6 +31,15 @@ var _body_material: StandardMaterial3D
 var _shadow: MeshInstance3D
 var _flash: float = 0.0
 var _flinch: float = 0.0
+## 0 = standing, 1 = lying flat on the back (knockdown), eased in _update_feel.
+var _tilt: float = 0.0
+## Capsule radius in meters: how far a lying body is lifted so it rests on the floor.
+var _body_radius: float = 0.0
+## Capsule height in meters (both rounded ends included).
+var _body_length: float = 0.0
+var _down_state: int = SimFighter.STANDING
+var _invulnerable: bool = false
+var _blink_time: float = 0.0
 
 
 func _ready() -> void:
@@ -90,9 +99,11 @@ func _read_state(snap: bool) -> void:
 	_previous = position_now if snap or not _has_state else _current
 	_current = position_now
 	_facing = fighter.facing
+	_down_state = fighter.down_state
+	_invulnerable = fighter.is_invulnerable()
 	_show_hitboxes(fighter)
 	if _readout != null:
-		_readout.text = readout_text(fighter)
+		_readout.text = readout_text(fighter, _kd_limit(fighter))
 	_consume_hit_events(fighter)
 	if not _has_state:
 		position = position_now
@@ -110,6 +121,8 @@ func _build_placeholder() -> void:
 	var capsule: CapsuleMesh = CapsuleMesh.new()
 	capsule.height = height
 	capsule.radius = minf(0.3, height * 0.25)
+	_body_radius = capsule.radius
+	_body_length = capsule.height
 	capsule.material = _body_material
 	var capsule_instance: MeshInstance3D = MeshInstance3D.new()
 	capsule_instance.name = "Capsule"
@@ -154,17 +167,50 @@ func _build_placeholder() -> void:
 	add_child(_shadow)
 
 
-## The above-head text for `fighter` (public for tests).
-static func readout_text(fighter: SimFighter) -> String:
+## The above-head text for `fighter` (public for tests). `kd_limit` is the
+## current knockdown threshold (cap plus any launch bonus), 0 if unknown.
+static func readout_text(fighter: SimFighter, kd_limit: int = 0) -> String:
 	var lines: PackedStringArray = PackedStringArray([
 		"HP %d" % fighter.hp,
-		"KD %d" % fighter.kd,
+		"KD %d / %d" % [fighter.kd, kd_limit] if kd_limit > 0 else "KD %d" % fighter.kd,
 		"Combo %d" % fighter.combo,
 		"Last hit %d" % fighter.last_damage,
 	])
 	if fighter.hitstun > 0:
 		lines.append("hitstun %d" % fighter.hitstun)
+	match fighter.down_state:
+		SimFighter.DOWN_FALLING:
+			lines.append("DOWN (falling)")
+		SimFighter.DOWN_LYING:
+			lines.append("DOWN %d" % fighter.down_ticks)
+		SimFighter.GETTING_UP:
+			lines.append("GETTING UP %d" % fighter.down_ticks)
+	if fighter.invuln_ticks > 0:
+		lines.append("invulnerable %d" % fighter.invuln_ticks)
 	return "\n".join(lines)
+
+
+## Knockdown threshold of `fighter` now, or 0 without character data.
+func _kd_limit(fighter: SimFighter) -> int:
+	if driver == null or fighter.character >= driver.world.characters.size():
+		return 0
+	return SimCombat.kd_limit(driver.world.characters[fighter.character], fighter)
+
+
+## How far to raise a body that pivots at its feet so its capsule (`radius`,
+## total `height` with both rounded ends, scaled by sx/sy, tilted by `angle`)
+## just touches the floor: 0 upright, one radius flat and unscaled. Past
+## 90 degrees the head end is the lower one. View only.
+static func floor_lift(radius: float, height: float, angle: float, sx: float, sy: float) -> float:
+	var c: float = cos(angle)
+	var center_y: float = minf(radius * sy * c, (height - radius) * sy * c)
+	var extent: float = sqrt(pow(radius * sx * sin(angle), 2.0) + pow(radius * sy * c, 2.0))
+	return extent - center_y
+
+
+## View-only knockdown lean: 0 standing, 1 lying on the back (public for tests).
+func tilt_amount() -> float:
+	return _tilt
 
 
 ## Shows the hitboxes that were checked on the tick just simulated (the sim
@@ -228,9 +274,24 @@ func _update_feel(delta: float) -> void:
 		_body_material.emission_enabled = _flash > 0.04
 		_body_material.emission = Color(1.0, 0.82, 0.5) * _flash
 		_body_material.emission_energy_multiplier = 1.6 * _flash
-	_body.rotation.z = sin(_flinch * PI) * 0.18 * -float(_facing if _facing != 0 else 1)
+	# Knockdown: fall onto the back quickly, stand up over the get-up.
+	var target_tilt: float = 1.0 if _down_state == SimFighter.DOWN_FALLING or _down_state == SimFighter.DOWN_LYING else 0.0
+	var tilt_speed: float = 9.0 if target_tilt > _tilt else 3.0
+	_tilt = move_toward(_tilt, target_tilt, delta * tilt_speed)
+	# Local z: positive leans the head backward, whatever the facing (the yaw
+	# turns the body).
+	var lean: float = sin(_flinch * PI) * 0.18 * -float(_facing if _facing != 0 else 1)
+	_body.rotation.z = lean + _tilt * PI * 0.5
 	var squash: float = _flinch * 0.1
 	_body.scale = Vector3(1.0 + squash, 1.0 - squash, 1.0 + squash)
+	_body.position.y = floor_lift(_body_radius, _body_length, _body.rotation.z, _body.scale.x, _body.scale.y)
+	# Invulnerable (getting up and just after): blink.
+	if _invulnerable:
+		_blink_time += delta
+		_body.visible = fmod(_blink_time, 0.12) < 0.07
+	else:
+		_blink_time = 0.0
+		_body.visible = true
 
 
 func _place_shadow() -> void:
