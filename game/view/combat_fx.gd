@@ -1,6 +1,7 @@
 class_name CombatFx
 extends Node3D
-## View-only hit sparks, damage numbers, dust puffs and dash trails.
+## View-only hit sparks (styled per hit type), damage numbers, knockdown /
+## down / death / respawn effects, dust puffs and dash trails.
 ##
 ## Reads SimWorld.events and fighter positions after each tick. Never writes
 ## to the sim, and does not emit new sim events.
@@ -31,6 +32,16 @@ const DUST_DIRS: Array[Vector3] = [
 	Vector3(-0.15, 0.40, -0.30),
 	Vector3(0.30, 0.20, -0.25),
 ]
+
+## Spark look per hit kind (see spark_style).
+const NORMAL_KICK_COLOR: Color = Color(1.0, 0.82, 0.35)
+const NORMAL_ARROW_COLOR: Color = Color(0.65, 0.90, 1.0)
+const KNOCKDOWN_COLOR: Color = Color(1.0, 0.42, 0.18)
+const LAUNCH_COLOR: Color = Color(1.0, 0.97, 0.75)
+const DOWN_HIT_COLOR: Color = Color(0.75, 0.70, 0.62)
+const KNOCKDOWN_RING_COLOR: Color = Color(1.0, 0.55, 0.25, 0.8)
+const DEATH_COLOR: Color = Color(0.72, 0.45, 1.0, 0.85)
+const RESPAWN_COLOR: Color = Color(0.85, 0.95, 1.0, 0.6)
 
 var _pieces: Array[FxPiece] = []
 var _trail_ticks: Dictionary[int, int] = {}
@@ -69,6 +80,14 @@ func present(world: SimWorld) -> void:
 				_spawn_hit(world, event)
 			&"dash", &"land":
 				_spawn_dust(world, event.actor)
+			&"knockdown":
+				_spawn_ring(world, event.actor, KNOCKDOWN_RING_COLOR, 1.0)
+			&"down":
+				_spawn_dust(world, event.actor, 1.6)
+			&"death":
+				_spawn_ring(world, event.actor, DEATH_COLOR, 1.4)
+			&"respawn":
+				_spawn_column(world, event.actor)
 	for fighter: SimFighter in world.fighters:
 		_maybe_trail(world, fighter)
 
@@ -92,13 +111,19 @@ func _spawn_hit(world: SimWorld, event: SimEvent) -> void:
 		return
 	var height: float = _body_height(world)
 	var origin: Vector3 = SimUnits.to_vector3(target.x, target.y) + Vector3(0.0, height * 0.62, 0.0)
-	var kick: bool = not String(event.move_id).contains("x")
-	var spark_color: Color = Color(1.0, 0.82, 0.35) if kick else Color(0.65, 0.90, 1.0)
+	var style: SparkStyle = spark_style(event)
+	var spark_color: Color = style.color
+	var size: float = style.size
+	var speed: float = style.speed
+	var up: float = style.up
 	for direction: Vector3 in SPARK_DIRS:
-		var spark: MeshInstance3D = _box_bit(Vector3(0.10, 0.04, 0.04), spark_color)
+		var spark: MeshInstance3D = _box_bit(Vector3(0.10, 0.04, 0.04) * size, spark_color)
 		spark.position = origin
 		add_child(spark)
-		_pieces.append(FxPiece.new(spark, direction * 6.5, 14.0, 0.22, spark_color, Vector3(1.0, 1.0, 1.0), Vector3(0.15, 0.15, 0.15)))
+		var velocity: Vector3 = Vector3(direction.x * (1.0 - up), direction.y + up * 1.5, direction.z) * speed
+		_pieces.append(FxPiece.new(spark, velocity, 14.0, 0.22 * style.life, spark_color, Vector3(1.0, 1.0, 1.0), Vector3(0.15, 0.15, 0.15)))
+	if event.hit_type == MoveData.HitType.KNOCKDOWN and not event.on_down:
+		_spawn_flash(origin, KNOCKDOWN_COLOR)
 	if event.damage > 0:
 		var label: Label3D = Label3D.new()
 		label.name = "DamageNumber"
@@ -115,17 +140,73 @@ func _spawn_hit(world: SimWorld, event: SimEvent) -> void:
 		_pieces.append(FxPiece.new(label, Vector3(0.0, 1.6, 0.0), 0.0, 0.7, label.modulate, Vector3(1.0, 1.0, 1.0), Vector3(0.7, 0.7, 0.7)))
 
 
-func _spawn_dust(world: SimWorld, actor_id: int) -> void:
+## Spark look for a hit event (public for tests): color, size, speed, how
+## much the sparks shoot upward (launches) and life multiplier.
+##
+## - NORMAL: small, kick gold or arrow blue;
+## - KNOCKDOWN: bigger orange burst plus a flash;
+## - LAUNCH: pale gold streaks shooting up;
+## - a hit on a downed target (OTG): small grey sparks.
+static func spark_style(event: SimEvent) -> SparkStyle:
+	if event.on_down:
+		return SparkStyle.new(&"down", DOWN_HIT_COLOR, 0.8, 4.0, 0.0, 0.8)
+	match event.hit_type:
+		MoveData.HitType.KNOCKDOWN:
+			return SparkStyle.new(&"knockdown", KNOCKDOWN_COLOR, 1.8, 9.0, 0.0, 1.4)
+		MoveData.HitType.LAUNCH:
+			return SparkStyle.new(&"launch", LAUNCH_COLOR, 1.4, 8.0, 0.8, 1.3)
+	var arrow: bool = String(event.move_id).contains("x")
+	return SparkStyle.new(&"normal", NORMAL_ARROW_COLOR if arrow else NORMAL_KICK_COLOR, 1.0, 6.5, 0.0, 1.0)
+
+
+func _spawn_flash(origin: Vector3, color: Color) -> void:
+	var flash: MeshInstance3D = _box_bit(Vector3(0.5, 0.5, 0.05), color)
+	flash.name = "KnockdownFlash"
+	flash.position = origin + Vector3(0.0, 0.0, 0.2)
+	add_child(flash)
+	_pieces.append(FxPiece.new(flash, Vector3.ZERO, 0.0, 0.16, color, Vector3(0.6, 0.6, 1.0), Vector3(2.6, 2.6, 1.0)))
+
+
+## A flat ring of bits on the floor around the fighter (knockdown, death).
+func _spawn_ring(world: SimWorld, actor_id: int, color: Color, scale_by: float) -> void:
+	var fighter: SimFighter = _fighter_by_id(world, actor_id)
+	if fighter == null:
+		return
+	var origin: Vector3 = SimUnits.to_vector3(fighter.x, fighter.y) + Vector3(0.0, 0.1, 0.0)
+	for i: int in 12:
+		var angle: float = TAU * float(i) / 12.0
+		var direction: Vector3 = Vector3(cos(angle), 0.25, sin(angle) * 0.6)
+		var bit: MeshInstance3D = _box_bit(Vector3(0.14, 0.06, 0.14) * scale_by, color)
+		bit.name = "RingBit"
+		bit.position = origin
+		add_child(bit)
+		_pieces.append(FxPiece.new(bit, direction * 3.2 * scale_by, 1.5, 0.4 * scale_by, color, Vector3(1.0, 1.0, 1.0), Vector3(0.3, 0.3, 0.3)))
+
+
+## A pale column rising where the fighter respawns.
+func _spawn_column(world: SimWorld, actor_id: int) -> void:
+	var fighter: SimFighter = _fighter_by_id(world, actor_id)
+	if fighter == null:
+		return
+	var height: float = _body_height(world)
+	var column: MeshInstance3D = _box_bit(Vector3(0.7, height * 1.4, 0.3), RESPAWN_COLOR)
+	column.name = "RespawnColumn"
+	column.position = SimUnits.to_vector3(fighter.x, fighter.y) + Vector3(0.0, height * 0.7, 0.0)
+	add_child(column)
+	_pieces.append(FxPiece.new(column, Vector3(0.0, 0.6, 0.0), 0.0, 0.5, RESPAWN_COLOR, Vector3(1.0, 1.0, 1.0), Vector3(0.2, 1.3, 0.2)))
+
+
+func _spawn_dust(world: SimWorld, actor_id: int, scale_by: float = 1.0) -> void:
 	var fighter: SimFighter = _fighter_by_id(world, actor_id)
 	if fighter == null:
 		return
 	var origin: Vector3 = SimUnits.to_vector3(fighter.x, fighter.y) + Vector3(0.0, 0.06, 0.0)
 	var color: Color = Color(0.55, 0.46, 0.32, 0.7)
 	for direction: Vector3 in DUST_DIRS:
-		var puff: MeshInstance3D = _box_bit(Vector3(0.22, 0.08, 0.18), color)
+		var puff: MeshInstance3D = _box_bit(Vector3(0.22, 0.08, 0.18) * scale_by, color)
 		puff.position = origin
 		add_child(puff)
-		_pieces.append(FxPiece.new(puff, direction * 1.8, 2.5, 0.35, color, Vector3(1.0, 1.0, 1.0), Vector3(2.2, 0.6, 2.2)))
+		_pieces.append(FxPiece.new(puff, direction * 1.8 * scale_by, 2.5, 0.35 * scale_by, color, Vector3(1.0, 1.0, 1.0), Vector3(2.2, 0.6, 2.2)))
 
 
 func _maybe_trail(world: SimWorld, fighter: SimFighter) -> void:
@@ -190,6 +271,23 @@ func _unshaded(color: Color) -> StandardMaterial3D:
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.disable_receive_shadows = true
 	return material
+
+
+class SparkStyle extends RefCounted:
+	var kind: StringName
+	var color: Color
+	var size: float
+	var speed: float
+	var up: float
+	var life: float
+
+	func _init(style_kind: StringName, style_color: Color, style_size: float, style_speed: float, style_up: float, style_life: float) -> void:
+		kind = style_kind
+		color = style_color
+		size = style_size
+		speed = style_speed
+		up = style_up
+		life = style_life
 
 
 class FxPiece extends RefCounted:

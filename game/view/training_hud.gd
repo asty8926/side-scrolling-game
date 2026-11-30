@@ -11,6 +11,16 @@ var _hp_label: Label
 var _mp_fill: ColorRect
 var _mp_label: Label
 var _ko_label: Label
+var _enemy_panel: ColorRect
+var _enemy_fill: ColorRect
+var _enemy_label: Label
+## Fighter id of the enemy shown in the top bar (the last one the player hit
+## or was hit by), and the ticks it stays shown.
+var _enemy_id: int = -1
+var _enemy_ticks: int = 0
+
+## Ticks the enemy HP bar stays after the last exchange (4 s). # ours
+const ENEMY_BAR_TICKS: int = 240
 var _combo_label: Label
 var _built: bool = false
 
@@ -115,6 +125,35 @@ func _build() -> void:
 	_ko_label.add_theme_constant_override("outline_size", 10)
 	_ko_label.visible = false
 	add_child(_ko_label)
+	_enemy_panel = ColorRect.new()
+	_enemy_panel.name = "EnemyPanel"
+	_enemy_panel.color = Color(0.05, 0.06, 0.08, 0.58)
+	_enemy_panel.anchor_left = 0.5
+	_enemy_panel.anchor_right = 0.5
+	_enemy_panel.offset_left = -220
+	_enemy_panel.offset_right = 220
+	_enemy_panel.offset_top = 16
+	_enemy_panel.offset_bottom = 70
+	_enemy_panel.visible = false
+	add_child(_enemy_panel)
+	_enemy_label = Label.new()
+	_enemy_label.name = "EnemyLabel"
+	_enemy_label.position = Vector2(10, 2)
+	_enemy_label.size = Vector2(420, 22)
+	_enemy_label.add_theme_font_size_override("font_size", 16)
+	_enemy_label.add_theme_color_override("font_color", Color(0.95, 0.88, 0.80))
+	_enemy_panel.add_child(_enemy_label)
+	var enemy_back: ColorRect = ColorRect.new()
+	enemy_back.name = "EnemyHpBack"
+	enemy_back.color = Color(0.12, 0.08, 0.08, 0.9)
+	enemy_back.position = Vector2(10, 28)
+	enemy_back.size = Vector2(420, 16)
+	_enemy_panel.add_child(enemy_back)
+	_enemy_fill = ColorRect.new()
+	_enemy_fill.name = "EnemyHpFill"
+	_enemy_fill.color = Color(0.88, 0.25, 0.20)
+	_enemy_fill.size = Vector2(420, 16)
+	enemy_back.add_child(_enemy_fill)
 	_combo_label = Label.new()
 	_combo_label.name = "ComboLabel"
 	_combo_label.position = Vector2(348, 56)
@@ -150,6 +189,7 @@ func _refresh() -> void:
 	_ko_label.visible = fighter.is_dead()
 	if fighter.is_dead():
 		_ko_label.text = ko_text(fighter)
+	_refresh_enemy(driver.world, fighter)
 	# Combo counts received hits, so the dummy holds the training combo, not the player.
 	var combo: int = _target_combo(driver.world)
 	if combo >= 2:
@@ -163,6 +203,38 @@ static func _max_hp(world: SimWorld, fighter: SimFighter) -> int:
 	if fighter.character >= 0 and fighter.character < world.characters.size():
 		return world.characters[fighter.character].max_hp
 	return maxi(fighter.hp, 1)
+
+
+## Top bar: the enemy the player last hit (or was hit by), like Elsword's
+## monster HP bar; it fades out ENEMY_BAR_TICKS after the last exchange.
+func _refresh_enemy(world: SimWorld, player: SimFighter) -> void:
+	for event: SimEvent in world.events:
+		if event.type != &"hit":
+			continue
+		var other: int = event.target if event.actor == player.id else (event.actor if event.target == player.id else -1)
+		if other >= 0:
+			_enemy_id = other
+			_enemy_ticks = ENEMY_BAR_TICKS
+	if _enemy_ticks > 0:
+		_enemy_ticks -= 1
+	var enemy: SimFighter = null
+	for f: SimFighter in world.fighters:
+		if f.id == _enemy_id:
+			enemy = f
+	_enemy_panel.visible = enemy != null and _enemy_ticks > 0
+	if not _enemy_panel.visible:
+		return
+	var max_hp: int = _max_hp(world, enemy)
+	_enemy_fill.size = Vector2(420.0 * clampf(float(enemy.hp) / float(maxi(max_hp, 1)), 0.0, 1.0), 16.0)
+	_enemy_label.text = enemy_text(world, enemy)
+
+
+## "Phoru   HP 3700 / 4000" (public for tests).
+static func enemy_text(world: SimWorld, enemy: SimFighter) -> String:
+	var enemy_name: String = String(world.characters[enemy.character].id).capitalize() if enemy.character < world.characters.size() else "?"
+	if enemy.is_dead():
+		return "%s   defeated" % enemy_name
+	return "%s   HP %d / %d" % [enemy_name, enemy.hp, _max_hp(world, enemy)]
 
 
 ## "KO" banner while the player is dead, with the respawn countdown.

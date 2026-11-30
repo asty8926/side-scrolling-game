@@ -352,11 +352,13 @@ func emit_event(type: StringName, actor: int = 0, target: int = 0, move_id: Stri
 
 
 ## Records a hit with resolved damage and KD (response is added in #45).
-func emit_hit(actor: int, target: int, move: MoveData, damage: int) -> void:
+func emit_hit(actor: int, target: int, move: MoveData, damage: int, target_down: bool = false) -> void:
 	var event: SimEvent = SimEvent.new(tick, &"hit", actor, target, move.id)
 	event.damage = damage
 	event.kd = move.kd
 	event.camera_shake = move.camera_shake
+	event.hit_type = move.hit_type
+	event.on_down = target_down
 	events.append(event)
 
 
