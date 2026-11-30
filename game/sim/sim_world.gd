@@ -13,7 +13,7 @@ extends RefCounted
 
 ## Snapshot header. Bump SNAPSHOT_VERSION whenever the field list changes.
 const SNAPSHOT_MAGIC: int = 0x57534D53  # "SMSW"
-const SNAPSHOT_VERSION: int = 16
+const SNAPSHOT_VERSION: int = 17
 ## Players a world accepts input from (party of up to 4).
 const MAX_PLAYERS: int = 4
 ## Most fighters (players + dummies/mobs) a world and its snapshot hold.
@@ -50,6 +50,14 @@ var pending_hits: Array[SimCombat.PendingHit] = []
 var projectiles: Array[SimProjectile] = []
 ## Most projectiles alive at once (a snapshot limit).
 const MAX_PROJECTILES: int = 64
+## Dropped recovery items on the floor, in creation (id) order.
+var pickups: Array[SimPickup] = []
+## Most pickups at once (a snapshot limit; more drops are skipped). # ours
+const MAX_PICKUPS: int = 16
+## A pickup vanishes after this long. # ours
+const PICKUP_LIFETIME_TICKS: int = 1800
+## A living player this close (center to center, sub) picks it up. # ours
+const PICKUP_REACH: int = 500
 ## Static character data, indexed by each fighter's `character` field.
 var characters: Array[CharacterData] = []
 ## Entities in stable insertion order.
@@ -193,6 +201,12 @@ func replace_character(index: int, data: CharacterData) -> Array[String]:
 		if projectile.move != SimFighter.NO_MOVE and SimCombat.projectile_data(self, projectile) != null:
 			alive.append(projectile)
 	projectiles = alive
+	# Pickups vanish when their drop slot no longer exists.
+	var kept: Array[SimPickup] = []
+	for pickup: SimPickup in pickups:
+		if pickup_data(pickup) != null:
+			kept.append(pickup)
+	pickups = kept
 	return problems
 
 
@@ -334,6 +348,7 @@ func step(inputs: Array[InputFrame]) -> void:
 		SimCombat.advance(fighter)
 	clamp_to_barriers()
 	_tick_door()
+	_tick_pickups()
 
 	for entity: SimEntity in entities:
 		entity.x += entity.vx
@@ -458,6 +473,64 @@ func _tick_door() -> void:
 		emit_event(&"stage_exit", door.id)
 
 
+## Drops a recovery item where monster `f` died, with its drop chance
+## (seeded rng: deterministic). Skipped at MAX_PICKUPS.
+func roll_drop(f: SimFighter) -> void:
+	var data: CharacterData = characters[f.character]
+	if data.drops.is_empty() or data.drop_chance_pct <= 0 or pickups.size() >= MAX_PICKUPS:
+		return
+	if not rng.chance(data.drop_chance_pct, 100):
+		return
+	var pickup: SimPickup = SimPickup.new()
+	pickup.id = take_id()
+	pickup.character = f.character
+	pickup.index = rng.range_int(0, data.drops.size() - 1)
+	pickup.x = f.x
+	pickup.y = f.y
+	pickup.ticks_left = PICKUP_LIFETIME_TICKS
+	pickups.append(pickup)
+	emit_event(&"drop", f.id, pickup.id, data.drops[pickup.index].id)
+
+
+## The data of a pickup, or null.
+func pickup_data(pickup: SimPickup) -> PickupData:
+	if pickup.character < 0 or pickup.character >= characters.size():
+		return null
+	var drops: Array[PickupData] = characters[pickup.character].drops
+	return drops[pickup.index] if pickup.index >= 0 and pickup.index < drops.size() else null
+
+
+## Pickups age; the first living player (in fighter order) within reach
+## takes one and recovers HP or MP (`pickup` event).
+func _tick_pickups() -> void:
+	if pickups.is_empty():
+		return
+	var kept: Array[SimPickup] = []
+	for pickup: SimPickup in pickups:
+		pickup.ticks_left -= 1
+		var taker: SimFighter = null
+		for f: SimFighter in fighters:
+			if f.player != SimFighter.NO_PLAYER and not f.is_dead() and absi(f.x - pickup.x) <= PICKUP_REACH and absi(f.y - pickup.y) <= maxi(tier_height, 1000):
+				taker = f
+				break
+		var data: PickupData = pickup_data(pickup)
+		if taker != null and data != null:
+			_apply_pickup(taker, data)
+			emit_event(&"pickup", taker.id, pickup.id, data.id)
+		elif pickup.ticks_left > 0 and data != null:
+			kept.append(pickup)
+	pickups = kept
+
+
+func _apply_pickup(f: SimFighter, data: PickupData) -> void:
+	var stats: CharacterData = characters[f.character]
+	match data.kind:
+		PickupData.Kind.HP_PERCENT:
+			f.hp = mini(stats.max_hp, f.hp + stats.max_hp * data.amount / 100)
+		PickupData.Kind.MP:
+			f.mp = mini(stats.max_mp * SimFighter.MP_UNIT, f.mp + data.amount * SimFighter.MP_UNIT)
+
+
 ## Next id for a fighter, entity or projectile (shared, increasing).
 func take_id() -> int:
 	var id: int = _next_entity_id
@@ -502,6 +575,9 @@ func snapshot() -> PackedByteArray:
 	buf.put_32(projectiles.size())
 	for projectile: SimProjectile in projectiles:
 		projectile.write_to(buf)
+	buf.put_32(pickups.size())
+	for pickup: SimPickup in pickups:
+		pickup.write_to(buf)
 	buf.put_32(entities.size())
 	for entity: SimEntity in entities:
 		buf.put_64(entity.id)
@@ -591,6 +667,20 @@ func restore(data: PackedByteArray) -> Error:
 			return ERR_INVALID_DATA
 		new_projectiles.append(projectile)
 	if buf.get_available_bytes() < 4:
+		push_error("SimWorld.restore: snapshot truncated before the pickup list")
+		return ERR_INVALID_DATA
+	var pickup_count: int = buf.get_32()
+	if pickup_count < 0 or pickup_count > MAX_PICKUPS:
+		push_error("SimWorld.restore: invalid pickup count %d" % pickup_count)
+		return ERR_INVALID_DATA
+	var new_pickups: Array[SimPickup] = []
+	for i: int in pickup_count:
+		var pickup: SimPickup = SimPickup.read_from(buf)
+		if pickup == null or pickup_data(pickup) == null:
+			push_error("SimWorld.restore: invalid pickup %d" % i)
+			return ERR_INVALID_DATA
+		new_pickups.append(pickup)
+	if buf.get_available_bytes() < 4:
 		push_error("SimWorld.restore: snapshot truncated before the entity list")
 		return ERR_INVALID_DATA
 	var count: int = buf.get_32()
@@ -625,6 +715,13 @@ func restore(data: PackedByteArray) -> Error:
 		last_id = projectile.id
 	last_fighter_id = maxi(last_fighter_id, last_id)
 	last_id = 0
+	for pickup: SimPickup in new_pickups:
+		if pickup.id <= last_id:
+			push_error("SimWorld.restore: pickup ids must be positive and increasing")
+			return ERR_INVALID_DATA
+		last_id = pickup.id
+	last_fighter_id = maxi(last_fighter_id, last_id)
+	last_id = 0
 	for entity: SimEntity in new_entities:
 		if entity.id <= last_id:
 			push_error("SimWorld.restore: entity ids must be positive and increasing (got %d after %d)" % [entity.id, last_id])
@@ -646,6 +743,7 @@ func restore(data: PackedByteArray) -> Error:
 	histories = new_histories
 	fighters = new_fighters
 	projectiles = new_projectiles
+	pickups = new_pickups
 	entities = new_entities
 	return OK
 

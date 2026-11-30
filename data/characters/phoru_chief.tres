@@ -1,8 +1,11 @@
-[gd_resource type="Resource" script_class="CharacterData" load_steps=5 format=3 uid="uid://bh2f66fxwvgt5"]
+[gd_resource type="Resource" script_class="CharacterData" load_steps=8 format=3 uid="uid://bh2f66fxwvgt5"]
 
 [ext_resource type="Script" uid="uid://ds2k12w7pdeit" path="res://game/sim/character_data.gd" id="1_char"]
 [ext_resource type="Script" uid="uid://ddag74xu1hrpo" path="res://game/sim/hurtbox_data.gd" id="2_hurt"]
 [ext_resource type="Resource" uid="uid://dwoem0x37ulht" path="res://data/characters/phoru_chief_moves.tres" id="3_moves"]
+[ext_resource type="Script" path="res://game/sim/pickup_data.gd" id="pickup_script"]
+[ext_resource type="Resource" path="res://data/pickups/seasoned_chicken.tres" id="drop_seasoned_chicken"]
+[ext_resource type="Resource" path="res://data/pickups/pear.tres" id="drop_pear"]
 
 [sub_resource type="Resource" id="hurtbox"]
 script = ExtResource("2_hurt")
@@ -24,3 +27,5 @@ ai_stop_range = 900
 ai_cooldown_ticks = 100
 ai_attack_move = &"phoru_chief_slam"
 moveset = ExtResource("3_moves")
+drops = Array[ExtResource("pickup_script")]([ExtResource("drop_seasoned_chicken"), ExtResource("drop_pear")])
+drop_chance_pct = 100

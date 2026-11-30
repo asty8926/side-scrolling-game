@@ -84,6 +84,12 @@ enum AiKind { NONE, WALKER }
 ## The CHAIN_ONLY break-out move started at the threshold (give it
 ## super_armor and a KNOCKDOWN hitbox around the monster).
 @export var stoic_move: StringName = &""
+@export_group("Drops")
+## Recovery items this monster can drop when it dies (one at most, picked
+## by the sim's seeded rng). ElWiki Power-ups "Recovery Items". [doc]
+@export var drops: Array[PickupData] = []
+## Chance of a drop on death. # ours
+@export_range(0, 100, 1, "suffix:%") var drop_chance_pct: int = 0
 @export_group("")
 ## Null for characters that do not attack (the training dummy).
 @export var moveset: MoveSet
@@ -136,6 +142,14 @@ func validate() -> Array[String]:
 			problems.append("ai_far_move and ai_attack_move need different buttons")
 		if ai_far_range <= ai_attack_range:
 			problems.append("ai_far_range must be > ai_attack_range")
+	if drop_chance_pct < 0 or drop_chance_pct > 100:
+		problems.append("drop_chance_pct must be in [0, 100]")
+	for i: int in drops.size():
+		if drops[i] == null:
+			problems.append("drop %d is empty" % i)
+		else:
+			for problem: String in drops[i].validate():
+				problems.append("drop %d: %s" % [i, problem])
 	if stoic_hits < 0:
 		problems.append("stoic_hits must be >= 0")
 	if stoic_hits > 0 and (moveset == null or moveset.index_of(stoic_move) < 0):
