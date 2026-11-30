@@ -805,7 +805,9 @@ static func _react(target: SimFighter, data: CharacterData, move: MoveData, dir:
 		target.vx = move.launch_vx * dir
 		target.juggle = 0
 		return
-	var pop: int = maxi(move.launch_vy, move.air_pop_vy * maxi(0, 100 - target.juggle * data.juggle_decay_pct) / 100)
+	# A launcher used on an airborne target pops like any air hit: its launch
+	# speed decays with the juggle too (no undecayed floor).
+	var pop: int = maxi(move.launch_vy, move.air_pop_vy) * maxi(0, 100 - target.juggle * data.juggle_decay_pct) / 100
 	if pop > 0:
 		target.vy = maxi(target.vy, pop)
 	target.vx = move.launch_vx * dir
