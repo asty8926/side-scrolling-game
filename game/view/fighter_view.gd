@@ -33,6 +33,8 @@ var _flash: float = 0.0
 var _flinch: float = 0.0
 ## 0 = standing, 1 = lying flat on the back (knockdown), eased in _update_feel.
 var _tilt: float = 0.0
+## Capsule radius in meters: how far a lying body is lifted so it rests on the floor.
+var _body_radius: float = 0.0
 var _down_state: int = SimFighter.STANDING
 var _invulnerable: bool = false
 var _blink_time: float = 0.0
@@ -117,6 +119,7 @@ func _build_placeholder() -> void:
 	var capsule: CapsuleMesh = CapsuleMesh.new()
 	capsule.height = height
 	capsule.radius = minf(0.3, height * 0.25)
+	_body_radius = capsule.radius
 	capsule.material = _body_material
 	var capsule_instance: MeshInstance3D = MeshInstance3D.new()
 	capsule_instance.name = "Capsule"
@@ -265,6 +268,9 @@ func _update_feel(delta: float) -> void:
 	# turns the body).
 	var lean: float = sin(_flinch * PI) * 0.18 * -float(_facing if _facing != 0 else 1)
 	_body.rotation.z = lean + _tilt * PI * 0.5
+	# The body pivots at the feet, so lying flat would sink half the capsule
+	# into the floor: lift it by up to one radius (view only).
+	_body.position.y = _body_radius * sin(_tilt * PI * 0.5)
 	var squash: float = _flinch * 0.1
 	_body.scale = Vector3(1.0 + squash, 1.0 - squash, 1.0 + squash)
 	# Invulnerable (getting up and just after): blink.

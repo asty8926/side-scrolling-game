@@ -31,12 +31,16 @@ func test_a_knocked_down_fighter_lies_on_its_back_then_stands() -> void:
 	view.driver.step_once()
 	view._update_feel(0.5)
 	assert_almost_eq(view.tilt_amount(), 1.0, 0.001, "lying flat")
+	var body: Node3D = view.get_node("Body") as Node3D
+	var capsule: CapsuleMesh = (body.get_node("Capsule") as MeshInstance3D).mesh as CapsuleMesh
+	assert_almost_eq(body.position.y, capsule.radius, 0.001, "lifted by a radius so the capsule rests on the floor")
 	dummy.down_state = SimFighter.STANDING
 	view.driver.step_once()
 	view._update_feel(0.2)
 	assert_lt(view.tilt_amount(), 1.0, "standing back up")
 	view._update_feel(1.0)
 	assert_almost_eq(view.tilt_amount(), 0.0, 0.001, "upright")
+	assert_almost_eq(body.position.y, 0.0, 0.001, "feet back on the floor")
 
 
 func test_an_invulnerable_fighter_blinks() -> void:
