@@ -1,0 +1,63 @@
+extends GutTest
+## FighterView shows the knockdown state (view only): lean onto the back while
+## down, stand back up, blink while invulnerable, and say why in the readout.
+
+
+func _view() -> FighterView:
+	var driver: SimDriver = SimDriver.new()
+	driver.setup = &"training"
+	driver.paused = true
+	add_child_autofree(driver)
+	var view: FighterView = FighterView.new()
+	view.driver = driver
+	view.fighter_index = 1
+	add_child_autofree(view)
+	return view
+
+
+func _knock_down(view: FighterView) -> SimFighter:
+	var dummy: SimFighter = view.driver.world.fighters[1]
+	var move: MoveData = MoveData.new()
+	move.id = &"test_kd"
+	move.hit_type = MoveData.HitType.KNOCKDOWN
+	SimCombat._take_hit(view.driver.world, 1, dummy, move, 10)
+	return dummy
+
+
+func test_a_knocked_down_fighter_lies_on_its_back_then_stands() -> void:
+	var view: FighterView = _view()
+	await get_tree().process_frame
+	var dummy: SimFighter = _knock_down(view)
+	view.driver.step_once()
+	view._update_feel(0.5)
+	assert_almost_eq(view.tilt_amount(), 1.0, 0.001, "lying flat")
+	dummy.down_state = SimFighter.STANDING
+	view.driver.step_once()
+	view._update_feel(0.2)
+	assert_lt(view.tilt_amount(), 1.0, "standing back up")
+	view._update_feel(1.0)
+	assert_almost_eq(view.tilt_amount(), 0.0, 0.001, "upright")
+
+
+func test_an_invulnerable_fighter_blinks() -> void:
+	var view: FighterView = _view()
+	await get_tree().process_frame
+	var dummy: SimFighter = view.driver.world.fighters[1]
+	dummy.invuln_ticks = 30
+	view.driver.step_once()
+	var hidden: bool = false
+	for _i: int in 10:
+		view._update_feel(0.03)
+		hidden = hidden or not (view.get_node("Body") as Node3D).visible
+	assert_true(hidden, "the body blinks while hits pass through")
+
+
+func test_the_readout_shows_the_kd_limit_and_the_down_timer() -> void:
+	var view: FighterView = _view()
+	await get_tree().process_frame
+	var dummy: SimFighter = _knock_down(view)
+	var text: String = FighterView.readout_text(dummy, 130)
+	assert_string_contains(text, "KD 0 / 130")
+	assert_string_contains(text, "DOWN %d" % dummy.down_ticks)
+	dummy.down_state = SimFighter.GETTING_UP
+	assert_string_contains(FighterView.readout_text(dummy, 130), "GETTING UP")
