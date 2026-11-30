@@ -104,6 +104,10 @@ var juggle: int = 0
 var air_moves: int = 0
 ## Monster AI: ticks before it may attack again (SimAI).
 var ai_ticks: int = 0
+## MP in 1/MP_UNIT steps (so 1 MP per second is 1 per tick).
+var mp: int = 0
+## Ticks standing still with no button held (Rena's MP regeneration stance).
+var still_ticks: int = 0
 
 ## Fixed fields in snapshot order (hit_keys follow as a count + values).
 ## Append new fields at the end and bump SimWorld.SNAPSHOT_VERSION.
@@ -114,7 +118,9 @@ var stunned_this_tick: bool = false
 ## `<<>` this tick, so movement must not walk on the opposite press.
 var lock_x_this_tick: bool = false
 
-const FIELD_COUNT: int = 37
+const FIELD_COUNT: int = 39
+## `mp` steps per MP point: 60, so a rate in MP per second is the per-tick step.
+const MP_UNIT: int = 60
 ## Most hits one move can record (hitboxes x targets).
 const MAX_HIT_KEYS: int = 256
 
@@ -150,8 +156,13 @@ func is_dead() -> bool:
 	return down_state == DEAD
 
 
+## Whole MP points (rounded down).
+func mp_points() -> int:
+	return mp / MP_UNIT
+
+
 func write_to(buf: StreamPeerBuffer) -> void:
-	for value: int in [id, player, character, x, y, vx, vy, facing, ground, air_jumps, dash_dir, drop_ticks, move, move_tick, idle_ticks, hp, hitstun, kd, combo, last_damage, home_x, dash_attack_ticks, hitstop, dir_cancel_facing, queued_dash_dir, queued_dash_ticks, pending_dir_cancel, chain_move, chain_ticks, down_state, down_ticks, invuln_ticks, kd_bonus, kd_bonus_ticks, juggle, air_moves, ai_ticks]:
+	for value: int in [id, player, character, x, y, vx, vy, facing, ground, air_jumps, dash_dir, drop_ticks, move, move_tick, idle_ticks, hp, hitstun, kd, combo, last_damage, home_x, dash_attack_ticks, hitstop, dir_cancel_facing, queued_dash_dir, queued_dash_ticks, pending_dir_cancel, chain_move, chain_ticks, down_state, down_ticks, invuln_ticks, kd_bonus, kd_bonus_ticks, juggle, air_moves, ai_ticks, mp, still_ticks]:
 		buf.put_64(value)
 	buf.put_32(hit_keys.size())
 	for key: int in hit_keys:
@@ -199,6 +210,8 @@ static func read_from(buf: StreamPeerBuffer) -> SimFighter:
 	f.juggle = buf.get_64()
 	f.air_moves = buf.get_64()
 	f.ai_ticks = buf.get_64()
+	f.mp = buf.get_64()
+	f.still_ticks = buf.get_64()
 	var key_count: int = buf.get_32()
 	if key_count < 0 or key_count > MAX_HIT_KEYS or buf.get_available_bytes() < key_count * 8:
 		return null
@@ -216,6 +229,6 @@ static func read_from(buf: StreamPeerBuffer) -> SimFighter:
 		return null
 	if absi(f.pending_dir_cancel) > 2 or f.chain_move < NO_MOVE or f.chain_ticks < 0:
 		return null
-	if f.down_state < STANDING or f.down_state > DEAD or f.down_ticks < 0 or f.invuln_ticks < 0 or f.kd_bonus < 0 or f.kd_bonus_ticks < 0 or f.juggle < 0 or f.air_moves < 0 or f.ai_ticks < 0:
+	if f.down_state < STANDING or f.down_state > DEAD or f.down_ticks < 0 or f.invuln_ticks < 0 or f.kd_bonus < 0 or f.kd_bonus_ticks < 0 or f.juggle < 0 or f.air_moves < 0 or f.ai_ticks < 0 or f.mp < 0 or f.still_ticks < 0:
 		return null
 	return f

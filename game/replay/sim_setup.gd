@@ -60,6 +60,7 @@ static func _test_room(world_seed: int) -> SimWorld:
 	if ranger < 0 or world.add_fighter(0, ranger) < 0:
 		push_error("SimSetup: cannot add the ranger from %s" % RANGER)
 		return null
+	world.fighters[0].home_x = world.fighters[0].x  # respawn point
 	return world
 
 

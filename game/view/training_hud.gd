@@ -1,12 +1,16 @@
 class_name TrainingHud
 extends CanvasLayer
-## View-only training-room chrome: title, player HP / combo, hint plate.
+## View-only training-room chrome: title, player HP / MP / combo, KO banner,
+## hint plate.
 ## Reads fighter state after each tick and never writes to the sim.
 
 @export var driver: SimDriver
 
 var _hp_fill: ColorRect
 var _hp_label: Label
+var _mp_fill: ColorRect
+var _mp_label: Label
+var _ko_label: Label
 var _combo_label: Label
 var _built: bool = false
 
@@ -50,7 +54,7 @@ func _build() -> void:
 	panel.name = "PlayerPanel"
 	panel.color = Color(0.05, 0.06, 0.08, 0.58)
 	panel.position = Vector2(20, 56)
-	panel.size = Vector2(320, 62)
+	panel.size = Vector2(320, 92)
 	add_child(panel)
 	var bar_back: ColorRect = ColorRect.new()
 	bar_back.name = "HpBack"
@@ -71,6 +75,46 @@ func _build() -> void:
 	_hp_label.add_theme_font_size_override("font_size", 16)
 	_hp_label.add_theme_color_override("font_color", Color(0.92, 0.92, 0.88))
 	panel.add_child(_hp_label)
+	var mp_back: ColorRect = ColorRect.new()
+	mp_back.name = "MpBack"
+	mp_back.color = Color(0.08, 0.09, 0.14, 0.9)
+	mp_back.position = Vector2(10, 70)
+	mp_back.size = Vector2(300, 10)
+	panel.add_child(mp_back)
+	_mp_fill = ColorRect.new()
+	_mp_fill.name = "MpFill"
+	_mp_fill.color = Color(0.30, 0.55, 1.0)
+	_mp_fill.size = Vector2(0, 10)
+	mp_back.add_child(_mp_fill)
+	# Classic look: the MP bar in 3 segments of 100 (docs/systems/08).
+	for i: int in [1, 2]:
+		var tick: ColorRect = ColorRect.new()
+		tick.name = "MpTick%d" % i
+		tick.color = Color(0.02, 0.02, 0.04, 0.9)
+		tick.position = Vector2(100.0 * i - 1.0, 0)
+		tick.size = Vector2(2, 10)
+		mp_back.add_child(tick)
+	_mp_label = Label.new()
+	_mp_label.name = "MpLabel"
+	_mp_label.position = Vector2(10, 46)
+	_mp_label.size = Vector2(300, 22)
+	_mp_label.add_theme_font_size_override("font_size", 14)
+	_mp_label.add_theme_color_override("font_color", Color(0.75, 0.84, 1.0))
+	panel.add_child(_mp_label)
+	_ko_label = Label.new()
+	_ko_label.name = "KoLabel"
+	_ko_label.anchor_left = 0.5
+	_ko_label.anchor_right = 0.5
+	_ko_label.anchor_top = 0.35
+	_ko_label.offset_left = -300
+	_ko_label.offset_right = 300
+	_ko_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_ko_label.add_theme_font_size_override("font_size", 40)
+	_ko_label.add_theme_color_override("font_color", Color(1.0, 0.42, 0.32))
+	_ko_label.add_theme_color_override("font_outline_color", Color(0.1, 0.02, 0.02, 0.9))
+	_ko_label.add_theme_constant_override("outline_size", 10)
+	_ko_label.visible = false
+	add_child(_ko_label)
 	_combo_label = Label.new()
 	_combo_label.name = "ComboLabel"
 	_combo_label.position = Vector2(348, 56)
@@ -100,6 +144,12 @@ func _refresh() -> void:
 	else:
 		_hp_fill.color = Color(0.30, 0.78, 0.45)
 	_hp_label.text = "HP  %d / %d" % [fighter.hp, max_hp]
+	var max_mp: int = _max_mp(driver.world, fighter)
+	_mp_fill.size = Vector2(300.0 * clampf(float(fighter.mp_points()) / float(maxi(max_mp, 1)), 0.0, 1.0), 10.0)
+	_mp_label.text = "MP  %d / %d" % [fighter.mp_points(), max_mp]
+	_ko_label.visible = fighter.is_dead()
+	if fighter.is_dead():
+		_ko_label.text = ko_text(fighter)
 	# Combo counts received hits, so the dummy holds the training combo, not the player.
 	var combo: int = _target_combo(driver.world)
 	if combo >= 2:
@@ -113,6 +163,17 @@ static func _max_hp(world: SimWorld, fighter: SimFighter) -> int:
 	if fighter.character >= 0 and fighter.character < world.characters.size():
 		return world.characters[fighter.character].max_hp
 	return maxi(fighter.hp, 1)
+
+
+## "KO" banner while the player is dead, with the respawn countdown.
+static func ko_text(fighter: SimFighter) -> String:
+	return "KO  -  back in %.1f s" % (float(fighter.down_ticks) / 60.0)
+
+
+static func _max_mp(world: SimWorld, fighter: SimFighter) -> int:
+	if fighter.character >= 0 and fighter.character < world.characters.size():
+		return world.characters[fighter.character].max_mp
+	return 0
 
 
 static func _target_combo(world: SimWorld) -> int:

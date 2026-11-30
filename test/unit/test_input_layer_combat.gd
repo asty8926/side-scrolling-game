@@ -405,3 +405,14 @@ func test_kicking_the_phoru_from_the_keyboard_damages_it() -> void:
 	await _tap(driver, KEY_Z, 10, started)
 	assert_eq(started, PackedStringArray(["ranger_z1"]))
 	assert_lt(phoru.hp, hp, "the kick lands on the monster")
+
+
+func test_a_kick_from_the_keyboard_fills_the_mp_meter() -> void:
+	var driver: SimDriver = _driver(&"training")
+	await get_tree().process_frame
+	var started: PackedStringArray = PackedStringArray()
+	var ranger: SimFighter = driver.world.fighters[0]
+	driver.world.fighters[1].x = ranger.x + 700
+	await _tap(driver, KEY_Z, 12, started)
+	assert_eq(started, PackedStringArray(["ranger_z1"]))
+	assert_gte(ranger.mp_points(), driver.world.characters[0].mp_on_hit, "MP after a landed kick")

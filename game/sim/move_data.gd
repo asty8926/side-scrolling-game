@@ -84,6 +84,9 @@ enum Start {
 ## Upward pop when this hit catches an airborne target (air juggle), before
 ## the target's juggle decay. # ours
 @export_range(0, 600, 1, "suffix:sub/tick") var air_pop_vy: int = 90
+## MP the attacker gains per hit of this move (-1 = the character's
+## mp_on_hit). # est
+@export_range(-1, 100, 1, "suffix:MP") var mp_gain: int = -1
 
 @export_group("String")
 ## Moves this one can cancel into (next nodes of the string). A candidate

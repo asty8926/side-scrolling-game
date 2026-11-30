@@ -98,7 +98,7 @@ func _read_state(snap: bool) -> void:
 		position = position_now
 		_body.rotation.y = 0.0 if _facing == SimFighter.RIGHT else PI
 	_has_state = true
-	visible = true
+	visible = not fighter.is_dead()  # a defeated fighter is gone until it respawns
 
 
 func _build_placeholder() -> void:
