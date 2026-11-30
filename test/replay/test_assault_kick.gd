@@ -67,6 +67,8 @@ func test_stomp_rising_kick_and_shockwave_play_in_a_row_and_launch() -> void:
 	var attack: int = world.characters[0].attack
 	assert_eq(damage[0], 813 * attack / 100, "the stomp")
 	assert_eq(damage[1], 1029 * attack / 100, "the rising kick")
+	assert_eq(damage.size(), 3, "the shockwave reaches the target the rise launched")
+	assert_eq(damage[2], 257 * attack / 100, "the shockwave")
 	assert_true(airborne, "the rising kick launches")
 
 
@@ -84,6 +86,29 @@ func test_a_missing_next_move_fails_validation() -> void:
 	move.next_move = &"nope"
 	moves.moves = [move] as Array[MoveData]
 	assert_false(moves.validate().is_empty())
+
+
+func test_a_next_move_loop_fails_validation() -> void:
+	var moves: MoveSet = MoveSet.new()
+	var a: MoveData = MoveData.new()
+	a.id = &"test_a"
+	a.next_move = &"test_b"
+	var b: MoveData = MoveData.new()
+	b.id = &"test_b"
+	b.next_move = &"test_a"
+	moves.moves = [a, b] as Array[MoveData]
+	assert_string_contains("; ".join(moves.validate()), "loops back")
+
+
+func test_an_air_cast_stays_in_place() -> void:
+	var world: SimWorld = SimSetup.create(&"training", 1)
+	var ranger: SimFighter = world.fighters[0]
+	ranger.mp = 100 * SimFighter.MP_UNIT
+	_step(world, InputFrame.RIGHT | InputFrame.UP)
+	_step(world, InputFrame.RIGHT, 6)
+	assert_ne(ranger.vx, 0, "moving sideways in the jump")
+	_step(world, S)
+	assert_eq(ranger.vx, 0, "the kick cancels sideways speed")
 
 
 func test_the_hud_lists_both_skills() -> void:
