@@ -357,3 +357,37 @@ func test_dash_zz_from_the_keyboard_launches_the_dummy() -> void:
 			lifted = maxi(lifted, world.fighters[1].y)
 	assert_has(started, "ranger_dash_zz", ">>ZZ played: %s" % [started])
 	assert_gt(lifted, 600, "the dummy was launched into the air")
+
+
+func test_up_z_from_the_keyboard_kicks_in_the_air() -> void:
+	var driver: SimDriver = _driver(&"training")
+	await get_tree().process_frame
+	var started: PackedStringArray = PackedStringArray()
+	driver.world.fighters[0].x = -10500
+	await _tap(driver, KEY_UP, 3, started)
+	await _tap(driver, KEY_Z, 1, started)
+	assert_eq(started, PackedStringArray(["ranger_air_z"]), "↑Z: %s" % [started])
+	assert_false(driver.world.fighters[0].is_grounded())
+
+
+func test_zzz_up_z_from_the_keyboard_plays_the_upper_kick() -> void:
+	var driver: SimDriver = _driver(&"training")
+	await get_tree().process_frame
+	var started: PackedStringArray = PackedStringArray()
+	await _tap(driver, KEY_Z, 8, started)
+	await _tap(driver, KEY_Z, 8, started)
+	await _tap(driver, KEY_Z, 4, started)
+	_key(KEY_UP, true)
+	await get_tree().process_frame
+	driver.step_once()
+	_collect_starts(driver.world, started)
+	await _tap(driver, KEY_Z, 10, started)
+	_key(KEY_UP, false)
+	await get_tree().process_frame
+	var lifted: int = 0
+	for _i: int in 20:
+		driver.step_once()
+		_collect_starts(driver.world, started)
+		lifted = maxi(lifted, driver.world.fighters[1].y)
+	assert_eq(started, PackedStringArray(["ranger_z1", "ranger_z2", "ranger_z3", "ranger_z_up"]), "ZZZ↑Z: %s" % [started])
+	assert_gt(lifted, 600, "the dummy is launched")

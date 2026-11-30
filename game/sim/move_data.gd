@@ -32,6 +32,12 @@ enum Start {
 	NEUTRAL,
 	## While dashing (`>>`).
 	DASH,
+	## In the air after a jump (`↑Z`, `↑X`).
+	AIR,
+	## In the air after the double jump (`↑↑Z`).
+	AIR_DOUBLE,
+	## In the air after a dash jump (`>>↑Z`, `>>↑X`).
+	DASH_AIR,
 }
 
 @export var id: StringName = &""
@@ -80,8 +86,11 @@ enum Start {
 @export_range(0, 600, 1, "suffix:sub/tick") var air_pop_vy: int = 90
 
 @export_group("String")
-## Moves this one can cancel into (next nodes of the string).
+## Moves this one can cancel into (next nodes of the string). A candidate
+## with needs_up is taken only while ↑ is held, and before the others.
 @export var cancel_into: Array[StringName] = []
+## Chains only while ↑ is held (`ZZZ↑Z`).
+@export var needs_up: bool = false
 ## First move tick of the cancel window. # proposal, tune
 @export_range(0, 300, 1, "suffix:tick") var cancel_from: int = 8
 ## Last move tick of the cancel window (inclusive). # proposal, tune
@@ -89,6 +98,23 @@ enum Start {
 ## First move tick a back-then-forward input (`<<>`) can cancel this move
 ## into a facing twitch (used by `ZZZ<<>`). -1 = never. # proposal, tune
 @export_range(-1, 300, 1, "suffix:tick") var dir_cancel_from: int = -1
+
+@export_group("Air")
+## Ends when the fighter lands (air attacks).
+@export var ends_on_landing: bool = false
+## Move started on landing instead (the `↑↑Z` shockwave), or empty. A move
+## with a land_move holds its last active tick while airborne, so any fall
+## height ends in the landing move.
+@export var land_move: StringName = &""
+## Forward speed set when the move starts in the air; -1 keeps the current
+## speed (air attacks keep their momentum). # ours
+@export_range(-1, 600, 1, "suffix:sub/tick") var start_vx: int = -1
+## Vertical speed set when the move starts in the air (negative dives);
+## 0 keeps the current one. # ours
+@export_range(-600, 600, 1, "suffix:sub/tick") var start_vy: int = 0
+## First ticks of the move with gravity off (a short hang for air arrows),
+## only for the first air attack of a jump. # ours
+@export_range(0, 60, 1, "suffix:ticks") var hover_ticks: int = 0
 
 @export_group("Motion")
 ## Forward sub-units moved on each move tick (index = move tick, missing = 0;

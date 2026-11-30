@@ -120,6 +120,20 @@ The command list *is* the character. Short strings with branch points (`ZZZ` →
 - [ ] Commands are defined in **data** (a command tree per character: node = move, edges = input + timing window), not hard-coded. Each move has startup / active / recovery frames, hitboxes per frame, damage %, KD value, hit type (normal / launch / KD / pass), MP gain/cost, super-armor frames, cancel windows.
 - [ ] M0 subset: `ZZZZ`, `ZZZ↑Z`, `ZZZX`, `XXXX`, `>>ZZ`, `>>ZX`, `↑Z`, `↑X`.
 - [ ] M1: full base list above + the Trapping-Ranger/NW-flavored moves we pick (see open questions).
+- [x] M1 step 3, base Rena air commands: `↑Z`, `↑X`, `>>↑Z`, `>>↑XXX`, `↑↑Z` (dive + landing shockwave) and the ground launcher `ZZZ↑Z`. Base Rena has no air dash. `↑↑X` waits for angled arrows. See "Air commands" below.
+
+### Air commands (M1 step 3)
+
+Rules [ours]: one air attack per jump; the double jump gives one more and may cancel an air attack's recovery (`↑Z ↑ ↑Z`). Air attacks keep the jump's momentum (no steering) and end on landing. `↑` must be held *with* the press for `ZZZ↑Z` (a buffered `Z` without `↑` stays `ZZZZ`). Damage % and the command list are [doc] (ElWiki base Rena); frame data is [ours].
+
+| Command | Move id | Damage | KD | Frames (startup / active / recovery) | Notes |
+|---|---|---|---|---|---|
+| `ZZZ↑Z` | `ranger_z_up` | 320% [doc] | 0, LAUNCH | 7 / 4 / 22 | `launch_vy` 260, raises the KD cap like `>>ZZ` |
+| `↑Z` | `ranger_air_z` | 176% [doc] | 7 | 4 / 5 / 14 | |
+| `↑X` | `ranger_air_x` | 272% [doc] | 7 | 5 / 2 / 14 | hangs 10 ticks |
+| `>>↑Z` | `ranger_dash_air_z` | 188% [doc] | 9 | 4 / 6 / 14 | |
+| `>>↑XXX` | `ranger_dash_air_x1..3` | 284 / 295 / 141×3% [doc] | 7 / 7 / 4 | 5/2/12, 5/2/12, 6/5/14 | hangs 8 / 8 / 10 ticks |
+| `↑↑Z` | `ranger_double_z` → `ranger_double_z_land` | 100% + 182% [doc] | 0 + 7 | 3 / 24 / 4, then 1 / 4 / 14 | dives at (110, −160) sub/tick, shockwave 1800 sub wide on landing |
 - [ ] A **command list screen** in game generated from the same data (so it can't get out of sync).
 
 ## Open questions
