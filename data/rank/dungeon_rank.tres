@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="RankRules" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="RankRules" load_steps=2 format=3 uid="uid://cqku2rjj301fv"]
 
-[ext_resource type="Script" path="res://game/ui/rank_rules.gd" id="1_rank"]
+[ext_resource type="Script" uid="uid://d4dnhxgei8nna" path="res://game/ui/rank_rules.gd" id="1_rank"]
 
 [resource]
 script = ExtResource("1_rank")
