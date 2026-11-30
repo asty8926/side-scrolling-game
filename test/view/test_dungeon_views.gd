@@ -30,11 +30,11 @@ func test_the_spawner_builds_a_view_per_non_player_fighter() -> void:
 	add_child_autofree(spawner)
 	await get_tree().process_frame
 	var views: Array[FighterView] = spawner.views()
-	assert_eq(views.size(), 4)
+	assert_eq(views.size(), 6)
 	for view: FighterView in views:
 		assert_true(view is MonsterView)
 	spawner.spawn()
-	assert_eq(spawner.views().size(), 4, "spawning again adds nothing")
+	assert_eq(spawner.views().size(), 6, "spawning again adds nothing")
 
 
 func test_in_the_arena_the_dummy_gets_a_readout_view_and_the_phoru_a_monster_view() -> void:
@@ -83,7 +83,7 @@ func test_the_banner_counts_monsters_then_clears_and_restarts_the_stage() -> voi
 	await get_tree().process_frame
 	var status: Label = banner.get_node("Status") as Label
 	assert_true(status.visible)
-	assert_eq(status.text, "Monsters left: 4")
+	assert_eq(status.text, "Monsters left: 6")
 	_kill_all(driver.world)
 	driver.step_once()
 	assert_string_contains(status.text, "Gate open")
@@ -93,7 +93,7 @@ func test_the_banner_counts_monsters_then_clears_and_restarts_the_stage() -> voi
 	assert_true(banner.is_cleared())
 	assert_true((banner.get_node("Clear") as Label).visible)
 	banner._process(StageBanner.CLEAR_SECONDS + 0.1)
-	assert_eq(driver.world.monsters_left(), 4, "the stage starts over")
+	assert_eq(driver.world.monsters_left(), 6, "the stage starts over")
 	assert_eq(driver.world.tick, 0)
 
 

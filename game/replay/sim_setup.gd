@@ -12,14 +12,23 @@ extends RefCounted
 ## - arena: training plus one Phoru monster (data/characters/phoru.tres) at
 ##   PHORU_OFFSET. The game starts here.
 ## - dungeon: data/rooms/dungeon_1.tres, the first dungeon stage: the ranger
-##   and DUNGEON_PHORUS Phorus that stay dead; the gate on the right opens
+##   and the DUNGEON_MONSTERS (Phorus, Thief Phorus, Slinger Phorus) that stay dead; the gate on the right opens
 ##   once they are all down.
 
 const SETUPS: Array[StringName] = [&"empty", &"test_room", &"training", &"arena", &"dungeon"]
 const TEST_ROOM: String = "res://data/rooms/test_room.tres"
 const DUNGEON_ROOM: String = "res://data/rooms/dungeon_1.tres"
-## Phoru x positions in the first dungeon stage. # ours
-const DUNGEON_PHORUS: Array[int] = [5000, 11000, 15000, 21000]
+const THIEF_PHORU: String = "res://data/characters/thief_phoru.tres"
+const SLINGER_PHORU: String = "res://data/characters/slinger_phoru.tres"
+## Monsters of the first dungeon stage, left to right: [character path, x]. # ours
+const DUNGEON_MONSTERS: Array[Array] = [
+	[PHORU, 5000],
+	[THIEF_PHORU, 10000],
+	[SLINGER_PHORU, 15000],
+	[PHORU, 20000],
+	[THIEF_PHORU, 23000],
+	[SLINGER_PHORU, 26000],
+]
 const RANGER_MOVEMENT: String = "res://data/characters/ranger_movement.tres"
 const INPUT_SETTINGS: String = "res://data/input_settings.tres"
 const RANGER: String = "res://data/characters/ranger.tres"
@@ -105,9 +114,11 @@ static func _dungeon(world_seed: int) -> SimWorld:
 	var world: SimWorld = _test_room(world_seed, DUNGEON_ROOM)
 	if world == null:
 		return null
-	for x: int in DUNGEON_PHORUS:
-		if add_monster_at(world, PHORU, x) == null:
-			push_error("SimSetup: cannot add a Phoru from %s" % PHORU)
+	for entry: Array in DUNGEON_MONSTERS:
+		var path: String = entry[0]
+		var x: int = entry[1]
+		if add_monster_at(world, path, x) == null:
+			push_error("SimSetup: cannot add a monster from %s" % path)
 			return null
 	return world
 

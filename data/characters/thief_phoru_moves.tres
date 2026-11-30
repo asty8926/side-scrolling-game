@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="MoveSet" load_steps=5 format=3]
+
+[ext_resource type="Script" uid="uid://du5h0ty03rudi" path="res://game/sim/move_data.gd" id="1_move"]
+[ext_resource type="Script" uid="uid://cnyj8ycuh8wsn" path="res://game/sim/hitbox_data.gd" id="2_hit"]
+[ext_resource type="Script" uid="uid://cw2xu5p1cr50c" path="res://game/sim/move_set.gd" id="3_set"]
+
+[sub_resource type="Resource" id="hit_jab"]
+script = ExtResource("2_hit")
+offset_x = 400
+offset_y = 250
+width = 600
+height = 500
+from_tick = 18
+to_tick = 21
+
+[sub_resource type="Resource" id="move_jab"]
+script = ExtResource("1_move")
+id = &"thief_phoru_jab"
+button = 0
+start = 1
+startup = 18
+active = 4
+recovery = 22
+hitboxes = Array[ExtResource("2_hit")]([SubResource("hit_jab")])
+damage_percent = 100
+hitstun_ticks = 18
+kd = 12
+pushback = 120
+
+[resource]
+script = ExtResource("3_set")
+moves = Array[ExtResource("1_move")]([SubResource("move_jab")])

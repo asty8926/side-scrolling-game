@@ -45,3 +45,22 @@ The first dungeon (Ruben, Tree of El) is full of **Phoru**: small creatures that
 - [x] Deterministic: two runs with the same input give the same snapshot.
 - [x] M1 step 5: the player can die too. Rena (10000 HP) takes 300 per scratch, flinches (hitstun), dies after lying down at 0 HP, shows a KO banner with the countdown and respawns at the spawn after 180 ticks (3 s) [ours], briefly invulnerable. Monsters never target a dead player.
 - [ ] More mob types, super armor and bosses (M2).
+
+## Thief Phoru and Slinger Phoru (built)
+
+Two more WALKER monsters, data only. All values are [ours]. Both appear in the first dungeon stage (`dungeon` setup), mixed with Phorus: Phoru, Thief, Slinger, Phoru, Thief, Slinger from left to right.
+
+| | Phoru | Thief Phoru | Slinger Phoru |
+|---|---|---|---|
+| HP / attack | 4000 / 300 | 2500 / 220 | 3000 / 260 |
+| Walk speed | 30 | 55 | 25 |
+| Aggro / attack / stop range | 7000 / 900 / 700 | 9000 / 800 / 600 | 9000 / 5000 / 4000 |
+| Cooldown | 90 | 60 | 150 |
+| Attack | scratch, startup 30 | jab, startup 18 | stone, startup 36, 150 sub/tick for 45 ticks |
+| Color | orange | purple | green |
+
+- The Slinger stops about 4000 sub away and throws a stone. Monster projectiles fly through other monsters and the dummy and only hit players, like monster melee.
+- FighterSpawner picks the body color per monster id.
+
+Evidence: `docs/evidence/dungeon-thief-phoru.png`.
+
