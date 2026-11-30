@@ -18,11 +18,32 @@ extends RefCounted
 ## - One-way platforms only stop downward motion from above; walls clamp x.
 
 
+## False when `f` stands on a platform it no longer overlaps (walked or was
+## pushed off the edge).
+static func has_support(world: SimWorld, f: SimFighter) -> bool:
+	if f.ground < 0 or world.room == null or f.ground >= world.room.platforms.size():
+		return true
+	var platform: RoomPlatform = world.room.platforms[f.ground]
+	var half: int = world.movement.half_width
+	return not (f.x + half < platform.left() or f.x - half > platform.right())
+
+
+## Starts a fall from the ledge. Pushed off while lying or getting up: fall,
+## and lie down again (full timer) on landing.
+static func lose_support(f: SimFighter) -> void:
+	f.ground = SimFighter.IN_AIR
+	f.vy = 0
+	f.air_jumps = 1
+	if f.is_down():
+		f.down_state = SimFighter.DOWN_FALLING
+		f.down_ticks = 0
+
+
 static func step_fighter(world: SimWorld, f: SimFighter, history: InputHistory) -> void:
 	var m: MovementParams = world.movement
 	var room: RoomLayout = world.room
 	var window: int = world.input_settings.double_tap_window_ticks
-	var attacking: bool = f.is_in_move() or f.is_in_hitstun()
+	var attacking: bool = f.is_in_move() or f.is_incapacitated()
 	var held: int = 0 if attacking else history.held_now()
 	var pressed: int = 0 if attacking else history.pressed_ago(0)
 	var dir: int = 0
@@ -72,18 +93,17 @@ static func step_fighter(world: SimWorld, f: SimFighter, history: InputHistory) 
 	f.x = clampi(f.x + f.vx, room.left + m.half_width, room.right - m.half_width)
 
 	# Still supported? Walking off a platform edge starts a fall.
-	if f.ground >= 0:
-		var platform: RoomPlatform = room.platforms[f.ground]
-		if f.x + m.half_width < platform.left() or f.x - m.half_width > platform.right():
-			f.ground = SimFighter.IN_AIR
-			f.vy = 0
-			f.air_jumps = 1
+	if not has_support(world, f):
+		lose_support(f)
 
 	if f.is_grounded():
 		return
 
 	# Gravity, then vertical move with one-way landing.
-	f.vy = maxi(f.vy - m.gravity, -m.max_fall_speed)
+	var gravity: int = m.gravity
+	if f.down_state == SimFighter.DOWN_FALLING and f.character < world.characters.size():
+		gravity = world.characters[f.character].down_fall_gravity
+	f.vy = maxi(f.vy - gravity, -m.max_fall_speed)
 	var old_y: int = f.y
 	var new_y: int = f.y + f.vy
 	# Platforms are ignored on every tick the drop timer is running, including

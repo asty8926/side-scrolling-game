@@ -14,6 +14,14 @@ const IN_AIR: int = -2
 const NO_PLAYER: int = -1
 ## `move` when no move is playing.
 const NO_MOVE: int = -1
+## `down_state` values (knockdown, docs/systems/02-kd-knockdown.md).
+const STANDING: int = 0
+## Knocked down in the air, falling fast.
+const DOWN_FALLING: int = 1
+## Lying on the ground.
+const DOWN_LYING: int = 2
+## Getting up: invulnerable, cannot act.
+const GETTING_UP: int = 3
 
 var id: int = 0
 ## Player index whose InputHistory drives this fighter, or NO_PLAYER.
@@ -48,7 +56,7 @@ var hit_keys: PackedInt64Array = PackedInt64Array()
 var hp: int = 0
 ## Ticks left unable to act after being hit.
 var hitstun: int = 0
-## KD gauge (display only in M0: no knockdown yet).
+## KD gauge: hits add their KD; a hit landing at or above the cap knocks down.
 var kd: int = 0
 ## Hits taken in a row while in hitstun (1 = a fresh hit).
 var combo: int = 0
@@ -77,6 +85,16 @@ var pending_dir_cancel: int = 0
 var chain_move: int = -1
 ## Ticks left for that continuation (InputSettings.combo_continue_ticks).
 var chain_ticks: int = 0
+## STANDING, DOWN_FALLING, DOWN_LYING or GETTING_UP.
+var down_state: int = STANDING
+## Ticks left in DOWN_LYING or GETTING_UP.
+var down_ticks: int = 0
+## Ticks left of invulnerability after getting up (hits pass through).
+var invuln_ticks: int = 0
+## KD cap raised by the last launch (full amount, before fading).
+var kd_bonus: int = 0
+## Ticks left of that launch bonus; it fades linearly to 0.
+var kd_bonus_ticks: int = 0
 
 ## Fixed fields in snapshot order (hit_keys follow as a count + values).
 ## Append new fields at the end and bump SimWorld.SNAPSHOT_VERSION.
@@ -87,7 +105,7 @@ var stunned_this_tick: bool = false
 ## `<<>` this tick, so movement must not walk on the opposite press.
 var lock_x_this_tick: bool = false
 
-const FIELD_COUNT: int = 29
+const FIELD_COUNT: int = 34
 ## Most hits one move can record (hitboxes x targets).
 const MAX_HIT_KEYS: int = 256
 
@@ -104,8 +122,23 @@ func is_in_hitstun() -> bool:
 	return hitstun > 0
 
 
+## Knocked down: falling, lying or getting up.
+func is_down() -> bool:
+	return down_state != STANDING
+
+
+## Cannot act: in hitstun or knocked down.
+func is_incapacitated() -> bool:
+	return hitstun > 0 or down_state != STANDING
+
+
+## Hits pass through: getting up, or the invulnerable ticks after it.
+func is_invulnerable() -> bool:
+	return invuln_ticks > 0 or down_state == GETTING_UP
+
+
 func write_to(buf: StreamPeerBuffer) -> void:
-	for value: int in [id, player, character, x, y, vx, vy, facing, ground, air_jumps, dash_dir, drop_ticks, move, move_tick, idle_ticks, hp, hitstun, kd, combo, last_damage, home_x, dash_attack_ticks, hitstop, dir_cancel_facing, queued_dash_dir, queued_dash_ticks, pending_dir_cancel, chain_move, chain_ticks]:
+	for value: int in [id, player, character, x, y, vx, vy, facing, ground, air_jumps, dash_dir, drop_ticks, move, move_tick, idle_ticks, hp, hitstun, kd, combo, last_damage, home_x, dash_attack_ticks, hitstop, dir_cancel_facing, queued_dash_dir, queued_dash_ticks, pending_dir_cancel, chain_move, chain_ticks, down_state, down_ticks, invuln_ticks, kd_bonus, kd_bonus_ticks]:
 		buf.put_64(value)
 	buf.put_32(hit_keys.size())
 	for key: int in hit_keys:
@@ -145,6 +178,11 @@ static func read_from(buf: StreamPeerBuffer) -> SimFighter:
 	f.pending_dir_cancel = buf.get_64()
 	f.chain_move = buf.get_64()
 	f.chain_ticks = buf.get_64()
+	f.down_state = buf.get_64()
+	f.down_ticks = buf.get_64()
+	f.invuln_ticks = buf.get_64()
+	f.kd_bonus = buf.get_64()
+	f.kd_bonus_ticks = buf.get_64()
 	var key_count: int = buf.get_32()
 	if key_count < 0 or key_count > MAX_HIT_KEYS or buf.get_available_bytes() < key_count * 8:
 		return null
@@ -161,5 +199,7 @@ static func read_from(buf: StreamPeerBuffer) -> SimFighter:
 	if absi(f.queued_dash_dir) > 1 or f.queued_dash_ticks < 0:
 		return null
 	if absi(f.pending_dir_cancel) > 2 or f.chain_move < NO_MOVE or f.chain_ticks < 0:
+		return null
+	if f.down_state < STANDING or f.down_state > GETTING_UP or f.down_ticks < 0 or f.invuln_ticks < 0 or f.kd_bonus < 0 or f.kd_bonus_ticks < 0:
 		return null
 	return f

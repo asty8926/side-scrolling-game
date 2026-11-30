@@ -319,3 +319,17 @@ func test_double_tap_in_the_air_does_not_run_from_the_keyboard() -> void:
 	assert_eq(ranger.dash_dir, 0, "the air double-tap never became a run")
 	assert_eq(ranger.vx, driver.world.movement.walk_speed, "holding right after landing walks")
 	_key(KEY_RIGHT, false)
+
+
+func test_zzzz_from_the_keyboard_knocks_the_dummy_down() -> void:
+	var driver: SimDriver = _driver(&"training")
+	await get_tree().process_frame
+	var started: PackedStringArray = PackedStringArray()
+	for _i: int in 4:
+		await _tap(driver, KEY_Z, 7, started)
+	var knocked: bool = false
+	for _i: int in 30:
+		driver.step_once()
+		knocked = knocked or driver.world.fighters[1].is_down()
+	assert_eq(started, PackedStringArray(["ranger_z1", "ranger_z2", "ranger_z3", "ranger_z4"]))
+	assert_true(knocked or driver.world.fighters[1].is_down(), "the 4th kick (type KD) knocks the dummy down")

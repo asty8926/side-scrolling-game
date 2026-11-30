@@ -32,6 +32,12 @@ static func begin_tick(world: SimWorld, f: SimFighter, history: InputHistory) ->
 	if f.character >= world.characters.size():
 		return
 	var data: CharacterData = world.characters[f.character]
+	_tick_knockdown(world, f, data)
+	if f.is_down():
+		f.idle_ticks = 0
+		f.dash_attack_ticks = 0
+		_end_chain(f)
+		return  # falling, lying or getting up: no input
 	if f.hitstun > 0:
 		f.idle_ticks = 0
 		f.dash_attack_ticks = 0
@@ -110,6 +116,71 @@ static func begin_tick(world: SimWorld, f: SimFighter, history: InputHistory) ->
 			_start(world, f, i)
 			return
 	_age_dash_attack_window(f)
+
+
+## Knockdown timers (docs/systems/02-kd-knockdown.md): a launch bonus fades,
+## a knocked-down fighter lands, lies for `down_ticks`, gets up for
+## `getup_ticks` (invulnerable), then stays invulnerable for
+## `getup_invuln_ticks` while able to act.
+static func _tick_knockdown(world: SimWorld, f: SimFighter, data: CharacterData) -> void:
+	if f.kd_bonus_ticks > 0:
+		f.kd_bonus_ticks -= 1
+		if f.kd_bonus_ticks == 0:
+			f.kd_bonus = 0
+	if f.invuln_ticks > 0:
+		f.invuln_ticks -= 1
+	if (f.down_state == SimFighter.DOWN_LYING or f.down_state == SimFighter.GETTING_UP) and not SimMovement.has_support(world, f):
+		# Pushed off a ledge last tick: fall before any get-up can finish.
+		SimMovement.lose_support(f)
+	match f.down_state:
+		SimFighter.DOWN_FALLING:
+			if f.is_grounded():
+				f.down_state = SimFighter.DOWN_LYING
+				f.down_ticks = data.down_ticks
+				f.vx = 0
+				world.emit_event(&"down", f.id)
+		SimFighter.DOWN_LYING:
+			f.down_ticks -= 1
+			if f.down_ticks <= 0:
+				f.down_state = SimFighter.GETTING_UP
+				f.down_ticks = data.getup_ticks
+				world.emit_event(&"getup", f.id)
+				if f.down_ticks <= 0:
+					_stand_up(world, f, data)
+		SimFighter.GETTING_UP:
+			f.down_ticks -= 1
+			if f.down_ticks <= 0:
+				_stand_up(world, f, data)
+
+
+static func _stand_up(world: SimWorld, f: SimFighter, data: CharacterData) -> void:
+	f.down_state = SimFighter.STANDING
+	f.down_ticks = 0
+	f.invuln_ticks = data.getup_invuln_ticks
+	f.combo = 0
+	world.emit_event(&"stand", f.id)
+
+
+## The KD gauge value at which the next hit knocks down: kd_cap plus what is
+## left of the last launch bonus (fading linearly).
+static func kd_limit(data: CharacterData, f: SimFighter) -> int:
+	if f.kd_bonus <= 0 or f.kd_bonus_ticks <= 0:
+		return data.kd_cap
+	return data.kd_cap + f.kd_bonus * f.kd_bonus_ticks / data.launch_bonus_ticks
+
+
+## Whether a hit can touch `target` now (invulnerable get-ups let hits through).
+static func can_be_hit(target: SimFighter) -> bool:
+	return not target.is_invulnerable()
+
+
+## Damage of `move` from `attacker_character` on `target`: reduced while the
+## target is knocked down (falling or lying).
+static func hit_damage(world: SimWorld, attacker_character: int, target: SimFighter, move: MoveData) -> int:
+	var damage: int = world.characters[attacker_character].attack * move.damage_percent / 100
+	if target.is_down() and target.character < world.characters.size():
+		damage = damage * world.characters[target.character].down_damage_pct / 100
+	return damage
 
 
 static func _start(world: SimWorld, f: SimFighter, index: int) -> void:
@@ -375,7 +446,6 @@ class PendingHit:
 	var dir: int
 	var target: SimFighter
 	var move: MoveData
-	var damage: int
 
 
 ## Step 2: hits every overlapping hurtbox once per box, with every fighter
@@ -391,28 +461,28 @@ static func resolve_hits(world: SimWorld, f: SimFighter) -> void:
 		if f.move_tick < box.from_tick or f.move_tick > box.to_tick:
 			continue
 		for target: SimFighter in world.fighters:
-			if target.id == f.id or target.character >= world.characters.size():
+			if target.id == f.id or target.character >= world.characters.size() or not can_be_hit(target):
 				continue
 			var hurtbox: HurtboxData = world.characters[target.character].hurtbox
 			var key: int = (index << 32) | target.id
 			if not f.hit_keys.has(key) and overlaps(f, box, target, hurtbox):
 				f.hit_keys.append(key)
-				var attack: int = world.characters[f.character].attack
-				var damage: int = attack * move.damage_percent / 100
 				var hit: PendingHit = PendingHit.new()
 				hit.attacker = f
 				hit.dir = f.facing
 				hit.target = target
 				hit.move = move
-				hit.damage = damage
 				world.pending_hits.append(hit)
-				world.emit_hit(f.id, target.id, move, damage)
 
 
 ## Step 2b: applies the melee contacts of this tick (in the order found).
+## Damage is resolved here, per contact, so a second contact on a target the
+## first one knocked down already takes the down reduction.
 static func apply_hits(world: SimWorld) -> void:
 	for hit: PendingHit in world.pending_hits:
-		_take_hit(world, hit.dir, hit.target, hit.move, hit.damage)
+		var damage: int = hit_damage(world, hit.attacker.character, hit.target, hit.move)
+		world.emit_hit(hit.attacker.id, hit.target.id, hit.move, damage)
+		_take_hit(world, hit.dir, hit.target, hit.move, damage)
 		_apply_hitstop(hit.attacker, hit.target, hit.move)
 	world.pending_hits.clear()
 
@@ -486,7 +556,7 @@ static func _projectile_hit(world: SimWorld, projectile: SimProjectile, shot: Pr
 	var best: SimFighter = null
 	var best_distance: int = 0
 	for target: SimFighter in world.fighters:
-		if target.id == projectile.owner or target.character >= world.characters.size():
+		if target.id == projectile.owner or target.character >= world.characters.size() or not can_be_hit(target):
 			continue
 		var hurt: HurtboxData = world.characters[target.character].hurtbox
 		var bx: int = target.x + hurt.offset_x * target.facing
@@ -506,8 +576,7 @@ static func _projectile_hit(world: SimWorld, projectile: SimProjectile, shot: Pr
 	if best == null:
 		return false
 	var move: MoveData = _move(world, projectile)
-	var attack: int = world.characters[projectile.character].attack
-	var damage: int = attack * move.damage_percent / 100
+	var damage: int = hit_damage(world, projectile.character, best, move)
 	_take_hit(world, projectile.dir, best, move, damage)
 	world.emit_hit(projectile.owner, best.id, move, damage)
 	var attacker: SimFighter = null
@@ -532,12 +601,24 @@ static func advance(f: SimFighter) -> void:
 ## `dir` (the kicker's facing or the arrow's flight). A hit interrupts the
 ## target's own move.
 static func _take_hit(world: SimWorld, dir: int, target: SimFighter, move: MoveData, damage: int) -> void:
-	# A hit on the last blocked tick still continues the combo.
-	target.combo = target.combo + 1 if target.hitstun > 0 or target.stunned_this_tick else 1
+	# A hit on the last blocked tick, or on a knocked-down target, still
+	# continues the combo.
+	target.combo = target.combo + 1 if target.hitstun > 0 or target.stunned_this_tick or target.is_down() else 1
 	target.hp = maxi(0, target.hp - damage)
-	target.hitstun = move.hitstun_ticks
-	target.kd += move.kd
 	target.last_damage = damage
+	if target.is_down():
+		# Down hit (falling or lying): damage only (already reduced), no
+		# hitstun, KD or pushback; the down timer keeps running.
+		return
+	var data: CharacterData = world.characters[target.character]
+	if move.hit_type == MoveData.HitType.KNOCKDOWN or target.kd >= kd_limit(data, target):
+		_knock_down(world, target)
+	else:
+		target.hitstun = move.hitstun_ticks
+		target.kd = maxi(0, target.kd + move.kd)
+		if move.hit_type == MoveData.HitType.LAUNCH:
+			target.kd_bonus = data.kd_cap * data.launch_cap_bonus_pct / 100
+			target.kd_bonus_ticks = data.launch_bonus_ticks
 	target.move = SimFighter.NO_MOVE
 	target.move_tick = 0
 	target.hit_keys.clear()
@@ -550,6 +631,24 @@ static func _take_hit(world: SimWorld, dir: int, target: SimFighter, move: MoveD
 	target.queued_dash_ticks = 0
 	var m: MovementParams = world.movement
 	target.x = clampi(target.x + move.pushback * dir, world.room.left + m.half_width, world.room.right - m.half_width)
+
+
+## Knockdown (ElWiki): a KD-type hit, or any hit at the cap. The gauge and
+## the launch bonus reset; the target falls (fast) or lies down at once.
+static func _knock_down(world: SimWorld, target: SimFighter) -> void:
+	target.kd = 0
+	target.kd_bonus = 0
+	target.kd_bonus_ticks = 0
+	target.hitstun = 0
+	if target.is_grounded():
+		var data: CharacterData = world.characters[target.character]
+		target.down_state = SimFighter.DOWN_LYING
+		target.down_ticks = data.down_ticks
+		target.vx = 0
+	else:
+		target.down_state = SimFighter.DOWN_FALLING
+		target.vy = mini(target.vy, 0)
+	world.emit_event(&"knockdown", target.id)
 
 
 ## Pause attacker and target for `move.hitstop_ticks` (the next world steps
