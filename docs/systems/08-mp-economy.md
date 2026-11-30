@@ -10,6 +10,7 @@ sources:
   - https://elwiki.net/w/Rena
   - https://elwiki.net/w/Skills
   - https://elwiki.net/w/Mana_Break
+- https://elwiki.net/w/Perfect_Storm
   - https://elwiki.net/w/Way_of_the_Sword
   - https://elwiki.net/w/Nature%27s_Force_System
   - https://www.reddit.com/r/elsword/comments/1gx1dlh/someone_can_explain_me_how_mana_work/
@@ -100,6 +101,32 @@ Deviation: Rena does not travel during the flips; she kicks in place. Every part
 2. MP per hit for multi-hit arrows/skills: per hit or per move? Elsword appears per hit; risk of skill loops feeding themselves. Proposal: skills give 0 MP on their own hits unless tagged.
 3. Do we keep the stand-still charge stance? It's iconic for Rena/Aisha, but slows dungeon pace. Proposal: keep, with low rate.
 
+## Third skill: Perfect Storm
+
+Skill key 3 (physical **D**). Rena backflips and summons a tornado that drifts slowly forward, hitting everything inside it up to 7 times. She is invincible until the cast ends (ElWiki: "Invincible until the skill finishes casting", 01/17/2019 KR patch).
+
+| Value | Ours | Tag |
+|---|---|---|
+| MP cost | 200 | [doc] ElWiki |
+| Cooldown | 13 s (780 ticks) | [doc] ElWiki |
+| Damage per hit | 640% (PvE), up to 7 hits | [doc] ElWiki |
+| Invincible | through the cast (`MoveData.invincible_to` = 17) | [doc] ElWiki |
+| Frames (startup/active/recovery) | 16/2/26, backflip 70 sub/tick for 10 ticks | [ours] |
+| Tornado | 1.4 m wide, 2.6 m tall, 10 sub/tick forward, 2.5 s life | [ours] |
+| Re-hit gap | 18 ticks per target | [ours] |
+
+New sim pieces:
+- `ProjectileData.max_hits` and `rehit_ticks`. A multi-hit projectile passes through its targets and hits every overlapping fighter each time its re-hit timer runs out. It is spent after `max_hits`.
+- `SimProjectile` stores `hits` and `rehit_left`, so **snapshot v18** stores them too. The recorded replay fixture was migrated (version bytes only) and both fixtures were re-baked.
+- `MoveData.invincible_to`: the move's start sets invulnerability through that tick.
+- ProjectileView draws a spinning, translucent green funnel with two rings.
+
+Deviations: no Aura of Nature HP/MP buff, and the damage is not tagged magical (the sim has no magic/physical split yet).
+
+Evidence: `docs/evidence/perfect-storm.png`. Source: https://elwiki.net/w/Perfect_Storm
+
+![Perfect Storm](../evidence/perfect-storm.png)
+
 ## Sources
 
 - https://elwiki.net/w/Statistics
@@ -107,6 +134,7 @@ Deviation: Rena does not travel during the flips; she kicks in place. Every part
 - https://elwiki.net/w/Rena (MP Regeneration section)
 - https://elwiki.net/w/Skills (Special Active tiers by MP cost)
 - https://elwiki.net/w/Mana_Break
+- https://elwiki.net/w/Perfect_Storm
 - https://elwiki.net/w/Way_of_the_Sword
 - https://elwiki.net/w/Nature%27s_Force_System
 - Reddit (community): https://www.reddit.com/r/elsword/comments/1gx1dlh/someone_can_explain_me_how_mana_work/

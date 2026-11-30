@@ -125,7 +125,7 @@ func _make_mesh(style: StringName, shot: ProjectileData, dir: int) -> MeshInstan
 			funnel.radial_segments = 12
 			mesh.mesh = funnel
 			var wind: StandardMaterial3D = StandardMaterial3D.new()
-			wind.albedo_color = Color(0.55, 1.0, 0.6, 0.38)
+			wind.albedo_color = Color(0.45, 1.0, 0.55, 0.5)
 			wind.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			wind.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			wind.cull_mode = BaseMaterial3D.CULL_DISABLED
