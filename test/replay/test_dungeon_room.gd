@@ -249,7 +249,8 @@ func test_stage_two_ends_with_the_phoru_chief() -> void:
 	assert_eq(world.characters[last.character].id, &"phoru_chief")
 	assert_eq(last.hp, 12000)
 	assert_eq(SimSetup.next_stage(&"dungeon"), &"dungeon_2")
-	assert_eq(SimSetup.next_stage(&"dungeon_2"), &"")
+	assert_eq(SimSetup.next_stage(&"dungeon_2"), &"dungeon_3")
+	assert_eq(SimSetup.next_stage(&"dungeon_3"), &"", "the boss room is the last")
 	assert_eq(TrainingHud.room_title(&"dungeon_2"), "Dungeon  -  Stage 2")
 
 
@@ -278,3 +279,25 @@ func test_nobody_walks_past_a_standing_door() -> void:
 	for _i: int in 120:
 		world.step([InputFrame.from_held(0, InputFrame.RIGHT, InputFrame.RIGHT)] as Array[InputFrame])
 	assert_eq(ranger.x, door.x - world.characters[door.character].hurtbox.width / 2, "stopped at its face")
+
+
+func test_the_boss_room_has_no_door_and_no_barriers_and_the_king() -> void:
+	var world: SimWorld = SimSetup.create(&"dungeon_3", 1)
+	assert_not_null(world)
+	assert_null(world.room.door)
+	assert_null(world.door_fighter())
+	assert_eq(world.room.barriers.size(), 0)
+	assert_eq(world.room.validate(world.movement), [] as Array[String])
+	var king: SimFighter = null
+	for f: SimFighter in _monsters(world):
+		if world.characters[f.character].id == &"phoru_king":
+			king = f
+	assert_not_null(king)
+	assert_eq(king.hp, 30000)
+	assert_eq(world.monsters_left(), 3)
+	assert_eq(TrainingHud.room_title(&"dungeon_3"), "Dungeon  -  Boss")
+	assert_eq(StageBanner.status_text(world), "BOSS  -  monsters left: 3")
+	for f: SimFighter in _monsters(world):
+		_kill(world, f)
+	_idle(world, 400)
+	assert_eq(world.monsters_left(), 0, "the boss stays down")

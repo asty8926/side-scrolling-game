@@ -191,7 +191,7 @@ func test_the_pause_menu_jumps_to_the_dungeon() -> void:
 	assert_eq(TrainingHud.room_title(driver.setup), "Dungeon  -  Stage 1")
 
 
-func test_breaking_the_last_stage_door_returns_to_the_arena() -> void:
+func test_breaking_the_stage_two_door_teleports_to_the_boss_room() -> void:
 	var driver: SimDriver = _driver(&"dungeon_2")
 	var banner: StageBanner = StageBanner.new()
 	banner.driver = driver
@@ -205,8 +205,52 @@ func test_breaking_the_last_stage_door_returns_to_the_arena() -> void:
 	for _i: int in (world.characters[door.character] as DoorData).break_delay_ticks:
 		driver.step_once()
 	banner._process(StageBanner.FADE_SECONDS + 0.05)
+	assert_eq(driver.setup, &"dungeon_3")
+
+
+func test_beating_the_boss_room_says_dungeon_clear_and_returns_to_the_arena() -> void:
+	var driver: SimDriver = _driver(&"dungeon_3")
+	var banner: StageBanner = StageBanner.new()
+	banner.driver = driver
+	add_child_autofree(banner)
+	await get_tree().process_frame
+	assert_string_contains((banner.get_node("Status") as Label).text, "BOSS")
+	_kill_all(driver.world)
+	driver.step_once()
+	var clear: Label = banner.get_node("Clear") as Label
+	assert_true(clear.visible)
+	assert_eq(clear.text, "DUNGEON CLEAR")
+	banner._process(StageBanner.CLEAR_SECONDS + 0.1)
 	assert_eq(driver.setup, &"arena")
-	StageBanner.fade_in_pending = false
+
+
+func test_the_king_view_is_the_biggest_and_gold() -> void:
+	var driver: SimDriver = _driver(&"dungeon_3")
+	var spawner: FighterSpawner = FighterSpawner.new()
+	spawner.driver = driver
+	add_child_autofree(spawner)
+	await get_tree().process_frame
+	assert_null(spawner.door_view(), "no door in the boss room")
+	var king: FighterView = null
+	for view: FighterView in spawner.views():
+		if driver.world.characters[driver.world.fighters[view.fighter_index].character].id == &"phoru_king":
+			king = view
+	assert_not_null(king)
+	assert_gt(king.scale.y, FighterSpawner.MONSTER_SCALES[&"phoru_chief"])
+	assert_eq(king.body_color, FighterSpawner.MONSTER_COLORS[&"phoru_king"])
+
+
+func test_the_pause_menu_jumps_to_the_boss_room() -> void:
+	var driver: SimDriver = _driver(&"arena")
+	var menu: PauseMenu = PauseMenu.new()
+	menu.driver = driver
+	add_child_autofree(menu)
+	await get_tree().process_frame
+	menu.open()
+	var button: Button = menu.get_node("Menu/Panel").find_child("Room_dungeon_3", true, false) as Button
+	assert_not_null(button)
+	button.pressed.emit()
+	assert_eq(driver.setup, &"dungeon_3")
 
 
 func test_the_chief_view_is_bigger_and_red() -> void:

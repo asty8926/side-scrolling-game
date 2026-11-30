@@ -137,6 +137,21 @@ Evidence: `docs/evidence/dungeon-door-barrier.png` (a closed barrier), `dungeon-
 | Slam | startup 40 (long telegraph), active 7, recovery 36; 100%, kd 40, pushback 400, camera shake |
 | Hurtbox | 900 × 1300 (the view is drawn 1.45× bigger, dark red) |
 
+## The boss room (built)
+
+`dungeon_3` setup, `data/rooms/dungeon_3.tres`: the last stage. Like Elsword's boss room it has no door and no barriers (NamuWiki: the boss fight follows the last door; Asty, t29u: "the final (boss) room doesn't have a door"). Breaking the stage 2 door teleports here. Beating every monster shows DUNGEON CLEAR and goes back to the training room.
+
+| Value | Ours |
+|---|---|
+| Room | −6000 to 18000 sub, two tier-1 platforms |
+| Monsters | the **Phoru King** at 10000, Phorus at 4000 and 15000 |
+| Phoru King | placeholder boss: HP 30000, attack 520, hurtbox 1200 × 1700, walk 26, aggro 20000, the Chief's slam (cooldown 80). Drawn 1.9× and gold. [ours] |
+| Banner | "BOSS  -  monsters left: n"; HUD title "Dungeon  -  Boss" |
+
+Pause menu: **Dungeon: boss room** jumps straight there. Real boss moves (several attacks, super armor, stoic threshold) come next.
+
+Evidence: `docs/evidence/dungeon-boss-room.png`.
+
 ## Open questions
 
 1. Rank letters: confirm Asty's memory (S+, S, A, B, D...) vs SS/S+ naming; do we show F?

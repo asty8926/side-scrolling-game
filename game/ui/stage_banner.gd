@@ -110,6 +110,8 @@ static func status_text(world: SimWorld) -> String:
 		return "Door broken!"
 	if world.door_fighter() != null and world.monsters_left() == 0:
 		return "Break the door!  >>"
+	if world.room != null and world.room.door == null:
+		return "BOSS  -  monsters left: %d" % world.monsters_left()
 	var player_x: int = world.fighters[0].x if not world.fighters.is_empty() else 0
 	var section: int = world.section_of(player_x)
 	var here: int = 0
