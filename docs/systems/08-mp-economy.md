@@ -53,6 +53,30 @@ The economy must make **comboing the way you earn skills**.
 - [ ] At least one **MP-regen skill or passive** for the Rena-like kit (Asty explicitly likes these on non-support classes), e.g. a buff that raises MP per hit for X seconds.
 - [ ] Skills fail gracefully when MP is insufficient (feedback sound + UI flash, no input eaten for the next buffered command).
 
+## First skill: Rail Stinger (built)
+
+Rena's first skill sits on skill key 1 (physical **A**, Q on AZERTY). It fires one big, fast arrow that hits hard and pushes the target away.
+
+| Value | Ours | Tag |
+|---|---|---|
+| MP cost | 100 | [doc] ElWiki |
+| Cooldown | 7 s (420 ticks) | [doc] ElWiki |
+| Damage | 2305% of attack (PvE value) | [doc] ElWiki |
+| MP back per hit | 5 | [doc] ElWiki |
+| Startup / active / recovery | 12 / 3 / 24 ticks | [ours] |
+| Arrow speed, life, size | 700 sub/tick, 30 ticks, 800 x 320 sub | [ours] |
+| KD, hitstun, pushback | 30, 40 ticks, 900 sub | [ours] |
+| Piercing | not built yet (the arrow stops on its first hit) | deviation |
+
+How it works:
+
+- A skill press with too little MP, or while the cooldown runs, does nothing and raises a `skill_denied` event. The HUD skill slot flashes red.
+- A cast spends the MP and starts the cooldown on the same tick.
+- Skills cancel a Z or X command once its attack is out (past startup), so `Z` → `A` and `ZZZ` → `A` work. Skills work in the air too.
+- The HUD slot under the MP bar shows the key, name and MP cost, plus the seconds left while it cools down. It is grey while the skill can't be used and gold when it is ready.
+
+This answers open question 2 for now: skills do give MP on their own hits (5 per hit, the ElWiki value), not 0.
+
 ## Open questions
 
 1. Should hits received give MP (comeback mechanic) at the same rate as Elsword (community: yes)? Proposal: yes.

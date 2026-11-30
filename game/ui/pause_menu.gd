@@ -15,7 +15,7 @@ const CONTROLS: Array[Array] = [
 	[&"down", "drop through a platform"],
 	[&"attack_z", "kick (Z strings)"],
 	[&"attack_x", "arrows (X strings)"],
-	[&"skill_1", "skill 1"],
+	[&"skill_1", "skill 1: Rail Stinger (100 MP)"],
 	[&"skill_2", "skill 2"],
 	[&"skill_3", "skill 3"],
 	[&"skill_4", "skill 4"],

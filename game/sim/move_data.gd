@@ -9,8 +9,8 @@ extends Resource
 ## `cancel_into` is pressed (or was pressed up to InputSettings.buffer_ticks
 ## earlier) while the move tick is inside [cancel_from, cancel_to].
 
-## Which attack button starts this move.
-enum AttackButton { Z, X }
+## Which button starts this move (Z / X commands, or a skill slot A/S/D/C).
+enum AttackButton { Z, X, SKILL_1, SKILL_2, SKILL_3, SKILL_4 }
 ## What a hit does to the target's KD gauge (ElWiki Knockdown legend).
 enum HitType {
 	## Adds `kd` to the gauge; knocks down only when the gauge was already at the cap.
@@ -38,11 +38,21 @@ enum Start {
 	AIR_DOUBLE,
 	## In the air after a dash jump (`>>↑Z`, `>>↑X`).
 	DASH_AIR,
+	## A skill on a skill key: on the ground or in the air, and as a cancel
+	## of any command's active or recovery ticks; costs `mp_cost`, then waits
+	## `cooldown_ticks`.
+	SKILL,
 }
 
 @export var id: StringName = &""
 @export var button: AttackButton = AttackButton.Z
 @export var start: Start = Start.CHAIN_ONLY
+
+@export_group("Skill")
+## MP spent when the skill starts (Start.SKILL only). # doc where sourced
+@export_range(0, 1000, 1, "suffix:MP") var mp_cost: int = 0
+## Ticks before the skill slot can be used again. # doc where sourced
+@export_range(0, 36000, 1, "suffix:ticks") var cooldown_ticks: int = 0
 
 @export_group("Frame data")
 ## Ticks before the first hit can land. # proposal, tune
@@ -174,6 +184,11 @@ func validate() -> Array[String]:
 		problems.append("damage_percent, hitstun_ticks, pushback and hitstop_ticks must be >= 0")
 	if launch_vy < 0 or launch_vx < 0 or air_pop_vy < 0:
 		problems.append("launch_vy, launch_vx and air_pop_vy must be >= 0 (launch_vx points away from the attacker)")
+	var on_skill_key: bool = button >= AttackButton.SKILL_1
+	if (start == Start.SKILL) != on_skill_key:
+		problems.append("skills (start SKILL) and only skills go on a skill key")
+	if mp_cost < 0 or cooldown_ticks < 0:
+		problems.append("mp_cost and cooldown_ticks must be >= 0")
 	if hitboxes.size() > MAX_HITBOXES:
 		problems.append("%d hitboxes, at most %d per move" % [hitboxes.size(), MAX_HITBOXES])
 	for i: int in hitboxes.size():

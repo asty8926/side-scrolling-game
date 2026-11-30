@@ -11,6 +11,10 @@ var _hp_label: Label
 var _mp_fill: ColorRect
 var _mp_label: Label
 var _ko_label: Label
+var _skill_label: Label
+## Ticks left on the red "not enough MP / cooling down" flash of the skill slot.
+var _denied_ticks: int = 0
+const DENIED_FLASH_TICKS: int = 30
 var _enemy_panel: ColorRect
 var _enemy_fill: ColorRect
 var _enemy_label: Label
@@ -64,7 +68,7 @@ func _build() -> void:
 	panel.name = "PlayerPanel"
 	panel.color = Color(0.05, 0.06, 0.08, 0.58)
 	panel.position = Vector2(20, 56)
-	panel.size = Vector2(320, 92)
+	panel.size = Vector2(320, 114)
 	add_child(panel)
 	var bar_back: ColorRect = ColorRect.new()
 	bar_back.name = "HpBack"
@@ -111,6 +115,12 @@ func _build() -> void:
 	_mp_label.add_theme_font_size_override("font_size", 14)
 	_mp_label.add_theme_color_override("font_color", Color(0.75, 0.84, 1.0))
 	panel.add_child(_mp_label)
+	_skill_label = Label.new()
+	_skill_label.name = "SkillLabel"
+	_skill_label.position = Vector2(10, 84)
+	_skill_label.size = Vector2(300, 22)
+	_skill_label.add_theme_font_size_override("font_size", 14)
+	panel.add_child(_skill_label)
 	_ko_label = Label.new()
 	_ko_label.name = "KoLabel"
 	_ko_label.anchor_left = 0.5
@@ -186,6 +196,7 @@ func _refresh() -> void:
 	var max_mp: int = _max_mp(driver.world, fighter)
 	_mp_fill.size = Vector2(300.0 * clampf(float(fighter.mp_points()) / float(maxi(max_mp, 1)), 0.0, 1.0), 10.0)
 	_mp_label.text = "MP  %d / %d" % [fighter.mp_points(), max_mp]
+	_refresh_skill(driver.world, fighter)
 	_ko_label.visible = fighter.is_dead()
 	if fighter.is_dead():
 		_ko_label.text = ko_text(fighter)
@@ -235,6 +246,54 @@ static func enemy_text(world: SimWorld, enemy: SimFighter) -> String:
 	if enemy.is_dead():
 		return "%s   defeated" % enemy_name
 	return "%s   HP %d / %d" % [enemy_name, enemy.hp, _max_hp(world, enemy)]
+
+
+func _refresh_skill(world: SimWorld, fighter: SimFighter) -> void:
+	for event: SimEvent in world.events:
+		if event.type == &"skill_denied" and event.actor == fighter.id:
+			_denied_ticks = DENIED_FLASH_TICKS
+	var skill: MoveData = first_skill(world, fighter)
+	_skill_label.visible = skill != null
+	if skill == null:
+		return
+	_skill_label.text = skill_text(skill, fighter)
+	var usable: bool = fighter.skill_cooldown(SimCombat.skill_slot(skill)) == 0 and fighter.mp_points() >= skill.mp_cost
+	if _denied_ticks > 0:
+		_denied_ticks -= 1
+		_skill_label.add_theme_color_override("font_color", Color(1.0, 0.36, 0.30))
+	elif usable:
+		_skill_label.add_theme_color_override("font_color", Color(0.98, 0.88, 0.45))
+	else:
+		_skill_label.add_theme_color_override("font_color", Color(0.55, 0.58, 0.64))
+
+
+## The fighter's first skill-key move (shown in the slot), or null.
+static func first_skill(world: SimWorld, fighter: SimFighter) -> MoveData:
+	if fighter.character < 0 or fighter.character >= world.characters.size():
+		return null
+	var moveset: MoveSet = world.characters[fighter.character].moveset
+	if moveset == null:
+		return null
+	for move: MoveData in moveset.moves:
+		if move.start == MoveData.Start.SKILL:
+			return move
+	return null
+
+
+## Label of the key bound to a skill's slot (A on QWERTY, Q on AZERTY).
+static func skill_key(skill: MoveData) -> String:
+	var action: StringName = StringName("skill_%d" % (SimCombat.skill_slot(skill) + 1))
+	return KeyLabel.for_action(action) if InputMap.has_action(action) else "?"
+
+
+## Slot text: key, name, MP cost, and the cooldown while it runs.
+static func skill_text(skill: MoveData, fighter: SimFighter) -> String:
+	var skill_name: String = String(skill.id).trim_prefix("ranger_").capitalize()
+	var cooldown: int = fighter.skill_cooldown(SimCombat.skill_slot(skill))
+	var text: String = "[%s]  %s  %d MP" % [skill_key(skill), skill_name, skill.mp_cost]
+	if cooldown > 0:
+		text += "  -  %.1f s" % (float(cooldown) / 60.0)
+	return text
 
 
 ## "KO" banner while the player is dead, with the respawn countdown.

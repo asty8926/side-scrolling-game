@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="MoveSet" load_steps=48 format=3 uid="uid://bi1rsnelcgypp"]
+[gd_resource type="Resource" script_class="MoveSet" load_steps=50 format=3 uid="uid://bi1rsnelcgypp"]
 
 [ext_resource type="Script" uid="uid://du5h0ty03rudi" path="res://game/sim/move_data.gd" id="1_move"]
 [ext_resource type="Script" uid="uid://cnyj8ycuh8wsn" path="res://game/sim/hitbox_data.gd" id="2_hit"]
@@ -678,6 +678,37 @@ cancel_into = Array[StringName]([])
 cancel_from = 0
 cancel_to = 0
 
+[sub_resource type="Resource" id="arrow_rail"]
+script = ExtResource("4_shot")
+spawn_tick = 12
+offset_x = 450
+offset_y = 650
+speed = 700
+lifetime_ticks = 30
+width = 800
+height = 320
+
+[sub_resource type="Resource" id="move_rail"]
+script = ExtResource("1_move")
+id = &"ranger_rail_stinger"
+button = 2
+start = 6
+mp_cost = 100
+cooldown_ticks = 420
+startup = 12
+active = 3
+recovery = 24
+hitboxes = Array[ExtResource("2_hit")]([])
+projectiles = Array[ExtResource("4_shot")]([SubResource("arrow_rail")])
+damage_percent = 2305
+hitstun_ticks = 40
+kd = 30
+pushback = 900
+hitstop_ticks = 4
+camera_shake = true
+mp_gain = 5
+cancel_into = Array[StringName]([])
+
 [resource]
 script = ExtResource("3_set")
-moves = Array[ExtResource("1_move")]([SubResource("move_0"), SubResource("move_1"), SubResource("move_2"), SubResource("move_3"), SubResource("move_4"), SubResource("move_5"), SubResource("move_6"), SubResource("move_7"), SubResource("move_8"), SubResource("move_9"), SubResource("move_10"), SubResource("move_11"), SubResource("move_12"), SubResource("move_13"), SubResource("move_14"), SubResource("move_15"), SubResource("move_16"), SubResource("move_17"), SubResource("move_18"), SubResource("move_19")])
+moves = Array[ExtResource("1_move")]([SubResource("move_0"), SubResource("move_1"), SubResource("move_2"), SubResource("move_3"), SubResource("move_4"), SubResource("move_5"), SubResource("move_6"), SubResource("move_7"), SubResource("move_8"), SubResource("move_9"), SubResource("move_10"), SubResource("move_11"), SubResource("move_12"), SubResource("move_13"), SubResource("move_14"), SubResource("move_15"), SubResource("move_16"), SubResource("move_17"), SubResource("move_18"), SubResource("move_19"), SubResource("move_rail")])
