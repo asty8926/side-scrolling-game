@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="MoveSet" load_steps=28 format=3 uid="uid://bi1rsnelcgypp"]
+[gd_resource type="Resource" script_class="MoveSet" load_steps=48 format=3 uid="uid://bi1rsnelcgypp"]
 
 [ext_resource type="Script" uid="uid://du5h0ty03rudi" path="res://game/sim/move_data.gd" id="1_move"]
 [ext_resource type="Script" uid="uid://cnyj8ycuh8wsn" path="res://game/sim/hitbox_data.gd" id="2_hit"]
@@ -180,7 +180,7 @@ damage_percent = 249
 hitstun_ticks = 30
 kd = 7
 pushback = 240
-cancel_into = Array[StringName]([&"ranger_z4"])
+cancel_into = Array[StringName]([&"ranger_z_up", &"ranger_z4"])
 cancel_from = 9
 dir_cancel_from = 9
 cancel_to = 22
@@ -391,6 +391,293 @@ pass_to = -1
 turn_at_end = false
 carry_to = -1
 
+[sub_resource type="Resource" id="hit_8"]
+script = ExtResource("2_hit")
+offset_x = 600
+offset_y = 450
+width = 850
+height = 900
+from_tick = 7
+to_tick = 10
+
+[sub_resource type="Resource" id="hit_9"]
+script = ExtResource("2_hit")
+offset_x = 550
+offset_y = 100
+width = 800
+height = 700
+from_tick = 4
+to_tick = 8
+
+[sub_resource type="Resource" id="hit_10"]
+script = ExtResource("2_hit")
+offset_x = 600
+offset_y = 150
+width = 900
+height = 700
+from_tick = 4
+to_tick = 9
+
+[sub_resource type="Resource" id="hit_11"]
+script = ExtResource("2_hit")
+offset_x = 400
+offset_y = -150
+width = 700
+height = 700
+from_tick = 3
+to_tick = 26
+
+[sub_resource type="Resource" id="hit_12"]
+script = ExtResource("2_hit")
+offset_x = 0
+offset_y = 0
+width = 1800
+height = 450
+from_tick = 1
+to_tick = 4
+
+[sub_resource type="Resource" id="arrow_6"]
+script = ExtResource("4_shot")
+spawn_tick = 5
+offset_x = 400
+offset_y = 700
+speed = 400
+lifetime_ticks = 17
+width = 500
+height = 120
+
+[sub_resource type="Resource" id="arrow_7"]
+script = ExtResource("4_shot")
+spawn_tick = 5
+offset_x = 400
+offset_y = 700
+speed = 400
+lifetime_ticks = 17
+width = 500
+height = 120
+
+[sub_resource type="Resource" id="arrow_8"]
+script = ExtResource("4_shot")
+spawn_tick = 5
+offset_x = 400
+offset_y = 700
+speed = 400
+lifetime_ticks = 17
+width = 500
+height = 120
+
+[sub_resource type="Resource" id="arrow_9"]
+script = ExtResource("4_shot")
+spawn_tick = 6
+offset_x = 400
+offset_y = 700
+speed = 400
+lifetime_ticks = 17
+width = 500
+height = 120
+
+[sub_resource type="Resource" id="arrow_10"]
+script = ExtResource("4_shot")
+spawn_tick = 8
+offset_x = 400
+offset_y = 700
+speed = 400
+lifetime_ticks = 17
+width = 500
+height = 120
+
+[sub_resource type="Resource" id="arrow_11"]
+script = ExtResource("4_shot")
+spawn_tick = 10
+offset_x = 400
+offset_y = 700
+speed = 400
+lifetime_ticks = 17
+width = 500
+height = 120
+
+[sub_resource type="Resource" id="move_11"]
+script = ExtResource("1_move")
+id = &"ranger_z_up"
+button = 0
+start = 0
+startup = 7
+active = 4
+recovery = 22
+hitboxes = Array[ExtResource("2_hit")]([SubResource("hit_8")])
+projectiles = Array[ExtResource("4_shot")]([])
+damage_percent = 320
+hitstun_ticks = 40
+kd = 0
+hit_type = 2
+launch_vy = 260
+launch_vx = 20
+camera_shake = true
+pushback = 60
+needs_up = true
+cancel_into = Array[StringName]([])
+cancel_from = 0
+cancel_to = 0
+
+[sub_resource type="Resource" id="move_12"]
+script = ExtResource("1_move")
+id = &"ranger_air_z"
+button = 0
+start = 3
+startup = 4
+active = 5
+recovery = 14
+hitboxes = Array[ExtResource("2_hit")]([SubResource("hit_9")])
+projectiles = Array[ExtResource("4_shot")]([])
+damage_percent = 176
+hitstun_ticks = 30
+kd = 7
+pushback = 120
+ends_on_landing = true
+cancel_into = Array[StringName]([])
+cancel_from = 0
+cancel_to = 0
+
+[sub_resource type="Resource" id="move_13"]
+script = ExtResource("1_move")
+id = &"ranger_air_x"
+button = 1
+start = 3
+startup = 5
+active = 2
+recovery = 14
+hitboxes = Array[ExtResource("2_hit")]([])
+projectiles = Array[ExtResource("4_shot")]([SubResource("arrow_6")])
+damage_percent = 272
+hitstun_ticks = 30
+kd = 7
+air_pop_vy = 70
+ends_on_landing = true
+hover_ticks = 10
+cancel_into = Array[StringName]([])
+cancel_from = 0
+cancel_to = 0
+
+[sub_resource type="Resource" id="move_14"]
+script = ExtResource("1_move")
+id = &"ranger_dash_air_z"
+button = 0
+start = 5
+startup = 4
+active = 6
+recovery = 14
+hitboxes = Array[ExtResource("2_hit")]([SubResource("hit_10")])
+projectiles = Array[ExtResource("4_shot")]([])
+damage_percent = 188
+hitstun_ticks = 30
+kd = 9
+pushback = 120
+ends_on_landing = true
+cancel_into = Array[StringName]([])
+cancel_from = 0
+cancel_to = 0
+
+[sub_resource type="Resource" id="move_15"]
+script = ExtResource("1_move")
+id = &"ranger_dash_air_x1"
+button = 1
+start = 5
+startup = 5
+active = 2
+recovery = 12
+hitboxes = Array[ExtResource("2_hit")]([])
+projectiles = Array[ExtResource("4_shot")]([SubResource("arrow_7")])
+damage_percent = 284
+hitstun_ticks = 30
+kd = 7
+air_pop_vy = 70
+ends_on_landing = true
+hover_ticks = 8
+cancel_into = Array[StringName]([&"ranger_dash_air_x2"])
+cancel_from = 9
+cancel_to = 18
+
+[sub_resource type="Resource" id="move_16"]
+script = ExtResource("1_move")
+id = &"ranger_dash_air_x2"
+button = 1
+start = 0
+startup = 5
+active = 2
+recovery = 12
+hitboxes = Array[ExtResource("2_hit")]([])
+projectiles = Array[ExtResource("4_shot")]([SubResource("arrow_8")])
+damage_percent = 295
+hitstun_ticks = 30
+kd = 7
+air_pop_vy = 70
+ends_on_landing = true
+hover_ticks = 8
+cancel_into = Array[StringName]([&"ranger_dash_air_x3"])
+cancel_from = 9
+cancel_to = 18
+
+[sub_resource type="Resource" id="move_17"]
+script = ExtResource("1_move")
+id = &"ranger_dash_air_x3"
+button = 1
+start = 0
+startup = 6
+active = 5
+recovery = 14
+hitboxes = Array[ExtResource("2_hit")]([])
+projectiles = Array[ExtResource("4_shot")]([SubResource("arrow_9"), SubResource("arrow_10"), SubResource("arrow_11")])
+damage_percent = 141
+hitstun_ticks = 30
+kd = 4
+air_pop_vy = 50
+ends_on_landing = true
+hover_ticks = 10
+cancel_into = Array[StringName]([])
+cancel_from = 0
+cancel_to = 0
+
+[sub_resource type="Resource" id="move_18"]
+script = ExtResource("1_move")
+id = &"ranger_double_z"
+button = 0
+start = 4
+startup = 3
+active = 24
+recovery = 4
+hitboxes = Array[ExtResource("2_hit")]([SubResource("hit_11")])
+projectiles = Array[ExtResource("4_shot")]([])
+damage_percent = 100
+hitstun_ticks = 30
+kd = 0
+air_pop_vy = 0
+pushback = 0
+ends_on_landing = true
+land_move = &"ranger_double_z_land"
+start_vx = 110
+start_vy = -160
+cancel_into = Array[StringName]([])
+cancel_from = 0
+cancel_to = 0
+
+[sub_resource type="Resource" id="move_19"]
+script = ExtResource("1_move")
+id = &"ranger_double_z_land"
+button = 0
+start = 0
+startup = 1
+active = 4
+recovery = 14
+hitboxes = Array[ExtResource("2_hit")]([SubResource("hit_12")])
+projectiles = Array[ExtResource("4_shot")]([])
+damage_percent = 182
+hitstun_ticks = 30
+kd = 7
+pushback = 200
+cancel_into = Array[StringName]([])
+cancel_from = 0
+cancel_to = 0
+
 [resource]
 script = ExtResource("3_set")
-moves = Array[ExtResource("1_move")]([SubResource("move_0"), SubResource("move_1"), SubResource("move_2"), SubResource("move_3"), SubResource("move_4"), SubResource("move_5"), SubResource("move_6"), SubResource("move_7"), SubResource("move_8"), SubResource("move_9"), SubResource("move_10")])
+moves = Array[ExtResource("1_move")]([SubResource("move_0"), SubResource("move_1"), SubResource("move_2"), SubResource("move_3"), SubResource("move_4"), SubResource("move_5"), SubResource("move_6"), SubResource("move_7"), SubResource("move_8"), SubResource("move_9"), SubResource("move_10"), SubResource("move_11"), SubResource("move_12"), SubResource("move_13"), SubResource("move_14"), SubResource("move_15"), SubResource("move_16"), SubResource("move_17"), SubResource("move_18"), SubResource("move_19")])

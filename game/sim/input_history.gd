@@ -82,6 +82,19 @@ func buffered_press(button: int, buffer_ticks: int) -> bool:
 	return false
 
 
+## Like buffered_press, but only a press made while `held` was also held
+## counts (↑ + Z for ZZZ↑Z). Consumes it.
+func buffered_press_holding(button: int, held: int, buffer_ticks: int) -> bool:
+	var ago: int = 0
+	while ago <= buffer_ticks and ago < _count:
+		var index: int = (_head - ago + CAPACITY) % CAPACITY
+		if (_pressed[index] & button) != 0 and (_consumed[index] & button) == 0 and (_held[index] & held) == held:
+			_consumed[index] |= button
+			return true
+		ago += 1
+	return false
+
+
 ## Appends the state in a fixed order (oldest frame first) to `buf`.
 func write_to(buf: StreamPeerBuffer) -> void:
 	buf.put_32(_count)

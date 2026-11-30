@@ -71,9 +71,8 @@ static func begin_tick(world: SimWorld, f: SimFighter, history: InputHistory) ->
 		if try_dash_cancel(world, f, history, move):
 			move = null
 		elif f.move_tick >= move.cancel_from and f.move_tick <= move.cancel_to:
-			for next_id: StringName in move.cancel_into:
-				var next: int = moveset.index_of(next_id)
-				if next >= 0 and history.buffered_press(_button(moveset.moves[next]), world.input_settings.buffer_ticks):
+			for next: int in _chain_candidates(moveset, move):
+				if _pressed_for(history, moveset.moves[next], world.input_settings.buffer_ticks):
 					# Finish a short pass before the cancel (an early Z must
 					# not leave the ranger on the near side). Then face the
 					# target so the next Z still points at them.
@@ -91,7 +90,8 @@ static func begin_tick(world: SimWorld, f: SimFighter, history: InputHistory) ->
 	if not f.is_grounded():
 		_end_chain(f)
 		_age_dash_attack_window(f)
-		return  # air commands are M1
+		_start_air_move(world, f, history, moveset, buffer)
+		return
 	# A same-tick `>` + Z during a queued recovery `<<` must flip in place
 	# first; otherwise `_dash_command_dir` would start a slide the other way.
 	_resolve_queued_turn(world, f, history)
@@ -192,9 +192,92 @@ static func _start(world: SimWorld, f: SimFighter, index: int) -> void:
 	f.queued_dash_ticks = 0
 	f.pending_dir_cancel = 0
 	_end_chain(f)
-	f.vx = 0
 	var move: MoveData = current_move(world, f)
+	if f.is_grounded():
+		f.vx = 0
+	else:
+		# Air attacks keep their momentum unless the move sets a speed.
+		if move.start_vx >= 0:
+			f.vx = move.start_vx * f.facing
+		if move.start_vy != 0:
+			f.vy = move.start_vy
 	world.emit_event(&"move_start", f.id, 0, move.id)
+
+
+## Indexes of `move`'s cancel_into, ↑-only moves first (`ZZZ↑Z` beats
+## `ZZZZ` when ↑ was held with the press).
+static func _chain_candidates(moveset: MoveSet, move: MoveData) -> Array[int]:
+	var first: Array[int] = []
+	var rest: Array[int] = []
+	for next_id: StringName in move.cancel_into:
+		var next: int = moveset.index_of(next_id)
+		if next < 0:
+			continue
+		if moveset.moves[next].needs_up:
+			first.append(next)
+		else:
+			rest.append(next)
+	first.append_array(rest)
+	return first
+
+
+## Consumes a buffered press that starts `move` (↑ must be held with it for
+## needs_up moves).
+static func _pressed_for(history: InputHistory, move: MoveData, buffer: int) -> bool:
+	if move.needs_up:
+		return history.buffered_press_holding(_button(move), InputFrame.UP, buffer)
+	return history.buffered_press(_button(move), buffer)
+
+
+## Air commands: one air attack per jump (the double jump allows another).
+## A dash jump uses DASH_AIR moves, after the double jump AIR_DOUBLE moves,
+## otherwise AIR moves; a button with no special move falls back to AIR.
+static func _start_air_move(world: SimWorld, f: SimFighter, history: InputHistory, moveset: MoveSet, buffer: int) -> void:
+	if f.air_moves > 0 or f.is_incapacitated():
+		return
+	var kinds: Array[MoveData.Start] = []
+	if f.dash_dir != 0:
+		kinds.append(MoveData.Start.DASH_AIR)
+	if f.air_jumps == 0:
+		kinds.append(MoveData.Start.AIR_DOUBLE)
+	kinds.append(MoveData.Start.AIR)
+	for button: int in [InputFrame.Z, InputFrame.X]:
+		for kind: MoveData.Start in kinds:
+			for i: int in moveset.moves.size():
+				var candidate: MoveData = moveset.moves[i]
+				if candidate.start == kind and _button(candidate) == button and history.buffered_press(button, buffer):
+					f.air_moves += 1
+					_start(world, f, i)
+					return
+
+
+## Landing during an air attack ends it, or starts its land_move (the
+## `↑↑Z` shockwave). Called by SimMovement on the landing tick.
+static func on_land(world: SimWorld, f: SimFighter) -> void:
+	var move: MoveData = current_move(world, f)
+	if move == null or not move.ends_on_landing:
+		return
+	var moveset: MoveSet = world.characters[f.character].moveset
+	var land: int = moveset.index_of(move.land_move) if move.land_move != &"" else -1
+	if land >= 0:
+		_start(world, f, land)
+		return
+	cancel_move(f)
+
+
+## True in the recovery of an air attack: the double jump may cancel it.
+static func in_air_recovery(world: SimWorld, f: SimFighter) -> bool:
+	var move: MoveData = current_move(world, f)
+	return move != null and move.ends_on_landing and not f.is_grounded() \
+		and phase_at(move, f.move_tick) == Phase.RECOVERY
+
+
+## Ends the current move now (landing, or a double-jump cancel).
+static func cancel_move(f: SimFighter) -> void:
+	f.move = SimFighter.NO_MOVE
+	f.move_tick = 0
+	f.idle_ticks = 0
+	f.hit_keys.clear()
 
 
 ## Ends a string's after-move continuation window.
@@ -214,9 +297,8 @@ static func _continue_chain(world: SimWorld, f: SimFighter, history: InputHistor
 		_end_chain(f)
 		return false
 	var ended: MoveData = moveset.moves[f.chain_move]
-	for next_id: StringName in ended.cancel_into:
-		var next: int = moveset.index_of(next_id)
-		if next >= 0 and history.buffered_press(_button(moveset.moves[next]), world.input_settings.buffer_ticks):
+	for next: int in _chain_candidates(moveset, ended):
+		if _pressed_for(history, moveset.moves[next], world.input_settings.buffer_ticks):
 			_start(world, f, next)
 			return true
 	f.chain_ticks -= 1

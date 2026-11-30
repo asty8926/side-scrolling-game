@@ -38,8 +38,8 @@ static func step_fighter(world: SimWorld, f: SimFighter, history: InputHistory) 
 	if reversed or f.lock_x_this_tick:
 		f.vx = 0
 		f.lock_x_this_tick = false
-	elif not f.is_grounded() and f.is_incapacitated():
-		pass  # launched, juggled or knocked away: keep the hit's speed
+	elif not f.is_grounded() and (f.is_incapacitated() or f.is_in_move()):
+		pass  # launched, juggled, knocked away, or attacking in the air: keep the speed
 	elif not f.is_grounded() and not attacking:
 		f.vx = air_speed(m, f.vx, dir)
 		if dir != 0 and f.dash_dir == 0:
@@ -65,9 +65,13 @@ static func step_fighter(world: SimWorld, f: SimFighter, history: InputHistory) 
 		if f.dash_dir != 0:
 			f.vx = f.dash_dir * m.dash_jump_speed
 		world.emit_event(&"jump", f.id)
-	elif not attacking and not f.is_grounded() and f.air_jumps > 0 and history.buffered_press(InputFrame.UP, 0):
+	elif (not attacking or (not f.is_incapacitated() and SimCombat.in_air_recovery(world, f))) \
+			and not f.is_grounded() and f.air_jumps > 0 and history.buffered_press(InputFrame.UP, 0):
+		if f.is_in_move():
+			SimCombat.cancel_move(f)  # ↑Z ↑ ↑Z: the double jump cancels the air attack's recovery
 		f.vy = m.double_jump_velocity
 		f.air_jumps -= 1
+		f.air_moves = 0
 		world.emit_event(&"double_jump", f.id)
 
 	# Integrate x, clamp to walls.
@@ -86,7 +90,11 @@ static func step_fighter(world: SimWorld, f: SimFighter, history: InputHistory) 
 
 	# Gravity, then vertical move with one-way landing.
 	var gravity: int = m.gravity
-	if f.character < world.characters.size():
+	var air_move: MoveData = SimCombat.current_move(world, f)
+	if air_move != null and not f.is_grounded() and f.move_tick < air_move.hover_ticks and f.air_moves <= 1:
+		f.vy = 0
+		gravity = 0
+	elif f.character < world.characters.size():
 		var data: CharacterData = world.characters[f.character]
 		if f.down_state == SimFighter.DOWN_FALLING:
 			gravity = data.down_fall_gravity
@@ -122,9 +130,11 @@ static func step_fighter(world: SimWorld, f: SimFighter, history: InputHistory) 
 		f.air_jumps = 1
 		f.drop_ticks = 0
 		f.juggle = 0
+		f.air_moves = 0
 		if f.is_incapacitated():
 			f.vx = 0
 		world.emit_event(&"land", f.id)
+		SimCombat.on_land(world, f)
 	else:
 		f.y = new_y
 

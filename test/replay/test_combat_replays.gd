@@ -110,7 +110,7 @@ func test_validator_rejects_hits_before_startup_ends_and_bad_windows() -> void:
 func test_ranger_moves_are_valid_and_editable_resources() -> void:
 	var ranger: CharacterData = load(SimSetup.RANGER) as CharacterData
 	assert_eq(ranger.validate(), [] as Array[String])
-	assert_eq(ranger.moveset.moves.size(), 11, "ZZZZ, XXXX and >>Z / >>ZX / >>ZZ")
+	assert_eq(ranger.moveset.moves.size(), 20, "ZZZZ, ZZZ↑Z, XXXX, >>Z / >>ZX / >>ZZ, ↑Z, ↑X, >>↑Z, >>↑XXX, ↑↑Z + shockwave")
 	var bad: MoveSet = ranger.moveset.duplicate(true) as MoveSet
 	bad.moves[0].cancel_into = [&"nope"] as Array[StringName]
 	assert_string_contains("; ".join(bad.validate()), "cancel_into 'nope' does not exist")
