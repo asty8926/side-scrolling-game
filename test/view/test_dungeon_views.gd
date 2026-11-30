@@ -1,6 +1,6 @@
 extends GutTest
 ## Dungeon views: one view per monster, the stage gate (bars, then a glow),
-## the stage banner and its restart, and the pause menu room buttons.
+## the stage banner and the move to the next stage, and the pause menu room buttons.
 
 
 func after_each() -> void:
@@ -75,7 +75,7 @@ func test_a_room_without_a_gate_draws_none() -> void:
 	assert_null(room.stage_gate())
 
 
-func test_the_banner_counts_monsters_then_clears_and_restarts_the_stage() -> void:
+func test_the_banner_counts_monsters_then_clears_and_loads_stage_two() -> void:
 	var driver: SimDriver = _driver(&"dungeon")
 	var banner: StageBanner = StageBanner.new()
 	banner.driver = driver
@@ -89,12 +89,19 @@ func test_the_banner_counts_monsters_then_clears_and_restarts_the_stage() -> voi
 	assert_string_contains(status.text, "Gate open")
 	var ranger: SimFighter = driver.world.fighters[0]
 	ranger.x = driver.world.room.door_x
+	ranger.hp = 4321
+	ranger.mp = 55 * SimFighter.MP_UNIT
 	driver.step_once()
 	assert_true(banner.is_cleared())
-	assert_true((banner.get_node("Clear") as Label).visible)
+	var clear: Label = banner.get_node("Clear") as Label
+	assert_true(clear.visible)
+	assert_eq(clear.text, "STAGE CLEAR")
 	banner._process(StageBanner.CLEAR_SECONDS + 0.1)
-	assert_eq(driver.world.monsters_left(), 6, "the stage starts over")
+	assert_eq(driver.setup, &"dungeon_2", "on to stage 2")
 	assert_eq(driver.world.tick, 0)
+	assert_eq(driver.world.fighters[0].hp, 4321, "HP carries over")
+	assert_eq(driver.world.fighters[0].mp_points(), 55, "MP carries over")
+	assert_eq(SimDriver.carry.size(), 0, "carry is used once")
 
 
 func test_the_banner_hides_in_rooms_without_a_gate() -> void:
@@ -119,3 +126,29 @@ func test_the_pause_menu_jumps_to_the_dungeon() -> void:
 	assert_false(menu.is_open())
 	assert_eq(driver.setup, &"dungeon")
 	assert_eq(TrainingHud.room_title(driver.setup), "Dungeon  -  Stage 1")
+
+
+func test_clearing_the_last_stage_says_dungeon_clear_and_returns_to_the_arena() -> void:
+	var driver: SimDriver = _driver(&"dungeon_2")
+	var banner: StageBanner = StageBanner.new()
+	banner.driver = driver
+	add_child_autofree(banner)
+	await get_tree().process_frame
+	_kill_all(driver.world)
+	driver.world.fighters[0].x = driver.world.room.door_x
+	driver.step_once()
+	assert_eq((banner.get_node("Clear") as Label).text, "DUNGEON CLEAR")
+	banner._process(StageBanner.CLEAR_SECONDS + 0.1)
+	assert_eq(driver.setup, &"arena")
+
+
+func test_the_chief_view_is_bigger_and_red() -> void:
+	var driver: SimDriver = _driver(&"dungeon_2")
+	var spawner: FighterSpawner = FighterSpawner.new()
+	spawner.driver = driver
+	add_child_autofree(spawner)
+	await get_tree().process_frame
+	var chief: FighterView = spawner.views()[spawner.views().size() - 1]
+	assert_true(chief is MonsterView)
+	assert_gt(chief.scale.y, 1.2)
+	assert_eq(chief.body_color, FighterSpawner.MONSTER_COLORS[&"phoru_chief"])

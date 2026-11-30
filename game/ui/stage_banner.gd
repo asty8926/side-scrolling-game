@@ -2,7 +2,7 @@ class_name StageBanner
 extends CanvasLayer
 ## Dungeon stage flow on screen: how many monsters are left, "gate open" once
 ## they are down, and "STAGE CLEAR" when the player walks into the gate. Then
-## the stage restarts after CLEAR_SECONDS (there is one stage so far). Hidden
+## the next stage loads after CLEAR_SECONDS (back to the arena after the last). Hidden
 ## in rooms without a gate. Reads the sim; the restart goes through SimDriver.
 
 @export var driver: SimDriver
@@ -35,7 +35,11 @@ func _process(delta: float) -> void:
 		return
 	_clear_left -= delta
 	if _clear_left < 0.0 and driver != null:
-		driver.change_setup(driver.setup)
+		var next: StringName = SimSetup.next_stage(driver.setup)
+		if next != &"":
+			driver.advance_stage(next)
+		else:
+			driver.change_setup(&"arena")
 
 
 func _on_ticked(_tick: int) -> void:
@@ -48,8 +52,14 @@ func _on_ticked(_tick: int) -> void:
 	for event: SimEvent in world.events:
 		if event.type == &"door_enter" and not is_cleared():
 			_clear_left = CLEAR_SECONDS
+			_clear.text = clear_text(driver.setup)
 			_clear.visible = true
 			_status.visible = false
+
+
+## "STAGE CLEAR" between stages, "DUNGEON CLEAR" after the last one.
+static func clear_text(setup: StringName) -> String:
+	return "STAGE CLEAR" if SimSetup.next_stage(setup) != &"" else "DUNGEON CLEAR"
 
 
 ## "Monsters left: n", then "Gate open" once they are all down.

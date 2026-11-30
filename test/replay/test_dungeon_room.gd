@@ -103,3 +103,31 @@ func test_change_setup_swaps_the_world_in_place_when_reloading_is_off() -> void:
 	assert_eq(driver.setup, &"dungeon")
 	assert_eq(SimDriver.setup_override, &"dungeon", "kept for the scene reload")
 	assert_true(driver.world.room.has_door)
+
+
+func test_stage_two_ends_with_the_phoru_chief() -> void:
+	var world: SimWorld = SimSetup.create(&"dungeon_2", 1)
+	assert_not_null(world)
+	assert_true(world.room.has_door)
+	assert_eq(world.room.validate(world.movement), [] as Array[String])
+	var last: SimFighter = world.fighters[world.fighters.size() - 1]
+	assert_eq(world.characters[last.character].id, &"phoru_chief")
+	assert_eq(last.hp, 12000)
+	assert_eq(SimSetup.next_stage(&"dungeon"), &"dungeon_2")
+	assert_eq(SimSetup.next_stage(&"dungeon_2"), &"")
+	assert_eq(TrainingHud.room_title(&"dungeon_2"), "Dungeon  -  Stage 2")
+
+
+func test_the_chief_hits_hard_and_knocks_down() -> void:
+	var world: SimWorld = SimSetup.create(&"test_room", 1)
+	var chief: SimFighter = SimSetup.add_monster_at(world, SimSetup.PHORU_CHIEF, world.room.spawn_x + 1500)
+	var ranger: SimFighter = world.fighters[0]
+	var hp: int = ranger.hp
+	var knocked: bool = false
+	for _i: int in 120:
+		world.step([InputFrame.from_held(0, 0, 0)] as Array[InputFrame])
+		for event: SimEvent in world.events:
+			knocked = knocked or (event.type == &"knockdown" and event.actor == ranger.id)
+	assert_eq(hp - ranger.hp, 450, "one slam: 100% of attack 450")
+	assert_true(world.is_monster(chief))
+	assert_true(knocked or ranger.kd > 0, "the slam builds KD (40)")

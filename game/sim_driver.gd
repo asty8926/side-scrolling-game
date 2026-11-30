@@ -22,6 +22,8 @@ static var setup_override: StringName = &""
 ## change_setup reloads the scene (so views match the new world). Tests turn
 ## this off and get the new world in place instead.
 var reload_on_change: bool = true
+## Player HP and MP carried into the next dungeon stage ([hp, mp], empty = none).
+static var carry: PackedInt64Array = PackedInt64Array()
 ## Debug: when true the sim does not advance (F2); F3 steps one tick.
 var paused: bool = false
 var _step_requested: bool = false
@@ -43,6 +45,7 @@ func _ready() -> void:
 		set_physics_process(false)
 		return
 	world = created
+	_apply_carry()
 	input_settings = load("res://data/input_settings.tres") as InputSettings
 	if input_settings == null:
 		push_error("SimDriver: failed to load res://data/input_settings.tres")
@@ -78,6 +81,21 @@ func _physics_process(_delta: float) -> void:
 	step_once()
 
 
+## Goes on to the next dungeon stage, keeping the player's HP and MP (Elsword
+## keeps them between stages).
+func advance_stage(next: StringName) -> void:
+	if not world.fighters.is_empty():
+		carry = PackedInt64Array([world.fighters[0].hp, world.fighters[0].mp])
+	change_setup(next)
+
+
+func _apply_carry() -> void:
+	if carry.size() == 2 and not world.fighters.is_empty():
+		world.fighters[0].hp = carry[0]
+		world.fighters[0].mp = carry[1]
+	carry = PackedInt64Array()
+
+
 ## Switches to another SimSetup (pause menu: training arena or the dungeon,
 ## or a restart after a stage clear).
 func change_setup(next: StringName) -> void:
@@ -92,6 +110,7 @@ func change_setup(next: StringName) -> void:
 	if created != null:
 		setup = next
 		world = created
+		_apply_carry()
 
 
 ## Drops input pressed while paused (see InputSampler.discard_latches).
