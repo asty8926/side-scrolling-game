@@ -35,6 +35,8 @@ var _flinch: float = 0.0
 var _tilt: float = 0.0
 ## Capsule radius in meters: how far a lying body is lifted so it rests on the floor.
 var _body_radius: float = 0.0
+## Capsule height in meters (both rounded ends included).
+var _body_length: float = 0.0
 var _down_state: int = SimFighter.STANDING
 var _invulnerable: bool = false
 var _blink_time: float = 0.0
@@ -120,6 +122,7 @@ func _build_placeholder() -> void:
 	capsule.height = height
 	capsule.radius = minf(0.3, height * 0.25)
 	_body_radius = capsule.radius
+	_body_length = capsule.height
 	capsule.material = _body_material
 	var capsule_instance: MeshInstance3D = MeshInstance3D.new()
 	capsule_instance.name = "Capsule"
@@ -194,12 +197,14 @@ func _kd_limit(fighter: SimFighter) -> int:
 	return SimCombat.kd_limit(driver.world.characters[fighter.character], fighter)
 
 
-## How far to raise a body that pivots at its feet so its capsule (bottom
-## hemisphere `radius`, scaled by sx/sy, tilted by `angle`) just touches the
-## floor: one radius when flat and unscaled, 0 upright. View only.
-static func floor_lift(radius: float, angle: float, sx: float, sy: float) -> float:
-	var center_y: float = radius * sy * cos(angle)
-	var extent: float = sqrt(pow(radius * sx * sin(angle), 2.0) + pow(radius * sy * cos(angle), 2.0))
+## How far to raise a body that pivots at its feet so its capsule (`radius`,
+## total `height` with both rounded ends, scaled by sx/sy, tilted by `angle`)
+## just touches the floor: 0 upright, one radius flat and unscaled. Past
+## 90 degrees the head end is the lower one. View only.
+static func floor_lift(radius: float, height: float, angle: float, sx: float, sy: float) -> float:
+	var c: float = cos(angle)
+	var center_y: float = minf(radius * sy * c, (height - radius) * sy * c)
+	var extent: float = sqrt(pow(radius * sx * sin(angle), 2.0) + pow(radius * sy * c, 2.0))
 	return extent - center_y
 
 
@@ -279,7 +284,7 @@ func _update_feel(delta: float) -> void:
 	_body.rotation.z = lean + _tilt * PI * 0.5
 	var squash: float = _flinch * 0.1
 	_body.scale = Vector3(1.0 + squash, 1.0 - squash, 1.0 + squash)
-	_body.position.y = floor_lift(_body_radius, _body.rotation.z, _body.scale.x, _body.scale.y)
+	_body.position.y = floor_lift(_body_radius, _body_length, _body.rotation.z, _body.scale.x, _body.scale.y)
 	# Invulnerable (getting up and just after): blink.
 	if _invulnerable:
 		_blink_time += delta

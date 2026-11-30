@@ -86,18 +86,34 @@ func test_a_half_tilted_capsule_still_touches_the_floor() -> void:
 
 func test_the_floor_lift_handles_tilt_and_flinch_squash() -> void:
 	var r: float = 0.3
-	assert_almost_eq(FighterView.floor_lift(r, 0.0, 1.0, 1.0), 0.0, 0.0001, "upright: none")
-	assert_almost_eq(FighterView.floor_lift(r, PI * 0.5, 1.0, 1.0), r, 0.0001, "flat: one radius")
-	assert_almost_eq(FighterView.floor_lift(r, PI * 0.25, 1.0, 1.0), r * (1.0 - cos(PI * 0.25)), 0.0001)
+	assert_almost_eq(FighterView.floor_lift(r, 1.8, 0.0, 1.0, 1.0), 0.0, 0.0001, "upright: none")
+	assert_almost_eq(FighterView.floor_lift(r, 1.8, PI * 0.5, 1.0, 1.0), r, 0.0001, "flat: one radius")
+	assert_almost_eq(FighterView.floor_lift(r, 1.8, PI * 0.25, 1.0, 1.0), r * (1.0 - cos(PI * 0.25)), 0.0001)
 	# Squashed mid-tilt: sample the rotated, scaled bottom hemisphere and check
 	# its lowest point sits on the floor.
 	var sx: float = 1.05
 	var sy: float = 0.95
 	var angle: float = PI * 0.25
-	var lift: float = FighterView.floor_lift(r, angle, sx, sy)
+	var lift: float = FighterView.floor_lift(r, 1.8, angle, sx, sy)
 	var lowest: float = INF
 	for i: int in 721:
 		var t: float = TAU * float(i) / 720.0
 		var local: Vector2 = Vector2(r * sx * cos(t), r * sy + r * sy * sin(t))
 		lowest = minf(lowest, local.x * sin(angle) + local.y * cos(angle) + lift)
 	assert_almost_eq(lowest, 0.0, 0.0005, "the squashed capsule touches the floor")
+
+
+func test_past_horizontal_the_head_end_rests_on_the_floor() -> void:
+	# CodeRabbit #91: a hit while lying adds a flinch lean beyond 90 degrees,
+	# so the head-end cap is the lower one.
+	var r: float = 0.3
+	var h: float = 1.8
+	var angle: float = PI * 0.5 + 0.18
+	var lift: float = FighterView.floor_lift(r, h, angle, 1.05, 0.95)
+	var lowest: float = INF
+	for center: float in [r, h - r]:
+		for i: int in 721:
+			var t: float = TAU * float(i) / 720.0
+			var local: Vector2 = Vector2(r * 1.05 * cos(t), (center + r * sin(t)) * 0.95)
+			lowest = minf(lowest, local.x * sin(angle) + local.y * cos(angle) + lift)
+	assert_almost_eq(lowest, 0.0, 0.0005, "the lower (head) cap touches the floor")
