@@ -151,3 +151,11 @@ func test_the_dive_hold_is_on_its_last_active_tick() -> void:
 	assert_eq(ranger.move_tick, dive.startup + dive.active, "held on the last active tick")
 	_play(world, [[0, 5]])
 	assert_eq(ranger.move_tick, dive.startup + dive.active, "still held five ticks later")
+
+
+func test_after_a_dash_jump_and_a_double_jump_z_is_the_dive() -> void:
+	# CodeRabbit #94: dash_dir stays set in the air, so >>↑↑Z picked >>↑Z.
+	var world: SimWorld = _open()
+	_play(world, [[R, 1], [0, 1], [R, 6], [R | U, 1], [R, 8], [R | U, 1], [R, 4], [R | Z, 1], [R, 60]])
+	assert_eq(_started[0], "ranger_double_z", ">>↑↑Z: %s" % [_started])
+	assert_true(_started.has("ranger_double_z_land"), "with its landing shockwave")
