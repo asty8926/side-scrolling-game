@@ -147,4 +147,27 @@ func test_views_hold_the_last_tick_while_the_menu_is_open() -> void:
 	menu.open()
 	assert_eq(SimDriver.view_fraction(driver), 1.0, "no interpolation drift behind the menu")
 	menu.close()
-	assert_eq(SimDriver.view_fraction(driver), Engine.get_physics_interpolation_fraction())
+	assert_eq(SimDriver.view_fraction(driver), 1.0, "closing between ticks keeps the last-tick picture")
+	driver.step_once()
+	assert_eq(SimDriver.view_fraction(driver), Engine.get_physics_interpolation_fraction(), "normal after the first resumed tick")
+
+
+func test_a_fighter_view_never_steps_back_when_the_menu_closes_between_ticks() -> void:
+	var parts: Array[Node] = _menu()
+	var driver: SimDriver = parts[0] as SimDriver
+	var menu: PauseMenu = parts[2] as PauseMenu
+	var view: FighterView = FighterView.new()
+	view.driver = driver
+	add_child_autofree(view)
+	await get_tree().process_frame
+	driver.step_once()
+	driver.world.fighters[0].x += 500
+	driver.step_once()
+	assert_ne(view._previous, view._current, "the view is between two different ticks")
+	menu.open()
+	view._process(0.0)
+	var held: Vector3 = view.position
+	menu.close()
+	view._process(0.0)
+	assert_eq(view.position, held, "same picture until a new tick")
+	assert_eq(held, view._current, "the picture is the last tick")
