@@ -32,21 +32,21 @@ func _idle(world: SimWorld, ticks: int, events: Array[StringName] = []) -> void:
 			events.append(event.type)
 
 
-func test_the_dungeon_has_a_gate_and_four_phorus_and_no_dummy() -> void:
+func test_the_dungeon_has_a_gate_and_six_monsters_and_no_dummy() -> void:
 	var world: SimWorld = _dungeon()
 	assert_not_null(world)
 	assert_true(world.room.has_door)
 	assert_false(world.room.monsters_respawn)
 	assert_eq(world.room.validate(world.movement), [] as Array[String])
-	assert_eq(_monsters(world).size(), 4)
-	assert_eq(world.fighters.size(), 5, "the ranger and four Phorus")
-	assert_eq(world.monsters_left(), 4)
+	assert_eq(_monsters(world).size(), 6)
+	assert_eq(world.fighters.size(), 7, "the ranger and six monsters")
+	assert_eq(world.monsters_left(), 6)
 
 
 func test_the_gate_stays_shut_while_a_monster_stands() -> void:
 	var world: SimWorld = _dungeon()
 	var monsters: Array[SimFighter] = _monsters(world)
-	for i: int in 3:
+	for i: int in 5:
 		_kill(world, monsters[i])
 	assert_false(world.door_open())
 	var ranger: SimFighter = world.fighters[0]

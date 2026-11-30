@@ -724,14 +724,25 @@ static func _move(world: SimWorld, projectile: SimProjectile) -> MoveData:
 ## overlaps: the one it touches first along its direction, then the lowest
 ## fighter id (boxes it already overlaps at its start all count as touched first). A fast
 ## arrow therefore never passes through a target between two ticks.
+## True when the projectile's owner is not a player (a monster's shot).
+static func _fired_by_non_player(world: SimWorld, projectile: SimProjectile) -> bool:
+	for f: SimFighter in world.fighters:
+		if f.id == projectile.owner:
+			return f.player == SimFighter.NO_PLAYER
+	return false
+
+
 static func _projectile_hit(world: SimWorld, projectile: SimProjectile, shot: ProjectileData, from_x: int) -> bool:
 	var sweep_left: int = mini(from_x, projectile.x) - shot.width / 2
 	var sweep_right: int = maxi(from_x, projectile.x) + shot.width / 2
 	var best: SimFighter = null
 	var best_distance: int = 0
+	var monster_shot: bool = _fired_by_non_player(world, projectile)
 	for target: SimFighter in world.fighters:
 		if target.id == projectile.owner or target.character >= world.characters.size() or not can_be_hit(target):
 			continue
+		if monster_shot and target.player == SimFighter.NO_PLAYER:
+			continue  # monster shots fly through other monsters and the dummy
 		var hurt: HurtboxData = world.characters[target.character].hurtbox
 		var bx: int = target.x + hurt.offset_x * target.facing
 		var by: int = target.y + hurt.offset_y

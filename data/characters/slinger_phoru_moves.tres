@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="MoveSet" load_steps=5 format=3 uid="uid://b5ikqk67a4jkp"]
+
+[ext_resource type="Script" uid="uid://du5h0ty03rudi" path="res://game/sim/move_data.gd" id="1_move"]
+[ext_resource type="Script" uid="uid://benujdnqeunef" path="res://game/sim/projectile_data.gd" id="2_shot"]
+[ext_resource type="Script" uid="uid://cw2xu5p1cr50c" path="res://game/sim/move_set.gd" id="3_set"]
+
+[sub_resource type="Resource" id="stone"]
+script = ExtResource("2_shot")
+spawn_tick = 36
+offset_x = 400
+offset_y = 450
+speed = 150
+lifetime_ticks = 45
+width = 300
+height = 300
+
+[sub_resource type="Resource" id="move_sling"]
+script = ExtResource("1_move")
+id = &"slinger_phoru_stone"
+button = 0
+start = 1
+startup = 36
+active = 2
+recovery = 40
+projectiles = Array[ExtResource("2_shot")]([SubResource("stone")])
+damage_percent = 120
+hitstun_ticks = 20
+kd = 15
+pushback = 200
+
+[resource]
+script = ExtResource("3_set")
+moves = Array[ExtResource("1_move")]([SubResource("move_sling")])

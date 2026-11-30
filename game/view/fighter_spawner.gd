@@ -11,6 +11,12 @@ extends Node3D
 @export var monster_color: Color = Color(0.95, 0.7, 0.25, 1)
 @export var monster_nose_color: Color = Color(0.45, 0.25, 0.1, 1)
 
+## Body colors per monster kind (others use monster_color). # ours
+const MONSTER_COLORS: Dictionary[StringName, Color] = {
+	&"thief_phoru": Color(0.62, 0.42, 0.85),
+	&"slinger_phoru": Color(0.45, 0.78, 0.38),
+}
+
 
 func _ready() -> void:
 	if driver == null:
@@ -30,7 +36,7 @@ func spawn() -> void:
 		var view: FighterView
 		if world.is_monster(fighter):
 			view = MonsterView.new()
-			view.body_color = monster_color
+			view.body_color = monster_color_of(world.characters[fighter.character].id)
 			view.nose_color = monster_nose_color
 		else:
 			view = FighterView.new()
@@ -41,6 +47,10 @@ func spawn() -> void:
 		view.driver = driver
 		view.fighter_index = i
 		add_child(view)
+
+
+func monster_color_of(id: StringName) -> Color:
+	return MONSTER_COLORS.get(id, monster_color)
 
 
 ## The views built so far, in fighter order (public for tests).

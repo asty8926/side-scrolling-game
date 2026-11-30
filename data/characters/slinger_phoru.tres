@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="CharacterData" load_steps=5 format=3 uid="uid://deodrqysj33q3"]
+
+[ext_resource type="Script" uid="uid://ds2k12w7pdeit" path="res://game/sim/character_data.gd" id="1_char"]
+[ext_resource type="Script" uid="uid://ddag74xu1hrpo" path="res://game/sim/hurtbox_data.gd" id="2_hurt"]
+[ext_resource type="Resource" uid="uid://b5ikqk67a4jkp" path="res://data/characters/slinger_phoru_moves.tres" id="3_moves"]
+
+[sub_resource type="Resource" id="hurtbox"]
+script = ExtResource("2_hurt")
+width = 600
+height = 900
+
+[resource]
+script = ExtResource("1_char")
+id = &"slinger_phoru"
+max_hp = 3000
+attack = 260
+hurtbox = SubResource("hurtbox")
+respawn_ticks = 300
+ai = 1
+walk_speed = 25
+ai_aggro_range = 9000
+ai_attack_range = 5000
+ai_stop_range = 4000
+ai_cooldown_ticks = 150
+ai_attack_move = &"slinger_phoru_stone"
+moveset = ExtResource("3_moves")
