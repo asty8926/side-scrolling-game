@@ -41,13 +41,16 @@ static func think(world: SimWorld, f: SimFighter) -> int:
 	return 0
 
 
-## The closest living player-controlled fighter (ties: lowest id), or null.
+## The closest living player-controlled fighter (ties: lowest id) on this
+## side of every closed barrier, or null.
 static func nearest_player(world: SimWorld, f: SimFighter) -> SimFighter:
 	var best: SimFighter = null
 	var best_distance: int = 0
 	for other: SimFighter in world.fighters:
 		if other.player == SimFighter.NO_PLAYER or other.is_dead():
 			continue
+		if world.barrier_between(f.x, other.x):
+			continue  # a closed sub-room barrier: this section has not started
 		var distance: int = absi(other.x - f.x)
 		if best == null or distance < best_distance:
 			best = other

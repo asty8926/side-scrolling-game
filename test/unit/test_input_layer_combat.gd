@@ -428,24 +428,34 @@ func test_rail_stinger_from_the_keyboard_skill_key() -> void:
 	assert_lt(driver.world.fighters[0].mp_points(), 10, "100 MP spent")
 
 
-func test_walking_into_the_open_dungeon_gate_from_the_keyboard() -> void:
+func test_breaking_the_dungeon_door_with_physical_z() -> void:
 	var driver: SimDriver = _driver(&"dungeon")
 	await get_tree().process_frame
 	var world: SimWorld = driver.world
+	var door: SimFighter = world.door_fighter()
+	world.fighters[0].x = door.x - 800
+	world.fighters[0].facing = SimFighter.RIGHT
+	var started: PackedStringArray = PackedStringArray()
+	await _tap(driver, KEY_Z, 30, started)
+	assert_eq(door.hp, world.characters[door.character].max_hp, "locked while monsters stand")
 	for f: SimFighter in world.fighters:
 		if world.is_monster(f):
 			f.hp = 0
 			SimCombat._die(world, f, world.characters[f.character])
-	world.fighters[0].x = world.room.door_x - 3000
-	var entered: bool = false
-	_key(KEY_RIGHT, true)
-	await get_tree().process_frame
-	for _i: int in 120:
+	var broke: bool = false
+	var exited: bool = false
+	for _i: int in 40:
+		await _tap(driver, KEY_Z, 10, started)
+		for event: SimEvent in world.events:
+			broke = broke or event.type == &"door_break"
+		if world.door_broken():
+			break
+	assert_true(world.door_broken(), "physical Z kicks it down")
+	for _i: int in (world.characters[door.character] as DoorData).break_delay_ticks + 2:
 		driver.step_once()
 		for event: SimEvent in world.events:
-			entered = entered or event.type == &"door_enter"
-	_key(KEY_RIGHT, false)
-	assert_true(entered, "holding physical → walks into the open gate")
+			exited = exited or event.type == &"stage_exit"
+	assert_true(exited, "then the stage ends")
 	SimDriver.setup_override = &""
 
 

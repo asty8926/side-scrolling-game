@@ -14,6 +14,10 @@ sources:
   - https://elwiki.net/w/Fever
   - https://elwiki.net/w/Resurrection
   - https://elwiki.net/w/Stoic_Thresholds
+  - https://steamcommunity.com/sharedfiles/filedetails/?id=163782761
+  - https://wikiwiki.jp/elswordstart/%E3%82%B2%E3%83%BC%E3%83%A0%E4%BB%95%E6%A7%98%E9%96%A2%E9%80%A3
+  - https://wikiwiki.jp/ersword/%E3%82%A2%E3%83%A9/%E3%82%B9%E3%82%AD%E3%83%AB
+  - https://www.elwiki.net/w/Palace_of_Gold_Medovine
   - https://www.reddit.com/r/elsword/comments/50sp6v/how_do_i_get_a_s_rank_in_dungeon/
   - https://www.reddit.com/r/elsword/comments/pr5x7o/what_the_hell_is_technique_score/
   - https://www.reddit.com/r/elsword/comments/f62dob/getting_s_ss/
@@ -61,7 +65,7 @@ From ElWiki Commands: jump = "up by a single platform in height... most dungeon 
 **Dungeon data**
 - [ ] A dungeon is a data file: ordered graph of rooms (allow branches later), each room = platform layout + spawn waves + door(s) + optional mini-boss/boss flag. Editable by the dungeon editor (M2+) and by hand; hot-reloadable.
 - [ ] Platform tiers are exactly **one jump** apart (shared constant with the character's jump height). Drop-through platforms vs solid ground are distinct types.
-- [ ] Room flow: enter → spawn waves → door locked → all mobs dead → door unlocks (with a clear "GO →" indicator) → next room. Minimap/top HUD shows remaining mobs.
+- [x] Room flow: sub-rooms behind barriers that open when cleared → door locked until all mobs are dead → break the door → fade and teleport to the next stage (built, see below). Minimap still to do; the banner shows remaining mobs.
 - [ ] Short rooms: target 30-90 s per room for a competent player (our pacing target).
 
 **Monsters (M2 minimum)**
@@ -75,32 +79,55 @@ From ElWiki Commands: jump = "up by a single platform in height... most dungeon 
 - [ ] Overall rank = rule on category letters (e.g. average of letter scores, capped by the worst category +2). Documented and unit-tested.
 - [ ] Co-op ready: per-player stats tracked by the simulation; party overall rank and per-player MVP.
 
-## First room with a gate (built)
+## Sub-rooms, barriers and breakable doors (built)
 
-`dungeon` setup, `data/rooms/dungeon_1.tres`: a 36 m long room (−6000 to 30000 sub) with three platforms and four Phorus. All values are [ours].
+### What Elsword does (research)
+
+| Finding | Source |
+|---|---|
+| The stage door is invincible until every monster in the stage is dead; then you break it down to move on. | Steam guide "Elsword: Getting Started" (Wivyrn), https://steamcommunity.com/sharedfiles/filedetails/?id=163782761 |
+| Doors count as enemies. Catching one in an awakening or skill blackout freezes it too, which delays the stage move, so time-attack players keep blackouts away from the door. | wikiwiki.jp/elswordstart, ゲーム仕様関連: https://wikiwiki.jp/elswordstart/%E3%82%B2%E3%83%BC%E3%83%A0%E4%BB%95%E6%A7%98%E9%96%A2%E9%80%A3 |
+| Doors come in sizes: Ara's skill notes mention "character-sized doors" (キャラサイズの扉), so some doors are bigger than a character. | wikiwiki.jp/ersword, アラ/スキル: https://wikiwiki.jp/ersword/%E3%82%A2%E3%83%A9/%E3%82%B9%E3%82%AD%E3%83%AB |
+| A room door has a portal effect. | https://elwiki.net/w/Tree_of_El (trivia) |
+| Dungeons use barriers that repel players until a condition is met. | https://www.elwiki.net/w/Palace_of_Gold_Medovine |
+| The boss fight follows right after the last door, and the boss room has none (it ends the dungeon). | NamuWiki Elsword dungeon pages, https://en.namu.wiki/w/%EC%97%98%EC%86%8C%EB%93%9C/%EB%8D%98%EC%A0%84 ; Asty (t29u) |
+| Stages are split into sub-rooms by white blocking walls that open once that part is cleared. | Asty (t29u) |
+
+**Not found:** door HP numbers, door sizes in units, the break-to-teleport delay, and how barriers look up close. Those values below are [ours] or [est].
+
+### Our version
+
+The `dungeon` setup (`data/rooms/dungeon_1.tres`) is a 36 m room (−6000 to 30000 sub, spawn −4000) split into three sub-rooms.
 
 | Value | Ours |
 |---|---|
-| Room bounds | −6000 to 30000 sub, spawn −4000 |
-| Phorus | at 5000, 11000, 15000 and 21000 sub |
-| Gate | centered at 28500 sub, walk-in zone 1500 sub wide |
-| Monsters respawn | no (RoomLayout.monsters_respawn = false) |
-| Stage clear banner | 2.5 s, then the next stage |
+| Barriers | at 9000 and 19000 sub (`RoomLayout.barriers`) [ours] |
+| Monsters | 2 per sub-room: Phoru 3000, Thief 6500 / Slinger 14000, Phoru 16000 / Thief 23000, Slinger 26000 [ours] |
+| Door | `door_small` at 28500 sub [ours] |
+| Monsters respawn | no |
 
-How it works:
+Doors are data (`DoorData`, a `CharacterData` with no AI and no moves) in `data/doors/`:
 
-- The gate state is derived from the fighters, so it adds nothing to the snapshot. `SimWorld.door_open()` is true once no monster is left standing.
-- The death that clears the room raises a `door_open` event. A living player standing on the floor inside the open gate's zone raises `door_enter`.
-- The gate shows iron bars while it is shut and a pulsing blue glow once it opens. The banner reads "Monsters left: n", then "Gate open", then "STAGE CLEAR".
-- Clearing stage 1 loads stage 2, and HP and MP carry over (`SimDriver.advance_stage`). Clearing the last stage shows DUNGEON CLEAR and goes back to the training room.
-- To get there: pause (Esc) and pick **Dungeon: stage 1**, or start with `godot --path . -- --setup=dungeon`. **Training room** in the same menu goes back.
-- Views for non-player fighters are now built per room by `FighterSpawner`: a MonsterView per monster, and a grey readout view for a dummy.
+| Door | Size | HP | Hurtbox (sub) | Break delay |
+|---|---|---|---|---|
+| `door_small` | SMALL | 1500 [ours] | 900 × 1800 [ours] | 90 ticks (1.5 s) [est] |
+| `door_large` | LARGE | 4000 [ours] | 1600 × 3000 [ours] | 90 ticks [est] |
 
-Evidence: `docs/evidence/dungeon-stage-1.png`.
+How it works (all derived from fighter state, so the snapshot is unchanged):
+
+- A barrier is closed while any living monster has its home left of it (`SimWorld.barrier_closed`). Closed barriers keep every living fighter on its own side (`clamp_to_barriers`, after body separation and after knockback). Monsters behind a closed barrier do not aggro on players on the other side. The death that opens a barrier raises `barrier_open`.
+- The door is a fighter. While any monster stands it is locked: hits and arrows pass through it with no effect. The last death raises `door_unlock`.
+- An unlocked door takes damage only: no hitstun, knockback, KD or knockdown. A standing door is also a wall, so nobody walks or combos past it.
+- At 0 HP it breaks (`door_break`), and `break_delay_ticks` later the sim raises `stage_exit` once. Hit-stop pauses that count, like Elsword's blackout delay. F4 reset does not rebuild a broken door.
+- The view draws the barriers as pulsing translucent white walls that fade out when they open. The door is a stone frame with wooden leaves. It shows chains while locked, a gold glow once unlocked, shakes and cracks as it loses HP, and bursts into planks with a white portal when it breaks.
+- The banner reads "Monsters left: n" (this sub-room), "Barrier open - head right >>", "Break the door! >>" and "Door broken!". On `stage_exit` the screen fades to white (0.5 s [est]), the next stage loads with HP and MP carried over, and it fades back in. After the last door it goes back to the training room. A stage without a door (a boss room) shows DUNGEON CLEAR once its monsters are dead.
+- To get there: pause (Esc) and pick **Dungeon: stage 1**, or start with `godot --path . -- --setup=dungeon`.
+
+Evidence: `docs/evidence/dungeon-door-barrier.png` (a closed barrier), `dungeon-door-cracked.png` (unlocked door at 27% HP), `dungeon-door-broken.png` (planks and the white portal).
 
 ## Stage 2 and the Phoru Chief (built)
 
-`dungeon_2` setup, `data/rooms/dungeon_2.tres`: a 30 m room with a two-tier platform block in the middle. It holds two Thief Phorus, a Phoru and two Slinger Phorus, then the **Phoru Chief** in front of the gate (door_x 22500). All values are [ours].
+`dungeon_2` setup, `data/rooms/dungeon_2.tres`: a 30 m room with a two-tier platform block in the middle. Barriers at 7000 and 16000 split it into three sub-rooms: two Thief Phorus, then a Phoru and a Slinger, then a Slinger and the **Phoru Chief**, in front of a `door_large` (door_x 22500). All values are [ours].
 
 | Phoru Chief | Value |
 |---|---|

@@ -11,10 +11,11 @@ extends RefCounted
 ##   standing DUMMY_OFFSET in front of the spawn, facing the player.
 ## - arena: training plus one Phoru monster (data/characters/phoru.tres) at
 ##   PHORU_OFFSET. The game starts here.
-## - dungeon: data/rooms/dungeon_1.tres, the first dungeon stage: the ranger
-##   and the DUNGEON_MONSTERS (Phorus, Thief Phorus, Slinger Phorus) that stay dead; the gate on the right opens
-##   once they are all down.
-## - dungeon_2: data/rooms/dungeon_2.tres, stage 2, ending with the Phoru Chief.
+## - dungeon: data/rooms/dungeon_1.tres, the first dungeon stage: three
+##   sub-rooms split by barriers, the DUNGEON_MONSTERS (Phorus, Thief Phorus,
+##   Slinger Phorus) that stay dead, and a small door to break at the end.
+## - dungeon_2: data/rooms/dungeon_2.tres, stage 2: three sub-rooms, the
+##   Phoru Chief in the last one, and a large door.
 
 const SETUPS: Array[StringName] = [&"empty", &"test_room", &"training", &"arena", &"dungeon", &"dungeon_2"]
 ## Dungeon stages in order; clearing one loads the next (the last returns to the arena).
@@ -25,23 +26,26 @@ const DUNGEON_ROOM_2: String = "res://data/rooms/dungeon_2.tres"
 const PHORU_CHIEF: String = "res://data/characters/phoru_chief.tres"
 const THIEF_PHORU: String = "res://data/characters/thief_phoru.tres"
 const SLINGER_PHORU: String = "res://data/characters/slinger_phoru.tres"
-## Monsters of the first dungeon stage, left to right: [character path, x]. # ours
+## Monsters of the first dungeon stage, left to right: [character path, x].
+## Sub-rooms (barriers at 9000 and 19000): two, two, then two before the
+## door. # ours
 const DUNGEON_MONSTERS: Array[Array] = [
-	[PHORU, 5000],
-	[THIEF_PHORU, 10000],
-	[SLINGER_PHORU, 15000],
-	[PHORU, 20000],
+	[PHORU, 3000],
+	[THIEF_PHORU, 6500],
+	[SLINGER_PHORU, 14000],
+	[PHORU, 16000],
 	[THIEF_PHORU, 23000],
 	[SLINGER_PHORU, 26000],
 ]
-## Stage 2: a tighter crowd, then the Phoru Chief before the gate. # ours
+## Stage 2 (barriers at 7000 and 16000): two Thief Phorus, a Phoru and a
+## Slinger, then a Slinger and the Phoru Chief before the large door. # ours
 const DUNGEON_2_MONSTERS: Array[Array] = [
-	[THIEF_PHORU, 3000],
-	[THIEF_PHORU, 5000],
-	[PHORU, 9000],
-	[SLINGER_PHORU, 12500],
-	[SLINGER_PHORU, 15000],
-	[PHORU_CHIEF, 19000],
+	[THIEF_PHORU, 2000],
+	[THIEF_PHORU, 4500],
+	[PHORU, 10000],
+	[SLINGER_PHORU, 13500],
+	[SLINGER_PHORU, 19500],
+	[PHORU_CHIEF, 18000],
 ]
 const RANGER_MOVEMENT: String = "res://data/characters/ranger_movement.tres"
 const INPUT_SETTINGS: String = "res://data/input_settings.tres"
@@ -131,7 +135,8 @@ static func next_stage(setup: StringName) -> StringName:
 	return STAGES[i + 1] if i >= 0 and i + 1 < STAGES.size() else &""
 
 
-## A dungeon stage: clear the monsters, then walk into the gate.
+## A dungeon stage: clear each sub-room (its barrier opens), then break the
+## door at the end.
 static func _dungeon(world_seed: int, room_path: String = DUNGEON_ROOM, monsters: Array[Array] = DUNGEON_MONSTERS) -> SimWorld:
 	var world: SimWorld = _test_room(world_seed, room_path)
 	if world == null:
@@ -142,7 +147,22 @@ static func _dungeon(world_seed: int, room_path: String = DUNGEON_ROOM, monsters
 		if add_monster_at(world, path, x) == null:
 			push_error("SimSetup: cannot add a monster from %s" % path)
 			return null
+	if world.room.door != null and add_door(world) == null:
+		push_error("SimSetup: cannot add the door of %s" % room_path)
+		return null
 	return world
+
+
+## Adds the room's door (RoomLayout.door) at door_x, facing the spawn.
+static func add_door(world: SimWorld) -> SimFighter:
+	var index: int = world.add_character(world.room.door)
+	if index < 0 or world.add_fighter(SimFighter.NO_PLAYER, index) < 0:
+		return null
+	var door: SimFighter = world.fighters[world.fighters.size() - 1]
+	door.x = world.room.door_x
+	door.home_x = door.x
+	door.facing = SimFighter.LEFT
+	return door
 
 
 ## Adds the monster from `path` at `x`, facing the spawn. Returns it or null.

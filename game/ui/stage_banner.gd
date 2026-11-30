@@ -1,23 +1,38 @@
 class_name StageBanner
 extends CanvasLayer
-## Dungeon stage flow on screen: how many monsters are left, "gate open" once
-## they are down, and "STAGE CLEAR" when the player walks into the gate. Then
-## the next stage loads after CLEAR_SECONDS (back to the arena after the last). Hidden
-## in rooms without a gate. Reads the sim; the restart goes through SimDriver.
+## Dungeon stage flow on screen (docs/systems/09-dungeons.md): monsters left
+## in this sub-room, "barrier open" when a section is cleared, "break the
+## door" once every monster is down, then a white fade and the teleport to
+## the next stage `break_delay_ticks` after the door breaks (the sim's
+## `stage_exit`). A stage without a door (the boss room) ends with DUNGEON
+## CLEAR when its monsters are down. Hidden outside dungeons. Reads the sim;
+## stage changes go through SimDriver.
 
 @export var driver: SimDriver
 
-## How long "STAGE CLEAR" shows before the stage restarts. # ours
+## How long "DUNGEON CLEAR" shows before going back to the arena. # ours
 const CLEAR_SECONDS: float = 2.5
+## Fade to white on the teleport, and back in on the next stage. [est]
+const FADE_SECONDS: float = 0.5
+
+## Set when a stage ends with a fade, so the next stage's banner fades in.
+static var fade_in_pending: bool = false
 
 var _status: Label
 var _clear: Label
+var _fade: ColorRect
 var _clear_left: float = -1.0
+var _fade_out_left: float = -1.0
+var _fade_in_left: float = -1.0
 
 
 func _ready() -> void:
 	layer = 5
 	_build()
+	if fade_in_pending:
+		fade_in_pending = false
+		_fade_in_left = FADE_SECONDS
+		_fade.color.a = 1.0
 	if driver == null:
 		return
 	if not driver.is_node_ready():
@@ -27,46 +42,83 @@ func _ready() -> void:
 
 
 func is_cleared() -> bool:
-	return _clear_left >= 0.0
+	return _clear_left >= 0.0 or _fade_out_left >= 0.0
+
+
+## 0 (clear) .. 1 (white) (public for tests).
+func fade_amount() -> float:
+	return _fade.color.a
 
 
 func _process(delta: float) -> void:
-	if _clear_left < 0.0:
-		return
-	_clear_left -= delta
-	if _clear_left < 0.0 and driver != null:
-		var next: StringName = SimSetup.next_stage(driver.setup)
-		if next != &"":
-			driver.advance_stage(next)
-		else:
+	if _fade_in_left >= 0.0:
+		_fade_in_left -= delta
+		_fade.color.a = clampf(_fade_in_left / FADE_SECONDS, 0.0, 1.0)
+	if _fade_out_left >= 0.0:
+		_fade_out_left -= delta
+		_fade.color.a = clampf(1.0 - _fade_out_left / FADE_SECONDS, 0.0, 1.0)
+		if _fade_out_left < 0.0:
+			_leave_stage()
+	if _clear_left >= 0.0:
+		_clear_left -= delta
+		if _clear_left < 0.0 and driver != null:
 			driver.change_setup(&"arena")
+
+
+## Teleport: the next stage (HP and MP carry over), or the arena after the last.
+func _leave_stage() -> void:
+	if driver == null:
+		return
+	var next: StringName = SimSetup.next_stage(driver.setup)
+	if next != &"":
+		# A scene reload builds a new banner that fades in; an in-place swap
+		# (reload_on_change off) fades this one back in.
+		if driver.reload_on_change:
+			fade_in_pending = true
+		else:
+			_fade_in_left = FADE_SECONDS
+		driver.advance_stage(next)
+	else:
+		driver.change_setup(&"arena")
 
 
 func _on_ticked(_tick: int) -> void:
 	var world: SimWorld = driver.world
-	var gated: bool = world.room != null and world.room.has_door
-	_status.visible = gated and not is_cleared()
-	if not gated:
+	var dungeon: bool = SimSetup.STAGES.has(driver.setup)
+	_status.visible = dungeon and not is_cleared()
+	if not dungeon:
 		return
 	_status.text = status_text(world)
+	if is_cleared():
+		return
 	for event: SimEvent in world.events:
-		if event.type == &"door_enter" and not is_cleared():
-			_clear_left = CLEAR_SECONDS
-			_clear.text = clear_text(driver.setup)
-			_clear.visible = true
+		if event.type == &"stage_exit":
+			_fade_out_left = FADE_SECONDS
 			_status.visible = false
+			return
+	if world.door_fighter() == null and world.monsters_left() == 0:
+		# The boss room: no door; beating the last monster ends the dungeon.
+		_clear_left = CLEAR_SECONDS
+		_clear.text = "DUNGEON CLEAR"
+		_clear.visible = true
+		_status.visible = false
 
 
-## "STAGE CLEAR" between stages, "DUNGEON CLEAR" after the last one.
-static func clear_text(setup: StringName) -> String:
-	return "STAGE CLEAR" if SimSetup.next_stage(setup) != &"" else "DUNGEON CLEAR"
-
-
-## "Monsters left: n", then "Gate open" once they are all down.
+## What to do now, for the player's sub-room.
 static func status_text(world: SimWorld) -> String:
-	if world.door_open():
-		return "Gate open  -  head right  >>"
-	return "Monsters left: %d" % world.monsters_left()
+	if world.door_broken():
+		return "Door broken!"
+	if world.door_fighter() != null and world.monsters_left() == 0:
+		return "Break the door!  >>"
+	var player_x: int = world.fighters[0].x if not world.fighters.is_empty() else 0
+	var section: int = world.section_of(player_x)
+	var here: int = 0
+	for f: SimFighter in world.fighters:
+		if world.is_monster(f) and not f.is_dead() and world.section_of(f.home_x) == section:
+			here += 1
+	if here == 0 and world.room != null and section < world.room.barriers.size() and not world.barrier_closed(section):
+		return "Barrier open  -  head right  >>"
+	return "Monsters left: %d" % here
 
 
 func _build() -> void:
@@ -99,3 +151,9 @@ func _build() -> void:
 	_clear.add_theme_constant_override("outline_size", 12)
 	_clear.visible = false
 	add_child(_clear)
+	_fade = ColorRect.new()
+	_fade.name = "Fade"
+	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_fade.color = Color(1.0, 1.0, 1.0, 0.0)
+	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_fade)

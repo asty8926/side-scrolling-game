@@ -1,7 +1,7 @@
 class_name SoundFx
 extends Node
 ## Plays the placeholder SfxBank sounds for sim events (hits, knockdowns,
-## shots, skills, deaths, the stage gate). Volume comes from GameSettings
+## shots, skills, deaths, barriers and the stage door). Volume comes from GameSettings
 ## (pause menu). View only; reads world.events after each tick.
 
 @export var driver: SimDriver
@@ -9,8 +9,7 @@ extends Node
 @export var settings_path: String = GameSettings.PATH
 
 const VOICES: int = 8
-## The stage-clear jingle plays once per this many ticks at most (door_enter
-## repeats while the player stands in the gate).
+## The stage-clear jingle plays once per this many ticks at most.
 const CLEAR_REPEAT_TICKS: int = 300
 
 var volume: int = 80
@@ -74,9 +73,11 @@ static func sound_for(world: SimWorld, event: SimEvent) -> StringName:
 			return &"denied"
 		&"death":
 			return &"death"
-		&"door_open":
+		&"barrier_open", &"door_unlock":
 			return &"gate"
-		&"door_enter":
+		&"door_break":
+			return &"thud"
+		&"stage_exit":
 			return &"clear"
 	return &""
 

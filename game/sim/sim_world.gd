@@ -130,7 +130,7 @@ func add_character(data: CharacterData) -> int:
 ## KD/hitstun/combo, and goes back home.
 func reset_dummies() -> void:
 	for fighter: SimFighter in fighters:
-		if fighter.player != SimFighter.NO_PLAYER:
+		if fighter.player != SimFighter.NO_PLAYER or is_door(fighter):
 			continue
 		fighter.hp = characters[fighter.character].max_hp
 		fighter.kd = 0
@@ -323,6 +323,7 @@ func step(inputs: Array[InputFrame]) -> void:
 	for fighter: SimFighter in fighters:
 		SimCombat.apply_motion(self, fighter)
 	SimCombat.separate(self)
+	clamp_to_barriers()
 	for fighter: SimFighter in fighters:
 		SimCombat.resolve_hits(self, fighter)
 	SimCombat.apply_hits(self)
@@ -331,7 +332,8 @@ func step(inputs: Array[InputFrame]) -> void:
 		SimCombat.fire_projectiles(self, fighter)
 	for fighter: SimFighter in fighters:
 		SimCombat.advance(fighter)
-	_check_door()
+	clamp_to_barriers()
+	_tick_door()
 
 	for entity: SimEntity in entities:
 		entity.x += entity.vx
@@ -359,24 +361,101 @@ func monsters_left() -> int:
 	return n
 
 
-## The stage gate is open once every monster in the room is dead.
-func door_open() -> bool:
-	return room != null and room.has_door and monsters_left() == 0
-
-
-## True while `f` stands inside the open gate's zone.
-func at_open_door(f: SimFighter) -> bool:
-	return door_open() and f.is_grounded() and absi(f.x - room.door_x) <= room.door_width / 2
-
-
-## A living player standing in the open gate raises door_enter (every such tick;
-## the game reacts to the first one).
-func _check_door() -> void:
-	if room == null or not room.has_door:
-		return
+## The stage door (a fighter whose data is a DoorData), or null.
+func door_fighter() -> SimFighter:
 	for f: SimFighter in fighters:
-		if f.player != SimFighter.NO_PLAYER and not f.is_dead() and at_open_door(f):
-			emit_event(&"door_enter", f.id)
+		if is_door(f):
+			return f
+	return null
+
+
+func is_door(f: SimFighter) -> bool:
+	return f.character >= 0 and f.character < characters.size() and characters[f.character] is DoorData
+
+
+## The door cannot be hurt while any monster of the stage is alive (Elsword:
+## "beat up every single monster in the room… that's the only way you're
+## allowed to break down that invincible door").
+func door_locked(f: SimFighter) -> bool:
+	return is_door(f) and monsters_left() > 0
+
+
+## True once the door's HP is gone (it is broken and the exit timer runs).
+func door_broken() -> bool:
+	var door: SimFighter = door_fighter()
+	return door != null and door.is_dead()
+
+
+## Section of x: how many barriers lie left of (or on) it. Section 0 is the
+## spawn side.
+func section_of(x: int) -> int:
+	if room == null:
+		return 0
+	var n: int = 0
+	for bx: int in room.barriers:
+		if x > bx:
+			n += 1
+	return n
+
+
+## A barrier stays closed while a monster that starts left of it is alive.
+func barrier_closed(index: int) -> bool:
+	if room == null or index < 0 or index >= room.barriers.size():
+		return false
+	for f: SimFighter in fighters:
+		if is_monster(f) and not f.is_dead() and f.home_x < room.barriers[index]:
+			return true
+	return false
+
+
+## True when a closed barrier stands between x positions `a` and `b`.
+func barrier_between(a: int, b: int) -> bool:
+	if room == null:
+		return false
+	for i: int in room.barriers.size():
+		var bx: int = room.barriers[i]
+		if mini(a, b) <= bx and bx < maxi(a, b) and barrier_closed(i):
+			return true
+	return false
+
+
+## Keeps every living fighter on its side of each closed barrier (bodies
+## touch the wall; nothing walks or is knocked through it), and left of a
+## standing door's front face.
+func clamp_to_barriers() -> void:
+	if room == null or movement == null:
+		return
+	var half: int = movement.half_width
+	var door: SimFighter = door_fighter()
+	if door != null and not door.is_dead():
+		# A standing door closes the end of the stage: nobody walks or
+		# combos through it (only the door's front face counts).
+		var face: int = door.x - characters[door.character].hurtbox.width / 2
+		for f: SimFighter in fighters:
+			if f != door and not f.is_dead():
+				f.x = mini(f.x, face)
+	for i: int in room.barriers.size():
+		if not barrier_closed(i):
+			continue
+		var bx: int = room.barriers[i]
+		for f: SimFighter in fighters:
+			if f.is_dead():
+				continue
+			if f.home_x <= bx if is_monster(f) else f.x <= bx:
+				f.x = mini(f.x, bx - half)
+			else:
+				f.x = maxi(f.x, bx + half)
+
+
+## A broken door counts down its exit timer; at 0 the stage ends
+## (`stage_exit`, once).
+func _tick_door() -> void:
+	var door: SimFighter = door_fighter()
+	if door == null or not door.is_dead() or door.down_ticks <= 0:
+		return
+	door.down_ticks -= 1
+	if door.down_ticks == 0:
+		emit_event(&"stage_exit", door.id)
 
 
 ## Next id for a fighter, entity or projectile (shared, increasing).
