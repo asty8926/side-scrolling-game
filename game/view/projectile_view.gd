@@ -30,7 +30,7 @@ func drawn_count() -> int:
 
 
 func _process(_delta: float) -> void:
-	var fraction: float = Engine.get_physics_interpolation_fraction()
+	var fraction: float = SimDriver.view_fraction(driver)
 	for id: int in _meshes:
 		var track: PackedVector3Array = _tracks[id]
 		_meshes[id].position = track[0].lerp(track[1], fraction)

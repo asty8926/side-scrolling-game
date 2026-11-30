@@ -56,7 +56,7 @@ func _process(delta: float) -> void:
 	_update_feel(delta)
 	if not _has_state:
 		return
-	var fraction: float = Engine.get_physics_interpolation_fraction()
+	var fraction: float = SimDriver.view_fraction(driver)
 	position = _previous.lerp(_current, fraction)
 	var target_yaw: float = 0.0 if _facing == SimFighter.RIGHT else PI
 	if turn_time <= 0.0:

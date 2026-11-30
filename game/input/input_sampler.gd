@@ -37,6 +37,20 @@ func _input(event: InputEvent) -> void:
 			_event_held &= ~BITS[i]
 
 
+## Forgets presses made while the sim was not stepping (a menu was open), so
+## Enter or ↑ used in the menu does not jump or attack on resume. Keys still
+## held count as held, without a new press edge.
+func discard_latches() -> void:
+	var held: int = 0
+	for i: int in ACTIONS.size():
+		if Input.is_action_pressed(ACTIONS[i]):
+			held |= BITS[i]
+	_last_held = held
+	_event_held = held
+	_pressed_latch = 0
+	_released_latch = 0
+
+
 ## Called ONCE per sim tick, by SimDriver, before the step.
 func sample_tick(player: int = 0) -> InputFrame:
 	var held: int = 0
