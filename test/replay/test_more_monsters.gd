@@ -71,3 +71,30 @@ func test_a_stone_flies_through_another_monster() -> void:
 			hit_ranger = true
 	assert_true(hit_ranger)
 	assert_eq(phoru.hp, phoru_hp, "the Phoru in the way is untouched")
+
+
+## Two worlds with the same monster and the same per-tick inputs must agree on
+## every tick (repeated-run state-hash check).
+func _assert_deterministic(path: String, offset: int) -> void:
+	var a: SimWorld = _room_with(path, offset)
+	var b: SimWorld = _room_with(path, offset)
+	var previous: int = 0
+	var mismatch: int = -1
+	for i: int in 600:
+		var held: int = InputFrame.Z if i % 37 == 0 else (InputFrame.X if i % 53 == 0 else 0)
+		var frame: Array[InputFrame] = [InputFrame.from_held(0, previous, held)] as Array[InputFrame]
+		a.step(frame)
+		b.step([InputFrame.from_held(0, previous, held)] as Array[InputFrame])
+		previous = held
+		if mismatch < 0 and a.state_hash() != b.state_hash():
+			mismatch = i
+	assert_eq(mismatch, -1, "%s: hashes agree on every tick" % path)
+	assert_lt(a.fighters[0].hp, a.characters[0].max_hp, "%s reached and hit the ranger" % path)
+
+
+func test_the_thief_is_deterministic() -> void:
+	_assert_deterministic(THIEF, 4000)
+
+
+func test_the_slinger_is_deterministic() -> void:
+	_assert_deterministic(SLINGER, 6000)
