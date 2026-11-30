@@ -22,7 +22,7 @@ The first dungeon (Ruben, Tree of El) is full of **Phoru**: small creatures that
   - faces the nearest living player; walks toward it inside `ai_aggro_range`; stops at `ai_stop_range`;
   - inside `ai_attack_range`, on about the same height and off cooldown, presses its attack (the long startup is the telegraph: the body glows red, faster near the hit);
   - monsters hit players only (never each other or the dummy).
-- HP 0 always knocks down; once the down timer ends the monster is **dead** (not drawn, not hittable, no body collision). It respawns at home after `respawn_ticks`, briefly invulnerable. F4 (debug reset) also revives it.
+- HP 0 always knocks down; once the down timer ends the monster is **dead** (not drawn, not hittable, no body collision). It respawns at home after `respawn_ticks`, briefly invulnerable. F4 (debug reset) also revives it. The F4 reset skips players, so the ranger has its own timer (`respawn_ticks` 180, 3 s) [ours].
 
 | Value | Phoru | Tag |
 |---|---|---|

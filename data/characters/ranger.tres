@@ -14,5 +14,6 @@ script = ExtResource("1_char")
 id = &"ranger"
 max_hp = 10000
 attack = 100
+respawn_ticks = 180
 hurtbox = SubResource("hurtbox")
 moveset = ExtResource("3_moves")

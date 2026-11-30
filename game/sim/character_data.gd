@@ -39,7 +39,8 @@ extends Resource
 ## Extra gravity per air hit in one juggle (gravity scaling). # ours
 @export_range(0, 20, 1, "suffix:sub/tick²") var juggle_gravity_step: int = 1
 ## Ticks from death (after lying down) to the respawn at home; 0 = stays
-## dead until the debug reset (F4). # ours
+## dead until the debug reset (F4), which revives only fighters without a
+## player, so a player character needs a positive value. # ours
 @export_range(0, 36000, 1, "suffix:ticks") var respawn_ticks: int = 0
 @export_group("Monster AI (SimAI)")
 ## NONE: no AI (the player, the training dummy). WALKER: walks up to the
@@ -94,6 +95,11 @@ func validate() -> Array[String]:
 			problems.append("ai_attack_move '%s' is not in the moveset" % ai_attack_move)
 		elif moveset.moves[moveset.index_of(ai_attack_move)].start != MoveData.Start.NEUTRAL:
 			problems.append("ai_attack_move '%s' must be a NEUTRAL move" % ai_attack_move)
+		else:
+			var ai_move: MoveData = moveset.moves[moveset.index_of(ai_attack_move)]
+			for other: MoveData in moveset.moves:
+				if other != ai_move and other.start == MoveData.Start.NEUTRAL and other.button == ai_move.button:
+					problems.append("ai_attack_move '%s' shares its button with NEUTRAL move '%s' (the AI could start the wrong one)" % [ai_attack_move, other.id])
 	if moveset != null:
 		problems.append_array(moveset.validate())
 	return problems
