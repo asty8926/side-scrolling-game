@@ -108,3 +108,26 @@ func test_it_also_works_in_the_air() -> void:
 	_step(world, A)
 	assert_eq(_count(&"skill"), 1)
 	assert_false(world.fighters[0].is_grounded())
+
+
+func test_cancelling_a_passing_slash_turns_the_skill_toward_the_target() -> void:
+	var world: SimWorld = _world_with_mp(150)
+	var ranger: SimFighter = world.fighters[0]
+	var dummy: SimFighter = world.fighters[1]
+	var moves: MoveSet = world.characters[0].moveset
+	var slash: int = moves.index_of(&"ranger_dash_zx")
+	assert_true(moves.moves[slash].turn_at_end, "the passing slash turns at its end")
+	ranger.move = slash
+	ranger.move_tick = moves.moves[slash].startup + moves.moves[slash].active
+	ranger.x = dummy.x + 900
+	ranger.facing = SimFighter.RIGHT
+	ranger.hit_keys.append(dummy.id)
+	_step(world, A)
+	assert_eq(_count(&"skill"), 1)
+	assert_eq(ranger.facing, SimFighter.LEFT, "faces the dummy it passed")
+
+
+func test_the_skill_slot_shows_the_bound_key() -> void:
+	var world: SimWorld = _world_with_mp(0)
+	assert_eq(TrainingHud.skill_key(_rail(world)), KeyLabel.for_action(&"skill_1"))
+	assert_string_starts_with(TrainingHud.skill_text(_rail(world), world.fighters[0]), "[%s]" % KeyLabel.for_action(&"skill_1"))
