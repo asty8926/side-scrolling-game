@@ -1059,7 +1059,13 @@ static func _try_skill(world: SimWorld, f: SimFighter, history: InputHistory, mo
 			return false
 		f.mp -= skill.mp_cost * SimFighter.MP_UNIT
 		f.set_skill_cooldown(slot, skill.cooldown_ticks)
+		# Like the chain and dash cancels: finish a pass, then face the
+		# struck target so the skill points at them (before _start clears
+		# hit_keys).
+		var outgoing: MoveData = current_move(world, f)
 		_finish_pass(world, f)
+		if outgoing != null and outgoing.turn_at_end:
+			_face_hit_targets(world, f)
 		_end_chain(f)
 		f.pending_dir_cancel = 0
 		f.dash_dir = 0
