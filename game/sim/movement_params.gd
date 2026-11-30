@@ -7,21 +7,23 @@ extends Resource
 @export_group("Ground movement")
 ## Sub-units per tick. # proposal, tune
 @export_range(1, 2000, 1, "suffix:sub/tick") var walk_speed: int = 65
-## Sub-units per tick. # proposal, tune
-@export_range(1, 3000, 1, "suffix:sub/tick") var dash_speed: int = 105
+## Run, sub-units per tick: 12.5 CW/s [est], between 10.5 (too slow, t27u)
+## and 15 (too fast, t25u).
+@export_range(1, 3000, 1, "suffix:sub/tick") var dash_speed: int = 125
 @export_group("Jump")
-## Upward sub-units per tick when jumping. # proposal, tune
-@export_range(1, 1000, 1, "suffix:sub/tick") var jump_velocity: int = 210
+## Upward sub-units per tick when jumping. With gravity 18 the jump rises
+## 15 ticks to 2040 sub and lands after 31, matching footage (GD-6) [seen].
+@export_range(1, 1000, 1, "suffix:sub/tick") var jump_velocity: int = 280
 ## Second jump in the air. # proposal, tune
-@export_range(1, 1000, 1, "suffix:sub/tick") var double_jump_velocity: int = 210
+@export_range(1, 1000, 1, "suffix:sub/tick") var double_jump_velocity: int = 280
 ## Sub-units per tick per tick. # proposal, tune
-@export_range(1, 100, 1, "suffix:sub/tick²") var gravity: int = 10
+@export_range(1, 100, 1, "suffix:sub/tick²") var gravity: int = 18
 ## Max downward sub-units per tick. # proposal, tune
 @export_range(1, 1000, 1, "suffix:sub/tick") var max_fall_speed: int = 300
 @export_group("Air")
 ## Horizontal speed kept from a run when jumping (dash jump). Lower than the
 ## run so a running jump hops one or two platforms, not half the room. # ours (t25u)
-@export_range(0, 3000, 1, "suffix:sub/tick") var dash_jump_speed: int = 90
+@export_range(0, 3000, 1, "suffix:sub/tick") var dash_jump_speed: int = 120
 ## Steering toward ← / → in the air: speed change per tick. # ours (t25u)
 @export_range(0, 200, 1, "suffix:sub/tick²") var air_accel: int = 5
 ## Top speed reachable by steering in the air (a dash jump that is faster

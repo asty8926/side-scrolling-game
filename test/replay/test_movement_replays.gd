@@ -54,8 +54,8 @@ func test_one_jump_lands_on_the_next_tier() -> void:
 
 
 func test_double_jump_reaches_two_tiers() -> void:
-	# Jump, wait for the apex (~22 ticks), jump again in the air.
-	var result: ReplayRunner.Result = _run([[U, 2], [0, 20], [U, 2], [0, 150]])
+	# Jump, wait for the apex (~15 ticks), jump again in the air.
+	var result: ReplayRunner.Result = _run([[U, 2], [0, 12], [U, 2], [0, 150]])
 	var f: SimFighter = _fighter(result)
 	assert_eq(f.y, 2 * result.world.tier_height, "standing on tier 2")
 	assert_eq(f.ground, 3, "on platform center2")
@@ -123,12 +123,12 @@ func test_walls_clamp_and_walking_off_a_platform_falls() -> void:
 func test_jump_is_buffered_before_landing() -> void:
 	# After the double jump (no air jump left), press up 3 ticks before landing:
 	# the buffered press jumps again right on landing.
-	var base: Array[Array] = [[U, 2], [0, 20], [U, 2]]
+	var base: Array[Array] = [[U, 2], [0, 12], [U, 2]]
 	var first_script: Array[Array] = base.duplicate()
 	first_script.append([0, 200])
 	var first: ReplayRunner.Result = _run(first_script)
 	var land_tick: int = int(_events_of(first, "land")[0].split(":")[0])
-	var wait: int = land_tick - 3 - 24  # frames 0..23 are the base segments
+	var wait: int = land_tick - 3 - 16  # frames 0..15 are the base segments
 	var second_script: Array[Array] = base.duplicate()
 	second_script.append_array([[0, wait], [U, 1], [0, 10]])
 	var result: ReplayRunner.Result = _run(second_script)

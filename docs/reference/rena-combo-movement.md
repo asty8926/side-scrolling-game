@@ -104,10 +104,12 @@ A clean open-field grounded dash was not available in the Twilight training-room
 
 Feel pass 4 (t25u: "the running speed is too high") tried once more with a base-Rena dungeon run (YouTube `XaD33K-v61s`, first 4 min, 996×720 at 30 fps). It uses the old perspective dungeon camera: the background is 3D (parallax), the camera stays mostly still while Rena crosses the screen, and her sprite is ~20 px wide. Phase correlation over the whole clip found no steady pan segment, and a 20 px sprite gives no usable CW scale, so it was not used. Run is therefore set from the walk: **105 sub/tick (10.5 CW/s) ≈ 1.6× the measured walk** [est], down from 150 (15.0 CW/s), which felt too fast.
 
-| | Previous (#78) | Ours | Notes |
+Asty then found 10.5 CW/s too slow (t27u) after 15 CW/s was too fast (t25u). GD-6 sets the run between the two: **125 sub/tick (12.5 CW/s, ~1.9× walk)** [est]. Still no clip shows a clean grounded run to measure.
+
+| | Previous (#84) | Ours | Notes |
 |---|---|---|---|
 | Walk | 65 sub/tick (6.5 CW/s) | **65 sub/tick (6.5 CW/s, 3.9 m/s)** | [seen] measured mid-walk (unchanged). |
-| Run | 150 sub/tick (15.0 CW/s) | **105 sub/tick (10.5 CW/s, 6.3 m/s)** | [est] ~1.6× walk; no measurable grounded run in any clip. |
+| Run | 105 sub/tick (10.5 CW/s) | **125 sub/tick (12.5 CW/s, 7.5 m/s)** | [est] between Asty's "too slow" (10.5) and "too fast" (15). |
 
 Both values live in `data/characters/ranger_movement.tres`.
 
@@ -117,12 +119,40 @@ Elwiki [doc]: a jump moves you "up by a single platform in height", and dungeon 
 
 | | Previous | Ours | Notes |
 |---|---|---|---|
-| `jump_velocity` / `double_jump_velocity` | 230 / 230 (apex 2530 sub, 1.81 body heights) | **210 / 210 (apex 2100 sub, 1.50 body heights)** | [ours]. Platform tiers follow at 85% (1785 sub, was 2150), so one jump is still one tier. |
+| `jump_velocity` / `double_jump_velocity` | 230 / 230 (apex 2530 sub, 1.81 body heights) | **210 / 210 (apex 2100 sub, 1.50 body heights)**, superseded by GD-6 below | [ours]. Platform tiers follow at 85% (1785 sub, was 2150), so one jump is still one tier. |
 | Running-jump carry | full run speed in the air (150 sub/tick, ~11.5 CW per jump) | **`dash_jump_speed` 90 sub/tick (~4-6 CW per jump)** | [ours]. Holding forward keeps it; a tap back is still the Elwiki high jump (carry stops, turn). |
 | Air steering | instant walk speed in the air | **`air_accel` 5 sub/tick², up to `air_max_speed` 65** | [ours]. Steering from standing reaches walk speed in 13 ticks; with no direction held the fighter keeps its speed. |
 | Run start in the air | a double-tap in the air started a run | **ground only** | Asty (t25u). An air double-tap does nothing and does not turn into a run on landing; holding the direction after landing walks. |
 
 Training-room reach (tests in `test/replay/test_feel_pass_4.gd`): a standing jump lands on tier 1, tier 1 → tier 2 with a standing jump, tier 1 → tier 3 with a double jump, a running jump crosses the floor gap onto the right tier-1 platform, and a running jump from the centre tier 2 reaches the right tier 3.
+
+## Jump arc measured from footage (GD-6)
+
+The training-room camera follows Rena vertically, so her height is read as the distance between a world landmark and her: the bottom edge of the sky-blue windows (background) against the red emblem drawn above her head. UP presses come from the on-screen keyboard at (921, 660). Clean single jumps in FqgY37BAtX4 (60 fps, 1280×720), height above her standing baseline in px:
+
+| Jump (video time) | Rise to apex | Apex | Takeoff → landing | Notes |
+|---|---|---|---|---|
+| 2:20.3 | 14 frames | 151 px | 31 frames | cleanest; fall starts with ~4 slow frames at the top |
+| 1:15.8 (`jjz`, first jump) | ~17 frames | 158 px | (double jump before landing) | sampled every 2 frames |
+| 2:40.6 | 14-16 frames | ~148 px | ~30 frames | noisy emblem |
+| 2:51.4 | ~18 frames | ~153 px | ~34 frames | may include an attack pose |
+
+So a standing jump rises **14-17 frames** to **150-158 px** and lands **30-33 frames** after takeoff [seen]. At 45-50 px per CW that is **3.0-3.5 CW (1800-2100 sub)** high [seen]. Horizontal carry could not be measured: the camera barely pans and the emblem shifts with the pose.
+
+Gravity shape: the rise is front-loaded (25-30 px in the first frame, then slowing) and the fall accelerates to about 18 px per frame at landing, with a brief slow patch at the apex. A single constant gravity fits within a frame or two, so we keep one gravity [ours].
+
+| | Before (#84) | Ours (GD-6) | Footage |
+|---|---|---|---|
+| `jump_velocity` / `double_jump_velocity` | 210 / 210 | **280 / 280** | |
+| `gravity` | 10 sub/tick² | **18 sub/tick²** | |
+| Rise to apex | 21 ticks | **15 ticks** | 14-17 frames [seen] |
+| Apex | 2100 sub (3.5 CW) | **2040 sub (3.4 CW, 1.46 body heights)** | 1800-2100 sub [seen] |
+| Standing airtime | 42 ticks (0.70 s) | **31 ticks (0.52 s)** | 30-33 frames [seen] |
+| Platform tier (85% of apex) | 1785 sub | **1734 sub** | one jump = one tier [doc] |
+| `dash_jump_speed` | 90 sub/tick | **120 sub/tick** | [ours]: the shorter airtime would shrink the hop, so the carry stays ~4-6 CW |
+| `air_accel` / `air_max_speed` | 5 / 65 | 5 / 65 (unchanged) | [ours] |
+
+Tests: `test/replay/test_jump_arc.gd` pins rise, apex, airtime and the running-jump carry to these bands; `test/replay/test_feel_pass_4.gd` still proves every training-room platform is reachable.
 
 ## Combo continuation (feel pass 4)
 
