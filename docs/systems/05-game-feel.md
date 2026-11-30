@@ -78,3 +78,8 @@ All numbers below are **our starting proposals** (60 Hz simulation), to be tuned
 ## Images
 
 None specific on ElWiki. Recommended: capture GIFs from our own builds for before/after comparisons of hit-stop tuning, stored in `docs/images/game-feel/`.
+
+## Speed-buff trail (kept for later)
+
+`CombatFx.show_dash_trail` (off by default) draws short whitish ghosts behind a running or sliding fighter (`dash_trail_color`, alpha 0.35). Asty asked to hide it for now (t25u) and keep it for a future speed pickup: in Elsword, a random speed item from small boxes and chests raises movement speed and shows this trail while it lasts. A pickup only needs to raise the run speed and set `show_dash_trail` to true for the buff's duration. The pickup itself is not built.
+

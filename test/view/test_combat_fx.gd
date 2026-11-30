@@ -33,11 +33,26 @@ func test_a_dash_event_spawns_dust_at_the_fighters_feet() -> void:
 	assert_eq(fx.damage_labels().size(), 0, "dash dust is not a damage number")
 
 
-func test_a_running_fighter_leaves_a_motion_trail() -> void:
+func test_the_dash_trail_is_hidden_by_default() -> void:
 	var world: SimWorld = _training_world()
 	world.fighters[0].dash_dir = SimFighter.RIGHT
 	var fx: CombatFx = CombatFx.new()
 	add_child_autofree(fx)
+	assert_false(fx.show_dash_trail, "the trail waits for a future speed pickup")
+	for i: int in 6:
+		fx.present(world)
+	assert_eq(fx.active_count(), 0, "no ghosts while the flag is off")
+
+
+func test_an_enabled_trail_follows_a_running_fighter_in_white() -> void:
+	var world: SimWorld = _training_world()
+	world.fighters[0].dash_dir = SimFighter.RIGHT
+	var fx: CombatFx = CombatFx.new()
+	fx.show_dash_trail = true
+	add_child_autofree(fx)
+	assert_gt(fx.dash_trail_color.b, 0.9)
+	assert_gt(fx.dash_trail_color.r, 0.85, "whitish, not blue")
+	assert_almost_eq(fx.dash_trail_color.a, 0.35, 0.001, "same transparency as before")
 	fx.present(world)
 	var after_first: int = fx.active_count()
 	fx.present(world)
