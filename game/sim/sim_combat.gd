@@ -326,11 +326,13 @@ static func _pressed_for(history: InputHistory, move: MoveData, buffer: int) -> 
 static func _start_air_move(world: SimWorld, f: SimFighter, history: InputHistory, moveset: MoveSet, buffer: int) -> void:
 	if f.air_moves > 0 or f.is_incapacitated():
 		return
+	# After a double jump its moves win, even after a dash jump (dash_dir
+	# stays set in the air): `>>↑↑Z` is the dive, not `>>↑Z`.
 	var kinds: Array[MoveData.Start] = []
-	if f.dash_dir != 0:
-		kinds.append(MoveData.Start.DASH_AIR)
 	if f.air_jumps == 0:
 		kinds.append(MoveData.Start.AIR_DOUBLE)
+	if f.dash_dir != 0:
+		kinds.append(MoveData.Start.DASH_AIR)
 	kinds.append(MoveData.Start.AIR)
 	for button: int in [InputFrame.Z, InputFrame.X]:
 		for kind: MoveData.Start in kinds:
