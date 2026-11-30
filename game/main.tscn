@@ -12,7 +12,7 @@
 [ext_resource type="Script" uid="uid://bs5q1mojhfvt2" path="res://game/view/side_camera.gd" id="6_camera"]
 [ext_resource type="Script" uid="uid://x768xcox13cu" path="res://game/debug/rec_indicator.gd" id="7_rec_label"]
 [ext_resource type="Script" uid="uid://0ennsf1ibs54" path="res://game/view/projectile_view.gd" id="8_arrows"]
-[ext_resource type="Script" path="res://game/view/pickup_view.gd" id="30_pickups"]
+[ext_resource type="Script" uid="uid://74hh7jei32ov" path="res://game/view/pickup_view.gd" id="30_pickups"]
 [ext_resource type="Script" uid="uid://c4e4jmh2t5wq7" path="res://game/debug/data_reloader.gd" id="8_reloader"]
 [ext_resource type="Script" uid="uid://dfoeid4crkw8v" path="res://game/debug/reload_toast.gd" id="9_toast"]
 [ext_resource type="Script" uid="uid://dk4ukrdk64mho" path="res://game/debug/debug_overlay.gd" id="10_overlay"]

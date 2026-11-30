@@ -3,9 +3,9 @@
 [ext_resource type="Script" uid="uid://ds2k12w7pdeit" path="res://game/sim/character_data.gd" id="1_char"]
 [ext_resource type="Script" uid="uid://ddag74xu1hrpo" path="res://game/sim/hurtbox_data.gd" id="2_hurt"]
 [ext_resource type="Resource" uid="uid://b5ikqk67a4jkp" path="res://data/characters/slinger_phoru_moves.tres" id="3_moves"]
-[ext_resource type="Script" path="res://game/sim/pickup_data.gd" id="pickup_script"]
-[ext_resource type="Resource" path="res://data/pickups/egg.tres" id="drop_egg"]
-[ext_resource type="Resource" path="res://data/pickups/blueberry.tres" id="drop_blueberry"]
+[ext_resource type="Script" uid="uid://d1gkp8xcyjdr6" path="res://game/sim/pickup_data.gd" id="pickup_script"]
+[ext_resource type="Resource" uid="uid://disvifm42kmca" path="res://data/pickups/egg.tres" id="drop_egg"]
+[ext_resource type="Resource" uid="uid://cio5g526gf67i" path="res://data/pickups/blueberry.tres" id="drop_blueberry"]
 
 [sub_resource type="Resource" id="hurtbox"]
 script = ExtResource("2_hurt")

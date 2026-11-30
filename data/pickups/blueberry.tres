@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="PickupData" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="PickupData" load_steps=2 format=3 uid="uid://cio5g526gf67i"]
 
-[ext_resource type="Script" path="res://game/sim/pickup_data.gd" id="1_pickup"]
+[ext_resource type="Script" uid="uid://d1gkp8xcyjdr6" path="res://game/sim/pickup_data.gd" id="1_pickup"]
 
 [resource]
 script = ExtResource("1_pickup")
