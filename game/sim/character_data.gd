@@ -113,7 +113,7 @@ func validate() -> Array[String]:
 		else:
 			var ai_move: MoveData = moveset.moves[moveset.index_of(ai_attack_move)]
 			for other: MoveData in moveset.moves:
-				if other != ai_move and other.start == MoveData.Start.NEUTRAL and other.button == ai_move.button:
+				if other != null and other != ai_move and other.start == MoveData.Start.NEUTRAL and other.button == ai_move.button:
 					problems.append("ai_attack_move '%s' shares its button with NEUTRAL move '%s' (the AI could start the wrong one)" % [ai_attack_move, other.id])
 	if moveset != null:
 		problems.append_array(moveset.validate())
