@@ -67,7 +67,7 @@ Recovery of any grounded move (kicks, arrows, the slide and the slash) can be ca
 - [ ] Reversal: during a backward dash, pressing forward stops the dash within ≤2 ticks and faces forward; the next `Z` starts the string at hit 1.
 - [ ] Hitstun duration per hit is data (`hitstun_ticks`). Default tuned so that `ZZZ<<>Z` connects at 60 Hz with human timing (target: a window of at least ~6-8 ticks for the restart; **our tuning target, not Elsword data**).
 - [x] Repeating the loop eventually reaches the KD cap and the dummy is knocked down (proves KD is respected; no true infinite without cycle management).
-- [x] A scripted **input replay test** (headless) runs `ZZZ<<>` x5 at fixed frame timings and asserts: hit count, no knockdown before cap, knockdown after cap. This runs in CI.
+- [x] A scripted **input replay test** (headless) runs `ZZZ<<>` x5 at fixed frame timings and asserts: hit count, no knockdown before cap, knockdown after cap. This runs in CI. Fixed frames: `test_www_turn_loop_at_fixed_frames_…` (32-tick pass, no waiting on events); the event-driven `_www_turn_pass` test stays as extra coverage.
 - [ ] Cycle test: ground loop → `ZZZ↑Z` launcher → `↑X` air hits → land → loop again; assert KD cap was extended by the launcher.
 - [ ] Combo counter UI (hit count + damage) like Elsword's, resets when the target leaves hitstun.
 

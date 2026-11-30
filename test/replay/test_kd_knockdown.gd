@@ -240,3 +240,87 @@ func test_www_turn_loop_five_times_without_knockdown_then_the_cap_forces_it() ->
 	assert_eq(_hits, 20, "the 20th kick (landing at 133 >= 130) knocks down")
 	assert_eq(dummy.down_state, SimFighter.DOWN_LYING)
 	assert_eq(dummy.kd, 0)
+
+
+func test_a_second_contact_in_the_same_tick_takes_the_down_reduction() -> void:
+	# Two melee contacts reach a standing dummy on one tick; the first one
+	# knocks it down, so the second one already deals reduced damage.
+	var world: SimWorld = _world()
+	var dummy: SimFighter = _dummy(world)
+	var kicker: SimFighter = world.fighters[0]
+	var knock: MoveData = _hit(0, MoveData.HitType.KNOCKDOWN)
+	knock.damage_percent = 100
+	for _i: int in 2:
+		var contact: SimCombat.PendingHit = SimCombat.PendingHit.new()
+		contact.attacker = kicker
+		contact.dir = 1
+		contact.target = dummy
+		contact.move = knock
+		world.pending_hits.append(contact)
+	var hp: int = dummy.hp
+	SimCombat.apply_hits(world)
+	var full: int = world.characters[kicker.character].attack
+	var reduced: int = full * _dummy_data(world).down_damage_pct / 100
+	assert_true(dummy.is_down())
+	assert_eq(dummy.last_damage, reduced, "the second contact hits a downed target")
+	assert_eq(hp - dummy.hp, full + reduced)
+
+
+func test_a_lying_fighter_pushed_off_a_ledge_falls_and_lies_down_again() -> void:
+	var world: SimWorld = _world()
+	var dummy: SimFighter = world.fighters[1]
+	var data: CharacterData = world.characters[dummy.character]
+	var platform: RoomPlatform = world.room.platforms[0]
+	dummy.ground = 0
+	dummy.x = platform.right() + world.movement.half_width + 100
+	dummy.y = 1700
+	dummy.down_state = SimFighter.DOWN_LYING
+	dummy.down_ticks = 5
+	world.step([InputFrame.from_held(0, 0, 0)] as Array[InputFrame])
+	assert_false(dummy.is_grounded(), "no support under the ledge")
+	assert_eq(dummy.down_state, SimFighter.DOWN_FALLING, "falls instead of lying in the air")
+	for _i: int in 60:
+		if dummy.down_state != SimFighter.DOWN_FALLING:
+			break
+		world.step([InputFrame.from_held(0, 0, 0)] as Array[InputFrame])
+	assert_true(dummy.is_grounded())
+	assert_eq(dummy.down_state, SimFighter.DOWN_LYING)
+	assert_eq(dummy.down_ticks, data.down_ticks, "the full lying timer starts on landing")
+
+
+## One `WWW<<>` pass at fixed frame timings (32 ticks), recorded from the
+## event-driven pass above. It does not wait for events, so a timing change
+## that breaks the human input sequence fails here.
+const WWW_TURN_PASS: Array[Array] = [
+	[Z, 1], [0, 4], [Z, 1], [0, 9], [Z, 1], [0, 9], [L, 1], [0, 1], [L, 1], [R, 1], [0, 3],
+]
+
+
+func _play_fixed(world: SimWorld, script: Array[Array]) -> void:
+	for segment: Array in script:
+		var held: int = segment[0]
+		var ticks: int = segment[1]
+		for _i: int in ticks:
+			_tick(world, held)
+
+
+func test_www_turn_loop_at_fixed_frames_keeps_the_dummy_up_then_the_cap_forces_a_knockdown() -> void:
+	var world: SimWorld = _world()
+	var dummy: SimFighter = _dummy(world)
+	dummy.x = world.room.right - world.movement.half_width
+	world.fighters[0].x = dummy.x - 700
+	for pass_index: int in 5:
+		_play_fixed(world, WWW_TURN_PASS)
+		assert_gt(dummy.hitstun, 0, "still in hitstun after fixed pass %d" % [pass_index + 1])
+		assert_eq(_hits, 3 * (pass_index + 1), "3 kicks per pass")
+	assert_eq(dummy.kd, 105, "15 x 7 KD")
+	assert_false(_seen.has("knockdown"), "no knockdown before the cap")
+	assert_eq(dummy.combo, 15)
+	_play_fixed(world, WWW_TURN_PASS)
+	assert_eq(dummy.kd, 126, "18 kicks")
+	_play_fixed(world, [[Z, 1], [0, 5]] as Array[Array])
+	assert_eq(_hits, 19)
+	assert_false(dummy.is_down(), "the 19th kick crosses the cap but lands normally")
+	_play_fixed(world, [[Z, 1], [0, 9]] as Array[Array])
+	assert_eq(_hits, 20)
+	assert_eq(dummy.down_state, SimFighter.DOWN_LYING, "the 20th kick knocks down")
