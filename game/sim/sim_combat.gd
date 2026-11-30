@@ -35,6 +35,7 @@ static func begin_tick(world: SimWorld, f: SimFighter, history: InputHistory) ->
 	if f.hitstun > 0:
 		f.idle_ticks = 0
 		f.dash_attack_ticks = 0
+		_end_chain(f)
 		return  # cannot act in hitstun (it expires in apply_motion, after movement)
 	f.kd = maxi(0, f.kd - data.kd_recovery_per_tick)
 	var moveset: MoveSet = data.moveset
@@ -47,9 +48,14 @@ static func begin_tick(world: SimWorld, f: SimFighter, history: InputHistory) ->
 		_finish_pass(world, f)
 		if move.turn_at_end:
 			_face_hit_targets(world, f)
+		# A string move that ends on its own may still continue (W, wait, W).
+		if not move.cancel_into.is_empty() and world.input_settings.combo_continue_ticks > 0:
+			f.chain_move = f.move
+			f.chain_ticks = world.input_settings.combo_continue_ticks
 		f.move = SimFighter.NO_MOVE
 		f.move_tick = 0
 		f.idle_ticks = 0
+		f.pending_dir_cancel = 0
 		f.hit_keys.clear()
 		move = null
 	if move != null:
@@ -77,6 +83,7 @@ static func begin_tick(world: SimWorld, f: SimFighter, history: InputHistory) ->
 	var buffer: int = mini(world.input_settings.buffer_ticks, f.idle_ticks)
 	f.idle_ticks = mini(f.idle_ticks + 1, InputHistory.CAPACITY)
 	if not f.is_grounded():
+		_end_chain(f)
 		_age_dash_attack_window(f)
 		return  # air commands are M1
 	# A same-tick `>` + Z during a queued recovery `<<` must flip in place
@@ -95,6 +102,8 @@ static func begin_tick(world: SimWorld, f: SimFighter, history: InputHistory) ->
 				f.facing = dash_command
 				_start(world, f, i)
 				return
+	if _continue_chain(world, f, history, moveset):
+		return
 	for i: int in moveset.moves.size():
 		var candidate: MoveData = moveset.moves[i]
 		if candidate.start == MoveData.Start.NEUTRAL and history.buffered_press(_button(candidate), buffer):
@@ -113,9 +122,39 @@ static func _start(world: SimWorld, f: SimFighter, index: int) -> void:
 	f.dir_cancel_facing = 0
 	f.queued_dash_dir = 0
 	f.queued_dash_ticks = 0
+	f.pending_dir_cancel = 0
+	_end_chain(f)
 	f.vx = 0
 	var move: MoveData = current_move(world, f)
 	world.emit_event(&"move_start", f.id, 0, move.id)
+
+
+## Ends a string's after-move continuation window.
+static func _end_chain(f: SimFighter) -> void:
+	f.chain_move = SimFighter.NO_MOVE
+	f.chain_ticks = 0
+
+
+## After a string move ended on its own, a buffered press of the next move's
+## button inside combo_continue_ticks continues the string instead of
+## restarting it. Walking, a run, or a queued run ends the window.
+static func _continue_chain(world: SimWorld, f: SimFighter, history: InputHistory, moveset: MoveSet) -> bool:
+	if f.chain_ticks <= 0 or f.chain_move < 0 or f.chain_move >= moveset.moves.size():
+		_end_chain(f)
+		return false
+	if (history.held_now() & (InputFrame.LEFT | InputFrame.RIGHT)) != 0 or f.dash_dir != 0 or f.queued_dash_ticks > 0:
+		_end_chain(f)
+		return false
+	var ended: MoveData = moveset.moves[f.chain_move]
+	for next_id: StringName in ended.cancel_into:
+		var next: int = moveset.index_of(next_id)
+		if next >= 0 and history.buffered_press(_button(moveset.moves[next]), world.input_settings.buffer_ticks):
+			_start(world, f, next)
+			return true
+	f.chain_ticks -= 1
+	if f.chain_ticks <= 0:
+		_end_chain(f)
+	return false
 
 
 ## Step 1 of a tick's combat, for every fighter before any hit test: the
@@ -505,6 +544,8 @@ static func _take_hit(world: SimWorld, dir: int, target: SimFighter, move: MoveD
 	target.dash_dir = 0
 	target.dash_attack_ticks = 0
 	target.dir_cancel_facing = 0
+	target.pending_dir_cancel = 0
+	_end_chain(target)
 	target.queued_dash_dir = 0
 	target.queued_dash_ticks = 0
 	var m: MovementParams = world.movement
@@ -526,17 +567,29 @@ static func _apply_hitstop(attacker: SimFighter, target: SimFighter, move: MoveD
 ## The run does not start moving until `dash_confirm_ticks` expire while the
 ## direction is still held. A quick opposite press (`<<>`) flips facing in
 ## place with no step. A same-tick Z still starts a slide (`>>W`).
+##
+## Before recovery (startup and active ticks) the taps are not dropped: they
+## are kept in pending_dir_cancel and applied on the first recovery tick, and
+## beat cancel_into there. Without this a `<<` during X3's long active window
+## (16 ticks, two arrows) was lost and the next X chained into X4.
 static func try_dash_cancel(world: SimWorld, f: SimFighter, history: InputHistory, move: MoveData, apply_pass: bool = true) -> bool:
-	if f.move_tick < move.startup + move.active:
-		return false
 	var window: int = world.input_settings.double_tap_window_ticks
+	if f.move_tick < move.startup + move.active:
+		_note_dir_intent(f, history, window)
+		return false
 	var queued: int = 0
 	if history.double_tap(InputFrame.RIGHT, window):
 		queued = SimFighter.RIGHT
 	elif history.double_tap(InputFrame.LEFT, window):
 		queued = SimFighter.LEFT
+	elif absi(f.pending_dir_cancel) == 2:
+		_turn_in_place(world, f, signi(f.pending_dir_cancel), apply_pass)
+		return true
+	elif absi(f.pending_dir_cancel) == 1:
+		queued = f.pending_dir_cancel
 	else:
 		return false
+	f.pending_dir_cancel = 0
 	# During hit-stop we still end the move, but we must not move x. The
 	# snap to the far side runs on the next live cancel (root motion already
 	# covers the new long slash; this is only a safety).
@@ -567,6 +620,44 @@ static func overlaps(attacker: SimFighter, hit: HitboxData, target: SimFighter, 
 	var ay: int = attacker.y + hit.offset_y
 	var by: int = target.y + hurt.offset_y
 	return absi(ax - bx) * 2 <= hit.width + hurt.width and ay <= by + hurt.height and ay + hit.height >= by
+
+
+## Remembers a `<<` / `>>` (second tap this tick) or, after one, an opposite
+## press (`<<>`) during a move's startup/active ticks.
+static func _note_dir_intent(f: SimFighter, history: InputHistory, window: int) -> void:
+	var pressed: int = history.pressed_ago(0)
+	if absi(f.pending_dir_cancel) == 1:
+		var against: int = InputFrame.LEFT if f.pending_dir_cancel == SimFighter.RIGHT else InputFrame.RIGHT
+		if (pressed & against) != 0:
+			f.pending_dir_cancel = -2 * f.pending_dir_cancel
+			return
+	if history.double_tap(InputFrame.RIGHT, window):
+		f.pending_dir_cancel = SimFighter.RIGHT
+	elif history.double_tap(InputFrame.LEFT, window):
+		f.pending_dir_cancel = SimFighter.LEFT
+
+
+## Ends the move at its first recovery tick facing `facing`, with no run and
+## no step: the `<<>` read during startup/active.
+static func _turn_in_place(world: SimWorld, f: SimFighter, facing: int, apply_pass: bool) -> void:
+	if apply_pass:
+		_finish_pass(world, f)
+	f.move = SimFighter.NO_MOVE
+	f.move_tick = 0
+	f.idle_ticks = world.input_settings.buffer_ticks
+	f.hit_keys.clear()
+	f.dash_dir = 0
+	f.dash_attack_ticks = 0
+	f.dir_cancel_facing = 0
+	f.queued_dash_dir = 0
+	f.queued_dash_ticks = 0
+	f.pending_dir_cancel = 0
+	f.facing = facing
+	f.vx = 0
+	# Hit-stop ticks do not run movement, so only lock x on a live tick.
+	f.lock_x_this_tick = apply_pass
+	world.emit_event(&"dash_cancel", f.id)
+	world.emit_event(&"turn_cancel", f.id)
 
 
 ## Counts down the post-release dash-attack window. Also called while airborne

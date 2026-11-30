@@ -8,16 +8,25 @@ extends Resource
 ## Sub-units per tick. # proposal, tune
 @export_range(1, 2000, 1, "suffix:sub/tick") var walk_speed: int = 65
 ## Sub-units per tick. # proposal, tune
-@export_range(1, 3000, 1, "suffix:sub/tick") var dash_speed: int = 150
+@export_range(1, 3000, 1, "suffix:sub/tick") var dash_speed: int = 105
 @export_group("Jump")
 ## Upward sub-units per tick when jumping. # proposal, tune
-@export_range(1, 1000, 1, "suffix:sub/tick") var jump_velocity: int = 230
+@export_range(1, 1000, 1, "suffix:sub/tick") var jump_velocity: int = 210
 ## Second jump in the air. # proposal, tune
-@export_range(1, 1000, 1, "suffix:sub/tick") var double_jump_velocity: int = 230
+@export_range(1, 1000, 1, "suffix:sub/tick") var double_jump_velocity: int = 210
 ## Sub-units per tick per tick. # proposal, tune
 @export_range(1, 100, 1, "suffix:sub/tick²") var gravity: int = 10
 ## Max downward sub-units per tick. # proposal, tune
 @export_range(1, 1000, 1, "suffix:sub/tick") var max_fall_speed: int = 300
+@export_group("Air")
+## Horizontal speed kept from a run when jumping (dash jump). Lower than the
+## run so a running jump hops one or two platforms, not half the room. # ours (t25u)
+@export_range(0, 3000, 1, "suffix:sub/tick") var dash_jump_speed: int = 90
+## Steering toward ← / → in the air: speed change per tick. # ours (t25u)
+@export_range(0, 200, 1, "suffix:sub/tick²") var air_accel: int = 5
+## Top speed reachable by steering in the air (a dash jump that is faster
+## keeps its speed while the same direction is held). # ours (t25u)
+@export_range(0, 3000, 1, "suffix:sub/tick") var air_max_speed: int = 65
 @export_group("Collision")
 ## Pushbox half-width (x is its center, y its feet). # proposal, tune
 @export_range(1, 2000, 1, "suffix:sub") var half_width: int = 300
@@ -35,6 +44,8 @@ func validate() -> Array[String]:
 		problems.append("jump velocities, gravity and max_fall_speed must be > 0")
 	elif jump_velocity <= gravity or double_jump_velocity <= gravity:
 		problems.append("jump_velocity and double_jump_velocity must be > gravity, or the jump does not rise")
+	if dash_jump_speed < 0 or air_accel < 0 or air_max_speed < 0:
+		problems.append("dash_jump_speed, air_accel and air_max_speed must be >= 0")
 	if half_width <= 0 or height <= 0 or drop_ticks < 1:
 		problems.append("half_width, height and drop_ticks must be > 0")
 	return problems

@@ -69,6 +69,14 @@ var dir_cancel_facing: int = 0
 var queued_dash_dir: int = 0
 ## Ticks left before a queued recovery dash starts, or is dropped if unheld.
 var queued_dash_ticks: int = 0
+## A `<<` / `>>` (and maybe the opposite tap) read during a move's startup or
+## active ticks, applied at its first recovery tick: ±1 = queue a run that way,
+## ±2 = turn in place to face that sign (`<<>`), 0 = none.
+var pending_dir_cancel: int = 0
+## Move index whose string may still continue after it ended (-1 = none).
+var chain_move: int = -1
+## Ticks left for that continuation (InputSettings.combo_continue_ticks).
+var chain_ticks: int = 0
 
 ## Fixed fields in snapshot order (hit_keys follow as a count + values).
 ## Append new fields at the end and bump SimWorld.SNAPSHOT_VERSION.
@@ -79,7 +87,7 @@ var stunned_this_tick: bool = false
 ## `<<>` this tick, so movement must not walk on the opposite press.
 var lock_x_this_tick: bool = false
 
-const FIELD_COUNT: int = 26
+const FIELD_COUNT: int = 29
 ## Most hits one move can record (hitboxes x targets).
 const MAX_HIT_KEYS: int = 256
 
@@ -97,7 +105,7 @@ func is_in_hitstun() -> bool:
 
 
 func write_to(buf: StreamPeerBuffer) -> void:
-	for value: int in [id, player, character, x, y, vx, vy, facing, ground, air_jumps, dash_dir, drop_ticks, move, move_tick, idle_ticks, hp, hitstun, kd, combo, last_damage, home_x, dash_attack_ticks, hitstop, dir_cancel_facing, queued_dash_dir, queued_dash_ticks]:
+	for value: int in [id, player, character, x, y, vx, vy, facing, ground, air_jumps, dash_dir, drop_ticks, move, move_tick, idle_ticks, hp, hitstun, kd, combo, last_damage, home_x, dash_attack_ticks, hitstop, dir_cancel_facing, queued_dash_dir, queued_dash_ticks, pending_dir_cancel, chain_move, chain_ticks]:
 		buf.put_64(value)
 	buf.put_32(hit_keys.size())
 	for key: int in hit_keys:
@@ -134,6 +142,9 @@ static func read_from(buf: StreamPeerBuffer) -> SimFighter:
 	f.dir_cancel_facing = buf.get_64()
 	f.queued_dash_dir = buf.get_64()
 	f.queued_dash_ticks = buf.get_64()
+	f.pending_dir_cancel = buf.get_64()
+	f.chain_move = buf.get_64()
+	f.chain_ticks = buf.get_64()
 	var key_count: int = buf.get_32()
 	if key_count < 0 or key_count > MAX_HIT_KEYS or buf.get_available_bytes() < key_count * 8:
 		return null
@@ -148,5 +159,7 @@ static func read_from(buf: StreamPeerBuffer) -> SimFighter:
 	if absi(f.dir_cancel_facing) > 1:
 		return null
 	if absi(f.queued_dash_dir) > 1 or f.queued_dash_ticks < 0:
+		return null
+	if absi(f.pending_dir_cancel) > 2 or f.chain_move < NO_MOVE or f.chain_ticks < 0:
 		return null
 	return f

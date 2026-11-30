@@ -8,3 +8,4 @@ double_tap_window_ticks = 12
 buffer_ticks = 8
 dash_attack_linger_ticks = 12
 dash_confirm_ticks = 10
+combo_continue_ticks = 24
