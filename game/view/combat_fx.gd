@@ -6,6 +6,13 @@ extends Node3D
 ## to the sim, and does not emit new sim events.
 
 @export var driver: SimDriver
+## Motion trail behind a running or sliding fighter. Off by default (t25u):
+## it is kept for a future speed-pickup buff (Elsword's speed item from boxes
+## and chests shows a whitish trail while the buff lasts). A pickup only has
+## to set this to true, then back to false when the buff ends.
+@export var show_dash_trail: bool = false
+## Ghost color: slightly white, same transparency as before.
+@export var dash_trail_color: Color = Color(0.92, 0.95, 1.0, 0.35)
 
 const SPARK_DIRS: Array[Vector3] = [
 	Vector3(0.55, 0.95, 0.12),
@@ -122,7 +129,7 @@ func _spawn_dust(world: SimWorld, actor_id: int) -> void:
 
 
 func _maybe_trail(world: SimWorld, fighter: SimFighter) -> void:
-	if not _should_trail(world, fighter):
+	if not show_dash_trail or not _should_trail(world, fighter):
 		_trail_ticks.erase(fighter.id)
 		return
 	var ticks: int = 0
@@ -133,7 +140,7 @@ func _maybe_trail(world: SimWorld, fighter: SimFighter) -> void:
 	if ticks % 2 != 0:
 		return
 	var height: float = _body_height(world)
-	var color: Color = Color(0.55, 0.75, 1.0, 0.35)
+	var color: Color = dash_trail_color
 	var ghost: MeshInstance3D = MeshInstance3D.new()
 	var capsule: CapsuleMesh = CapsuleMesh.new()
 	capsule.height = height
