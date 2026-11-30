@@ -636,7 +636,7 @@ static func resolve_hits(world: SimWorld, f: SimFighter) -> void:
 static func apply_hits(world: SimWorld) -> void:
 	for hit: PendingHit in world.pending_hits:
 		var damage: int = hit_damage(world, hit.attacker.character, hit.target, hit.move)
-		world.emit_hit(hit.attacker.id, hit.target.id, hit.move, damage)
+		world.emit_hit(hit.attacker.id, hit.target.id, hit.move, damage, hit.target.is_down())
 		_take_hit(world, hit.dir, hit.target, hit.move, damage)
 		_hit_mp(world, hit.attacker.id, hit.target, hit.move)
 		_apply_hitstop(hit.attacker, hit.target, hit.move)
@@ -733,8 +733,9 @@ static func _projectile_hit(world: SimWorld, projectile: SimProjectile, shot: Pr
 		return false
 	var move: MoveData = _move(world, projectile)
 	var damage: int = hit_damage(world, projectile.character, best, move)
+	var was_down: bool = best.is_down()
 	_take_hit(world, projectile.dir, best, move, damage)
-	world.emit_hit(projectile.owner, best.id, move, damage)
+	world.emit_hit(projectile.owner, best.id, move, damage, was_down)
 	_hit_mp(world, projectile.owner, best, move)
 	var attacker: SimFighter = null
 	for fighter: SimFighter in world.fighters:

@@ -69,7 +69,7 @@ func test_key_label_has_headless_fallback() -> void:
 
 
 func test_debug_keys_f1_to_f4() -> void:
-	var expected: Dictionary[StringName, Key] = {&"debug_overlay": KEY_F1, &"debug_pause": KEY_F2, &"debug_step": KEY_F3, &"debug_reset": KEY_F4}
+	var expected: Dictionary[StringName, Key] = {&"debug_overlay": KEY_F1, &"debug_pause": KEY_F2, &"debug_step": KEY_F3, &"debug_reset": KEY_F4, &"debug_kd_gauge": KEY_F5}
 	for action: StringName in expected:
 		var key: InputEventKey = InputMap.action_get_events(action)[0] as InputEventKey
 		assert_eq(key.physical_keycode, expected[action], "%s physical key" % action)

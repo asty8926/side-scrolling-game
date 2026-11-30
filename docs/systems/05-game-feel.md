@@ -83,3 +83,14 @@ None specific on ElWiki. Recommended: capture GIFs from our own builds for befor
 
 `CombatFx.show_dash_trail` (off by default) draws short whitish ghosts behind a running or sliding fighter (`dash_trail_color`, alpha 0.35). Asty asked to hide it for now (t25u) and keep it for a future speed pickup: in Elsword, a random speed item from small boxes and chests raises movement speed and shows this trail while it lasts. A pickup only needs to raise the run speed and set `show_dash_trail` to true for the buff's duration. The pickup itself is not built.
 
+
+
+## M1 step 6 polish (view only)
+
+- Hit sparks per hit type (`CombatFx.spark_style`): normal hits small (kicks gold, arrows blue); KD-type hits a bigger orange burst plus a flash; launches pale gold sparks shooting up; hits on a downed target (OTG) small and grey. [ours]
+- Knockdown: an orange ring of bits on the floor; landing down: a bigger dust puff; death: a violet ring; respawn: a pale column. [ours]
+- Enemy HP bar at the top of the screen for the enemy the player last hit or was hit by (name + HP), gone 4 s after the last exchange, like Elsword's monster bar. [ours]
+- Debug builds: **F5** toggles a KD gauge above every fighter: fill toward the current limit (cap 130 plus a fading launch bonus shown in light blue), red when the next hit knocks down, DOWN / GETTING UP while down.
+
+![Phoru knocked down, F5 gauges](../evidence/m1-phoru-kd-gauge-down.png)
+![Enemy HP bar](../evidence/m1-phoru-enemy-bar.png)
