@@ -16,6 +16,10 @@ extends Resource
 ## begins ~11 frames after a held second tap; an opposite at ~4 frames does
 ## not run. 10 ticks [seen]. Idle double-taps still start the run immediately.
 @export_range(1, 60, 1, "suffix:ticks") var dash_confirm_ticks: int = 10
+## Ticks after a string move ends during which the next press of its button
+## still continues the string (W, wait, W = W1 then W2) instead of
+## restarting it. Walking, running, jumping, or being hit ends it early. # ours (t25u)
+@export_range(0, 120, 1, "suffix:ticks") var combo_continue_ticks: int = 24
 
 
 ## Returns a list of problems; empty when the data is usable.

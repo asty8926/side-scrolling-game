@@ -36,22 +36,32 @@ func test_zzzz_mashed_hits_four_times_at_expected_ticks() -> void:
 	assert_eq(hits, expected, "early presses are buffered into each cancel window")
 
 
-func test_late_third_press_ends_the_string_after_two() -> void:
+func test_late_third_press_still_continues_the_string() -> void:
 	# z1 at 0, z2 starts at 10 (press at 6, plus 2 ticks of hit-stop after z1
-	# lands). z2's cancel window then closes around tick 32, and z2 itself
-	# ends at 35; a press at 34 is still in recovery, too late for z3, and
-	# too early to start a new string.
+	# lands). z2's cancel window closes around tick 32 and z2 ends at 35. A
+	# press at 34, in the last recovery ticks, is buffered and continues the
+	# string as z3 when z2 ends (combo_continue_ticks, t25u). It used to drop.
 	var result: ReplayRunner.Result = _run(tapped(&"training", 90, {0: Z, 6: Z, 34: Z}))
 	var starts: PackedStringArray = events_of(result, "move_start")
-	assert_eq(starts, PackedStringArray(["0:move_start:1:0:ranger_z1", "10:move_start:1:0:ranger_z2"]))
-	assert_eq(events_of(result, "hit").size(), 2)
+	assert_eq(starts, PackedStringArray(["0:move_start:1:0:ranger_z1", "10:move_start:1:0:ranger_z2", "35:move_start:1:0:ranger_z3"]))
+	assert_eq(events_of(result, "hit").size(), 3)
 
 
-func test_press_after_the_string_ends_starts_it_again() -> void:
+func test_press_inside_the_continue_window_continues_the_string() -> void:
+	# z1 is 22 ticks; a press 8 ticks after it ended is still z2.
 	var result: ReplayRunner.Result = _run(tapped(&"training", 90, {0: Z, 30: Z}))
 	var starts: PackedStringArray = events_of(result, "move_start")
 	assert_eq(starts.size(), 2)
-	assert_eq(starts[1], "30:move_start:1:0:ranger_z1", "z1 (22 ticks) is over, a fresh press starts a new string")
+	assert_eq(starts[1], "30:move_start:1:0:ranger_z2", "W, a short wait, W continues the string")
+
+
+func test_press_after_the_continue_window_starts_the_string_again() -> void:
+	var settings: InputSettings = load("res://data/input_settings.tres") as InputSettings
+	var late: int = 22 + 2 + settings.combo_continue_ticks + 4
+	var result: ReplayRunner.Result = _run(tapped(&"training", late + 40, {0: Z, late: Z}))
+	var starts: PackedStringArray = events_of(result, "move_start")
+	assert_eq(starts.size(), 2)
+	assert_eq(starts[1], "%d:move_start:1:0:ranger_z1" % late, "past combo_continue_ticks a press starts a new string")
 
 
 func test_xxxx_plays_the_arrow_string() -> void:

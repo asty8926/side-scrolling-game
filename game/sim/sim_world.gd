@@ -13,7 +13,7 @@ extends RefCounted
 
 ## Snapshot header. Bump SNAPSHOT_VERSION whenever the field list changes.
 const SNAPSHOT_MAGIC: int = 0x57534D53  # "SMSW"
-const SNAPSHOT_VERSION: int = 9
+const SNAPSHOT_VERSION: int = 10
 ## Players a world accepts input from (party of up to 4).
 const MAX_PLAYERS: int = 4
 ## Most fighters (players + dummies/mobs) a world and its snapshot hold.
@@ -163,11 +163,18 @@ func replace_character(index: int, data: CharacterData) -> Array[String]:
 	var new_moves: MoveSet = data.moveset
 	characters[index] = data
 	for fighter: SimFighter in fighters:
-		if fighter.character == index and fighter.move != SimFighter.NO_MOVE:
+		if fighter.character != index:
+			continue
+		if fighter.move != SimFighter.NO_MOVE:
 			fighter.move = _same_move(old_moves, new_moves, fighter.move)
 			if fighter.move == SimFighter.NO_MOVE:
 				fighter.move_tick = 0
 				fighter.hit_keys.clear()
+		# A continuation window follows its move by id too, or closes.
+		if fighter.chain_move != SimFighter.NO_MOVE:
+			fighter.chain_move = _same_move(old_moves, new_moves, fighter.chain_move)
+			if fighter.chain_move == SimFighter.NO_MOVE:
+				fighter.chain_ticks = 0
 	# Arrows in flight follow their move too, and vanish without data.
 	var alive: Array[SimProjectile] = []
 	for projectile: SimProjectile in projectiles:

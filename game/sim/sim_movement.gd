@@ -9,8 +9,11 @@ extends RefCounted
 ## - While dashing, a single press of the opposite direction stops the dash and
 ##   turns around with zero speed on that tick.
 ## - Releasing the dash direction on the ground stops the dash.
+## - Runs only start on the ground: a double-tap in the air does nothing.
 ## - ↑ jumps (buffered, so a press just before landing still jumps); ↑ in the
-##   air is the double jump. Jumping while dashing keeps dash speed (dash jump).
+##   air is the double jump. Jumping while running keeps `dash_jump_speed`.
+## - In the air, ← / → steer by `air_accel` per tick up to `air_max_speed`;
+##   with no direction held the fighter keeps its horizontal speed.
 ## - ↓ on a one-way platform drops through it; ↓ on the floor does nothing.
 ## - One-way platforms only stop downward motion from above; walls clamp x.
 
@@ -35,6 +38,10 @@ static func step_fighter(world: SimWorld, f: SimFighter, history: InputHistory) 
 	if reversed or f.lock_x_this_tick:
 		f.vx = 0
 		f.lock_x_this_tick = false
+	elif not f.is_grounded() and not attacking:
+		f.vx = air_speed(m, f.vx, dir)
+		if dir != 0 and f.dash_dir == 0:
+			f.facing = dir
 	elif f.dash_dir != 0:
 		f.vx = f.dash_dir * m.dash_speed
 	else:
@@ -53,6 +60,8 @@ static func step_fighter(world: SimWorld, f: SimFighter, history: InputHistory) 
 		f.ground = SimFighter.IN_AIR
 		f.vy = m.jump_velocity
 		f.air_jumps = 1
+		if f.dash_dir != 0:
+			f.vx = f.dash_dir * m.dash_jump_speed
 		world.emit_event(&"jump", f.id)
 	elif not attacking and not f.is_grounded() and f.air_jumps > 0 and history.buffered_press(InputFrame.UP, 0):
 		f.vy = m.double_jump_velocity
@@ -108,6 +117,21 @@ static func step_fighter(world: SimWorld, f: SimFighter, history: InputHistory) 
 		f.y = new_y
 
 
+## Horizontal speed after one airborne tick of steering toward `dir`.
+## Holding the direction you already move in faster than air_max_speed
+## (a dash jump) keeps that speed; otherwise speed moves toward
+## dir * air_max_speed by at most air_accel. No direction keeps speed.
+static func air_speed(m: MovementParams, vx: int, dir: int) -> int:
+	if dir == 0:
+		return vx
+	var target: int = dir * m.air_max_speed
+	if signi(vx) == dir and absi(vx) >= m.air_max_speed:
+		return vx
+	if vx < target:
+		return mini(vx + m.air_accel, target)
+	return maxi(vx - m.air_accel, target)
+
+
 ## Updates dash_dir, facing, and the recovery-dash queue. Also used during
 ## hit-stop so a `>` or a second tap pressed while frozen still counts, but
 ## x does not move until the pause ends.
@@ -127,7 +151,7 @@ static func apply_dash_intent(world: SimWorld, f: SimFighter, history: InputHist
 	# An opposite press during a dash is always the reverse (below), even when it
 	# also completes a double tap. A recovery double-tap is queued in
 	# try_dash_cancel; idle double-taps start the run on the second-tap tick.
-	if not reverse_press and not attacking and f.queued_dash_ticks == 0 and not f.lock_x_this_tick:
+	if not reverse_press and not attacking and f.is_grounded() and f.queued_dash_ticks == 0 and not f.lock_x_this_tick:
 		if history.double_tap(InputFrame.RIGHT, window) and (pressed & InputFrame.RIGHT) != 0:
 			started = SimFighter.RIGHT
 		elif history.double_tap(InputFrame.LEFT, window) and (pressed & InputFrame.LEFT) != 0:
@@ -167,7 +191,7 @@ static func _advance_dash_queue(world: SimWorld, f: SimFighter, pressed: int, di
 		return 1
 	f.queued_dash_ticks -= 1
 	if f.queued_dash_ticks <= 0:
-		if dir == f.queued_dash_dir and f.queued_dash_dir != 0:
+		if dir == f.queued_dash_dir and f.queued_dash_dir != 0 and f.is_grounded():
 			f.dash_dir = f.queued_dash_dir
 			f.facing = f.queued_dash_dir
 			world.emit_event(&"dash", f.id)
