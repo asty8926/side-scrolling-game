@@ -829,6 +829,13 @@ static func _take_hit(world: SimWorld, dir: int, target: SimFighter, move: MoveD
 		# hitstun, KD or pushback; the down timer keeps running.
 		return
 	var data: CharacterData = world.characters[target.character]
+	var playing: MoveData = current_move(world, target)
+	if target.hp > 0 and playing != null and playing.super_armor:
+		# Super Armor: damage only; the move goes on.
+		return
+	if target.hp > 0 and data.stoic_hits > 0 and target.combo >= data.stoic_hits and target.is_grounded():
+		_stoic_break(world, target, data)
+		return
 	# HP 0 always knocks down: the fighter dies once it has lain down.
 	if target.hp == 0 or move.hit_type == MoveData.HitType.KNOCKDOWN or target.kd >= kd_limit(data, target):
 		_knock_down(world, target, move, dir)
@@ -851,6 +858,18 @@ static func _take_hit(world: SimWorld, dir: int, target: SimFighter, move: MoveD
 	target.queued_dash_ticks = 0
 	var m: MovementParams = world.movement
 	target.x = clampi(target.x + move.pushback * dir, world.room.left + m.half_width, world.room.right - m.half_width)
+
+
+## Stoic threshold reached (ElWiki Stoic Thresholds): the hitstun and KD
+## gauge clear and the break-out move starts at once (super armor and a
+## knockdown push around the monster). The combo count starts over.
+static func _stoic_break(world: SimWorld, target: SimFighter, data: CharacterData) -> void:
+	target.hitstun = 0
+	target.kd = 0
+	target.combo = 0
+	target.vx = 0
+	world.emit_event(&"stoic", target.id)
+	_start(world, target, data.moveset.index_of(data.stoic_move))
 
 
 ## Body reaction to a hit that did not knock down: a launch (launch_vy)

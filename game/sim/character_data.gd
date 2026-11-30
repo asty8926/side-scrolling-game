@@ -72,6 +72,18 @@ enum AiKind { NONE, WALKER }
 @export_range(0, 3600, 1, "suffix:ticks") var ai_cooldown_ticks: int = 90
 ## NEUTRAL move the AI starts to attack (its button is pressed for it).
 @export var ai_attack_move: StringName = &""
+## Optional second NEUTRAL move for a player farther than ai_attack_range
+## but within ai_far_range (a boss's charge). Shares the cooldown. # ours
+@export var ai_far_move: StringName = &""
+@export_range(0, 30000, 100, "suffix:sub") var ai_far_range: int = 0
+@export_group("Stoic threshold")
+## Hits in one combo before the monster breaks out (ElWiki Stoic
+## Thresholds: it gets Super Armor and pushes back and knocks down nearby
+## targets). 0 = never. Hits taken under super armor do not count. # ours
+@export_range(0, 200, 1, "suffix:hits") var stoic_hits: int = 0
+## The CHAIN_ONLY break-out move started at the threshold (give it
+## super_armor and a KNOCKDOWN hitbox around the monster).
+@export var stoic_move: StringName = &""
 @export_group("")
 ## Null for characters that do not attack (the training dummy).
 @export var moveset: MoveSet
@@ -115,6 +127,19 @@ func validate() -> Array[String]:
 			for other: MoveData in moveset.moves:
 				if other != null and other != ai_move and other.start == MoveData.Start.NEUTRAL and other.button == ai_move.button:
 					problems.append("ai_attack_move '%s' shares its button with NEUTRAL move '%s' (the AI could start the wrong one)" % [ai_attack_move, other.id])
+	if ai_far_move != &"":
+		if moveset == null or moveset.index_of(ai_far_move) < 0:
+			problems.append("ai_far_move '%s' is not in the moveset" % ai_far_move)
+		elif moveset.moves[moveset.index_of(ai_far_move)].start != MoveData.Start.NEUTRAL:
+			problems.append("ai_far_move '%s' must be a NEUTRAL move" % ai_far_move)
+		elif moveset.index_of(ai_attack_move) >= 0 and moveset.moves[moveset.index_of(ai_far_move)].button == moveset.moves[moveset.index_of(ai_attack_move)].button:
+			problems.append("ai_far_move and ai_attack_move need different buttons")
+		if ai_far_range <= ai_attack_range:
+			problems.append("ai_far_range must be > ai_attack_range")
+	if stoic_hits < 0:
+		problems.append("stoic_hits must be >= 0")
+	if stoic_hits > 0 and (moveset == null or moveset.index_of(stoic_move) < 0):
+		problems.append("stoic_move '%s' is not in the moveset" % stoic_move)
 	if moveset != null:
 		problems.append_array(moveset.validate())
 	return problems

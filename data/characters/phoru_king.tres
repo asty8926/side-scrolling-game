@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" uid="uid://ds2k12w7pdeit" path="res://game/sim/character_data.gd" id="1_char"]
 [ext_resource type="Script" uid="uid://ddag74xu1hrpo" path="res://game/sim/hurtbox_data.gd" id="2_hurt"]
-[ext_resource type="Resource" uid="uid://dwoem0x37ulht" path="res://data/characters/phoru_chief_moves.tres" id="3_moves"]
+[ext_resource type="Resource" path="res://data/characters/phoru_king_moves.tres" id="3_moves"]
 
 [sub_resource type="Resource" id="hurtbox"]
 script = ExtResource("2_hurt")
@@ -22,5 +22,9 @@ ai_aggro_range = 20000
 ai_attack_range = 1500
 ai_stop_range = 1100
 ai_cooldown_ticks = 80
-ai_attack_move = &"phoru_chief_slam"
+ai_attack_move = &"phoru_king_slam"
+ai_far_move = &"phoru_king_charge"
+ai_far_range = 9000
+stoic_hits = 12
+stoic_move = &"phoru_king_roar"
 moveset = ExtResource("3_moves")
