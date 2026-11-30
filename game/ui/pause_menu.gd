@@ -1,0 +1,167 @@
+class_name PauseMenu
+extends CanvasLayer
+## Esc: pauses the sim and shows Resume, Fullscreen on/off, the controls
+## (labels of the bound physical keys, so AZERTY shows W) and Quit. Esc or
+## Resume closes it. Presses made in the menu never reach the sim.
+
+@export var driver: SimDriver
+@export var display_mode: DisplayMode
+
+## Gameplay actions and what they do, in the order shown.
+const CONTROLS: Array[Array] = [
+	[&"left", "walk left (double-tap: run)"],
+	[&"right", "walk right (double-tap: run)"],
+	[&"up", "jump (twice: double jump)"],
+	[&"down", "drop through a platform"],
+	[&"attack_z", "kick (Z strings)"],
+	[&"attack_x", "arrows (X strings)"],
+	[&"skill_1", "skill 1"],
+	[&"skill_2", "skill 2"],
+	[&"skill_3", "skill 3"],
+	[&"skill_4", "skill 4"],
+	[&"awaken", "awaken"],
+]
+const DEBUG_CONTROLS: Array[Array] = [
+	[&"debug_overlay", "debug overlay"],
+	[&"debug_pause", "pause the sim"],
+	[&"debug_step", "step one tick"],
+	[&"debug_reset", "reset dummy and monsters"],
+	[&"debug_kd_gauge", "KD gauges"],
+	[&"debug_record_replay", "record a replay"],
+]
+
+var _root: Control
+var _fullscreen_button: Button
+var _resume_button: Button
+var _controls_label: Label
+var _was_paused: bool = false
+
+
+func _ready() -> void:
+	layer = 20
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_build()
+	_root.visible = false
+
+
+func is_open() -> bool:
+	return _root != null and _root.visible
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_echo() or not event.is_action_pressed(&"pause_menu"):
+		return
+	if is_open():
+		close()
+	else:
+		open()
+	get_viewport().set_input_as_handled()
+
+
+func open() -> void:
+	if is_open():
+		return
+	if driver != null:
+		_was_paused = driver.paused
+		driver.paused = true
+	_refresh()
+	_root.visible = true
+	_resume_button.grab_focus()
+
+
+func close() -> void:
+	if not is_open():
+		return
+	_root.visible = false
+	if driver != null:
+		driver.paused = _was_paused
+		driver.discard_buffered_input()
+
+
+func toggle_fullscreen() -> void:
+	if display_mode != null:
+		display_mode.set_fullscreen(not display_mode.is_fullscreen())
+	_refresh()
+
+
+## The controls list as shown (public for tests).
+static func controls_text() -> String:
+	var lines: PackedStringArray = PackedStringArray()
+	for row: Array in CONTROLS:
+		lines.append(_row(row))
+	if OS.is_debug_build():
+		lines.append("")
+		for row: Array in DEBUG_CONTROLS:
+			lines.append(_row(row))
+	lines.append("")
+	lines.append("F11 / Alt+Enter  fullscreen     Esc  this menu")
+	return "\n".join(lines)
+
+
+static func _row(row: Array) -> String:
+	var action: StringName = row[0]
+	var what: String = row[1]
+	var key: String = KeyLabel.for_action(action) if InputMap.has_action(action) else "?"
+	return "%-6s %s" % [key, what]
+
+
+func _refresh() -> void:
+	var on: bool = display_mode.is_fullscreen() if display_mode != null else false
+	_fullscreen_button.text = "Fullscreen: %s" % ("On" if on else "Off")
+	_controls_label.text = controls_text()
+
+
+func _build() -> void:
+	_root = Control.new()
+	_root.name = "Menu"
+	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_root)
+	var dim: ColorRect = ColorRect.new()
+	dim.name = "Dim"
+	dim.color = Color(0.0, 0.0, 0.0, 0.55)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.add_child(dim)
+	var panel: PanelContainer = PanelContainer.new()
+	panel.name = "Panel"
+	panel.set_anchors_preset(Control.PRESET_CENTER)
+	panel.offset_left = -330
+	panel.offset_right = 330
+	panel.offset_top = -330
+	panel.offset_bottom = 330
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = Color(0.07, 0.08, 0.11, 0.94)
+	style.set_corner_radius_all(10)
+	style.set_content_margin_all(24)
+	panel.add_theme_stylebox_override("panel", style)
+	_root.add_child(panel)
+	var column: VBoxContainer = VBoxContainer.new()
+	column.add_theme_constant_override("separation", 12)
+	panel.add_child(column)
+	var title: Label = Label.new()
+	title.text = "Paused"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 34)
+	column.add_child(title)
+	_resume_button = _button(column, "Resume", "ResumeButton", close)
+	_fullscreen_button = _button(column, "Fullscreen", "FullscreenButton", toggle_fullscreen)
+	_button(column, "Quit", "QuitButton", func() -> void: get_tree().quit())
+	var heading: Label = Label.new()
+	heading.text = "Controls"
+	heading.add_theme_font_size_override("font_size", 22)
+	column.add_child(heading)
+	_controls_label = Label.new()
+	_controls_label.name = "Controls"
+	_controls_label.add_theme_font_size_override("font_size", 17)
+	_controls_label.add_theme_color_override("font_color", Color(0.86, 0.86, 0.82))
+	column.add_child(_controls_label)
+
+
+func _button(parent: Control, text: String, node_name: String, action: Callable) -> Button:
+	var button: Button = Button.new()
+	button.name = node_name
+	button.text = text
+	button.custom_minimum_size = Vector2(0, 44)
+	button.add_theme_font_size_override("font_size", 20)
+	button.pressed.connect(action)
+	parent.add_child(button)
+	return button

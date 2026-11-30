@@ -67,6 +67,12 @@ func _physics_process(_delta: float) -> void:
 	step_once()
 
 
+## Drops input pressed while paused (see InputSampler.discard_latches).
+func discard_buffered_input() -> void:
+	if _sampler != null:
+		_sampler.discard_latches()
+
+
 ## One sim tick. Called by _physics_process; tests may call it directly.
 func step_once() -> void:
 	var inputs: Array[InputFrame] = _collect_inputs()

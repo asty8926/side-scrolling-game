@@ -1,4 +1,4 @@
-[gd_scene load_steps=21 format=3 uid="uid://ct4vh1ogesovc"]
+[gd_scene load_steps=22 format=3 uid="uid://ct4vh1ogesovc"]
 
 [ext_resource type="Script" uid="uid://dlr0ckqydok58" path="res://game/sim_driver.gd" id="1_driver"]
 [ext_resource type="Script" uid="uid://dmgaipp6eaeby" path="res://game/input/input_hint.gd" id="2_hint"]
@@ -16,6 +16,7 @@
 [ext_resource type="Script" uid="uid://cdd5twjj3h8np" path="res://game/view/display_mode.gd" id="12_display"]
 [ext_resource type="Script" uid="uid://culjax8cyho0f" path="res://game/view/combat_fx.gd" id="13_fx"]
 [ext_resource type="Script" uid="uid://dn4v6yt64n3qk" path="res://game/view/training_hud.gd" id="14_hud"]
+[ext_resource type="Script" path="res://game/ui/pause_menu.gd" id="15_pause"]
 [ext_resource type="Resource" uid="uid://ca3pskopkg48x" path="res://data/view/side_camera.tres" id="11_cam"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_material"]
@@ -172,3 +173,8 @@ world_root = NodePath("..")
 
 [node name="DisplayMode" type="Node" parent="."]
 script = ExtResource("12_display")
+
+[node name="PauseMenu" type="CanvasLayer" parent="." node_paths=PackedStringArray("driver", "display_mode")]
+script = ExtResource("15_pause")
+driver = NodePath("../SimDriver")
+display_mode = NodePath("../DisplayMode")
