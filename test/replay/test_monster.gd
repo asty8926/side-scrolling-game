@@ -154,6 +154,37 @@ func test_the_debug_reset_revives_a_dead_monster() -> void:
 	assert_eq(phoru.hp, world.characters[phoru.character].max_hp)
 
 
+func test_a_defeated_player_respawns_on_its_timer() -> void:
+	var world: SimWorld = _arena()
+	var ranger: SimFighter = world.fighters[0]
+	var data: CharacterData = world.characters[ranger.character]
+	assert_gt(data.respawn_ticks, 0, "the F4 reset skips players, so the ranger needs a timer")
+	_phoru(world).x = ranger.x - 20000
+	_phoru(world).home_x = _phoru(world).x
+	ranger.hp = 100
+	var moves: MoveSet = data.moveset
+	SimCombat._take_hit(world, -1, ranger, moves.moves[moves.index_of(&"ranger_z1")], 163)
+	assert_eq(ranger.hp, 0)
+	for _i: int in data.down_ticks + 60:
+		_step(world)
+		if ranger.is_dead():
+			break
+	assert_true(ranger.is_dead(), "the ranger lies down, then is defeated")
+	_step(world, 0, data.respawn_ticks)
+	assert_false(ranger.is_dead(), "back after respawn_ticks")
+	assert_eq(ranger.hp, data.max_hp)
+	assert_eq(_events_of(&"respawn", ranger.id).size(), 1)
+
+
+func test_ai_attack_move_must_not_share_its_button_with_another_neutral_move() -> void:
+	var data: CharacterData = (load(SimSetup.PHORU) as CharacterData).duplicate(true) as CharacterData
+	var clone: MoveData = data.moveset.moves[data.moveset.index_of(data.ai_attack_move)].duplicate() as MoveData
+	clone.id = &"phoru_scratch_twin"
+	data.moveset.moves.append(clone)
+	var problems: Array[String] = data.validate()
+	assert_true(problems.any(func(p: String) -> bool: return p.contains("shares its button")), str(problems))
+
+
 func test_the_ai_is_deterministic() -> void:
 	var a: SimWorld = _arena()
 	var b: SimWorld = _arena()
