@@ -107,6 +107,16 @@ func _apply_carry() -> void:
 	carry = PackedInt64Array()
 
 
+## Deferred scene reload for change_setup; a failed reload is reported, not
+## silently dropped (the current room then keeps running).
+func _reload_scene() -> void:
+	if not is_inside_tree():
+		return
+	var err: Error = get_tree().reload_current_scene()
+	if err != OK:
+		push_error("SimDriver.change_setup: could not reload the scene for '%s' (%s)" % [setup_override, error_string(err)])
+
+
 ## Switches to another SimSetup (pause menu: training arena or the dungeon,
 ## or a restart after a stage clear).
 func change_setup(next: StringName) -> void:
@@ -115,7 +125,7 @@ func change_setup(next: StringName) -> void:
 		return
 	setup_override = next
 	if reload_on_change and is_inside_tree():
-		get_tree().reload_current_scene.call_deferred()
+		_reload_scene.call_deferred()
 		return
 	var created: SimWorld = SimSetup.create(next, world_seed)
 	if created != null:

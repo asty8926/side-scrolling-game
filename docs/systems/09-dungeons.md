@@ -77,7 +77,7 @@ From ElWiki Commands: jump = "up by a single platform in height... most dungeon 
 
 ## First room with a gate (built)
 
-`dungeon` setup, `data/rooms/dungeon_1.tres`: a 60 m long room (−6000 to 30000 sub) with three platforms and four Phorus. All values are [ours].
+`dungeon` setup, `data/rooms/dungeon_1.tres`: a 36 m long room (−6000 to 30000 sub) with three platforms and four Phorus. All values are [ours].
 
 | Value | Ours |
 |---|---|
