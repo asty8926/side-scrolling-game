@@ -116,3 +116,29 @@ func test_the_player_dies_at_zero_hp_and_respawns_at_the_spawn() -> void:
 	assert_almost_eq(ranger.x, ranger.home_x, world.movement.half_width, "at the spawn (body push from a Phoru standing there)")
 	assert_true(ranger.is_invulnerable(), "briefly invulnerable after the respawn")
 	assert_ne(phoru.hp, 0)
+
+
+func test_a_button_during_hitstop_restarts_the_stance_delay() -> void:
+	var world: SimWorld = SimSetup.create(&"training", 1)
+	var ranger: SimFighter = world.fighters[0]
+	var data: CharacterData = world.characters[0]
+	_step(world, 0, data.mp_still_after_ticks + 2)
+	assert_eq(ranger.still_ticks, data.mp_still_after_ticks, "in the stance")
+	world.fighters[1].hitstop = 3
+	var mp: int = ranger.mp
+	_step(world, InputFrame.X)
+	assert_eq(ranger.still_ticks, 0, "a press on a frozen tick resets the delay")
+	assert_eq(ranger.mp, mp, "no regen while frozen")
+
+
+func test_a_hot_reload_clamps_stored_mp_to_the_new_cap() -> void:
+	var world: SimWorld = SimSetup.create(&"training", 1)
+	var ranger: SimFighter = world.fighters[0]
+	ranger.mp = 10 * SimFighter.MP_UNIT
+	var same: CharacterData = world.characters[0].duplicate() as CharacterData
+	assert_eq(world.replace_character(0, same), [] as Array[String])
+	assert_eq(ranger.mp, 10 * SimFighter.MP_UNIT, "kept while under a positive cap")
+	var no_mp: CharacterData = world.characters[0].duplicate() as CharacterData
+	no_mp.max_mp = 0
+	assert_eq(world.replace_character(0, no_mp), [] as Array[String])
+	assert_eq(ranger.mp, 0, "MP turned off clears the meter")
