@@ -1,0 +1,182 @@
+extends ReplayTest
+## Awakening (docs/systems/06, ElWiki Awakening_Mode): 100 hits dealt or 50
+## taken make a bead (max 3); Ctrl spends every bead for 30 s each with +20%
+## attack and a short world freeze; Rena's NF refills, and stays full at 3.
+
+const UNIT: int = SimFighter.MP_UNIT
+
+
+func _world() -> SimWorld:
+	return SimSetup.create(&"training", 1)
+
+
+func _step(world: SimWorld, held: int = 0, previous: int = 0) -> void:
+	world.step([InputFrame.from_held(0, previous, held)] as Array[InputFrame])
+
+
+func _awaken(world: SimWorld) -> void:
+	_step(world, InputFrame.AWAKEN)
+	_step(world, 0, InputFrame.AWAKEN)
+
+
+func _count(world: SimWorld, type: StringName) -> int:
+	var n: int = 0
+	for event: SimEvent in world.events:
+		n += 1 if event.type == type else 0
+	return n
+
+
+func test_the_ranger_data_matches_elwiki() -> void:
+	var data: CharacterData = load(SimSetup.RANGER) as CharacterData
+	assert_eq(data.awk_max_beads, 3)
+	assert_eq(data.awk_charge_per_bead / data.awk_charge_dealt, 100, "100 hits dealt")
+	assert_eq(data.awk_charge_per_bead / data.awk_charge_taken, 50, "50 hits taken")
+	assert_eq(data.awk_ticks_per_bead, 30 * 60)
+	assert_eq(data.awk_damage_pct, 20)
+	assert_eq((load(SimSetup.DUMMY) as CharacterData).awk_max_beads, 0, "the dummy cannot awaken")
+
+
+func test_hits_dealt_and_taken_fill_beads_up_to_three() -> void:
+	var world: SimWorld = _world()
+	var ranger: SimFighter = world.fighters[0]
+	for _i: int in 100:
+		SimCombat._awakening_charge(world, ranger, 0)
+	assert_eq(ranger.awk_beads, 1, "100 dealt")
+	for _i: int in 50:
+		SimCombat._awakening_charge(world, ranger, 1)
+	assert_eq(ranger.awk_beads, 2, "50 taken")
+	for _i: int in 400:
+		SimCombat._awakening_charge(world, ranger, 1)
+	assert_eq(ranger.awk_beads, 3)
+	assert_eq(ranger.awk_charge, 0, "a full set stops charging")
+
+
+func test_landing_a_kick_charges_the_gauge() -> void:
+	var presses: Dictionary[int, int] = {0: InputFrame.Z}
+	var result: ReplayRunner.Result = ReplayRunner.run(tapped(&"training", 20, presses))
+	assert_eq(result.world.fighters[0].awk_charge, 1)
+
+
+func test_ctrl_spends_every_bead_for_thirty_seconds_each() -> void:
+	var world: SimWorld = _world()
+	var ranger: SimFighter = world.fighters[0]
+	ranger.awk_beads = 2
+	_step(world, InputFrame.AWAKEN)
+	assert_eq(_count(world, &"awaken"), 1)
+	assert_true(ranger.is_awakened())
+	assert_eq(ranger.awk_stacks, 2)
+	assert_eq(ranger.awk_beads, 0)
+	assert_eq(ranger.awk_ticks, 2 * 1800)
+	assert_gt(ranger.hitstop, 0, "the world freezes")
+
+
+func test_no_bead_no_awakening() -> void:
+	var world: SimWorld = _world()
+	_awaken(world)
+	assert_false(world.fighters[0].is_awakened())
+
+
+func test_cannot_awaken_while_being_hit() -> void:
+	var world: SimWorld = _world()
+	var ranger: SimFighter = world.fighters[0]
+	ranger.awk_beads = 1
+	ranger.hitstun = 20
+	_step(world, InputFrame.AWAKEN)
+	assert_false(ranger.is_awakened())
+	assert_eq(ranger.awk_beads, 1)
+
+
+func test_awakening_adds_twenty_percent_damage() -> void:
+	var world: SimWorld = _world()
+	var ranger: SimFighter = world.fighters[0]
+	assert_eq(SimCombat._awakened_damage(world, ranger, 1000), 1000)
+	ranger.awk_ticks = 100
+	ranger.awk_stacks = 1
+	assert_eq(SimCombat._awakened_damage(world, ranger, 1000), 1200)
+
+
+func test_reawakening_adds_time_and_stacks() -> void:
+	var world: SimWorld = _world()
+	var ranger: SimFighter = world.fighters[0]
+	ranger.awk_beads = 1
+	_awaken(world)
+	for _i: int in 40:
+		_step(world)
+	var left: int = ranger.awk_ticks
+	ranger.awk_beads = 1
+	_step(world, InputFrame.AWAKEN)
+	assert_eq(ranger.awk_stacks, 2)
+	assert_eq(ranger.awk_ticks, left - 1 + 1800)
+
+
+func test_it_ends_after_its_time() -> void:
+	var world: SimWorld = _world()
+	var ranger: SimFighter = world.fighters[0]
+	ranger.awk_beads = 1
+	_awaken(world)
+	var ended: int = 0
+	for _i: int in 1900:
+		_step(world)
+		ended += _count(world, &"awaken_end")
+	assert_false(ranger.is_awakened())
+	assert_eq(ranger.awk_stacks, 0)
+	assert_eq(ended, 1)
+
+
+func test_awakening_refills_nf_and_turns_extra_nf_into_mp() -> void:
+	var world: SimWorld = _world()
+	var ranger: SimFighter = world.fighters[0]
+	ranger.nf = 2
+	ranger.mp = 0
+	ranger.awk_beads = 1
+	_step(world, InputFrame.AWAKEN)
+	assert_eq(ranger.nf, 5)
+	assert_gte(ranger.mp, 2 * 15 * UNIT, "2 NF over the max = 30 MP")
+
+
+func test_three_bead_awakening_keeps_nf_full() -> void:
+	var world: SimWorld = _world()
+	var ranger: SimFighter = world.fighters[0]
+	var moves: MoveSet = world.characters[0].moveset
+	var z4: MoveData = moves.moves[moves.index_of(&"ranger_z4")]
+	ranger.nf = 5
+	ranger.awk_ticks = 100
+	ranger.awk_stacks = 3
+	assert_gt(SimCombat._nature_force(world, ranger, world.fighters[1], z4, 10), 0, "the explosion still fires")
+	assert_eq(ranger.nf, 5, "unlimited NF")
+	ranger.awk_stacks = 2
+	SimCombat._nature_force(world, ranger, world.fighters[1], z4, 20)
+	assert_eq(ranger.nf, 4, "2 stacks spend as usual")
+
+
+func test_awakening_survives_a_snapshot() -> void:
+	var world: SimWorld = _world()
+	var ranger: SimFighter = world.fighters[0]
+	ranger.awk_charge = 42
+	ranger.awk_beads = 1
+	ranger.awk_ticks = 500
+	ranger.awk_stacks = 2
+	var copy: SimWorld = _world()
+	assert_eq(copy.restore(world.snapshot()), OK)
+	var other: SimFighter = copy.fighters[0]
+	assert_eq([other.awk_charge, other.awk_beads, other.awk_ticks, other.awk_stacks], [42, 1, 500, 2])
+
+
+func test_the_hud_text() -> void:
+	var data: CharacterData = load(SimSetup.RANGER) as CharacterData
+	var f: SimFighter = SimFighter.new()
+	f.awk_beads = 1
+	f.awk_charge = 40
+	assert_eq(TrainingHud.awk_text(f, data), "◆◇◇  40%")
+	f.awk_beads = 3
+	assert_eq(TrainingHud.awk_text(f, data), "◆◆◆  Ctrl!")
+	f.awk_ticks = 1630
+	f.awk_stacks = 3
+	assert_eq(TrainingHud.awk_text(f, data), "AWAKENED x3  28 s")
+	assert_eq(TrainingHud.awk_text(f, load(SimSetup.DUMMY) as CharacterData), "")
+
+
+func test_awakening_events_have_sounds() -> void:
+	var world: SimWorld = _world()
+	assert_eq(SoundFx.sound_for(world, SimEvent.new(0, &"awaken", 1)), &"skill")
+	assert_eq(SoundFx.sound_for(world, SimEvent.new(0, &"awaken_bead", 1)), &"gate")

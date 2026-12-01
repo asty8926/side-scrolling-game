@@ -34,6 +34,7 @@ static func begin_tick(world: SimWorld, f: SimFighter, history: InputHistory) ->
 	var data: CharacterData = world.characters[f.character]
 	_tick_knockdown(world, f, data)
 	_tick_mp(f, data, history)
+	_tick_awakening(world, f, data, history)
 	if f.is_down():
 		f.idle_ticks = 0
 		f.dash_attack_ticks = 0
@@ -207,6 +208,58 @@ static func add_mp(f: SimFighter, data: CharacterData, amount: int) -> void:
 	f.mp = clampi(f.mp + amount, 0, data.max_mp * SimFighter.MP_UNIT)
 
 
+## Awakening (ElWiki Awakening_Mode): the timer runs down; Ctrl with a bead
+## spends every bead for 30 s each, +20% attack, a short world freeze, and
+## Nature's Force refilled (kept full at 3 stacks). Re-awakening adds time.
+static func _tick_awakening(world: SimWorld, f: SimFighter, data: CharacterData, history: InputHistory) -> void:
+	if f.awk_ticks > 0:
+		f.awk_ticks -= 1
+		if f.awk_ticks == 0:
+			f.awk_stacks = 0
+			world.emit_event(&"awaken_end", f.id)
+	if data.awk_max_beads <= 0 or f.awk_beads <= 0 or (history.pressed_ago(0) & InputFrame.AWAKEN) == 0:
+		return
+	if f.is_dead() or f.is_down() or f.hitstun > 0:
+		return
+	f.awk_stacks = mini(f.awk_stacks + f.awk_beads, SimFighter.MAX_BEADS)
+	f.awk_ticks += f.awk_beads * data.awk_ticks_per_bead
+	f.awk_beads = 0
+	f.hitstop = maxi(f.hitstop, data.awk_freeze_ticks)  # a global pause
+	f.invuln_ticks = maxi(f.invuln_ticks, data.awk_freeze_ticks)
+	if data.nf_max > 0:
+		# ElWiki: awakening recovers 5 NF (our nf_max); each NF that would go
+		# over the max gives 15 MP, so the excess is the NF already held.
+		var excess: int = f.nf
+		f.nf = data.nf_max
+		add_mp(f, data, excess * data.nf_awaken_excess_mp * SimFighter.MP_UNIT)
+	world.emit_event(&"awaken", f.id, f.awk_stacks)
+
+
+## Awakening charge for a landed hit: the attacker for dealing, the target
+## for taking it; a full gauge becomes a bead.
+static func _awakening_charge(world: SimWorld, f: SimFighter, amount_of: int) -> void:
+	if f == null or f.character >= world.characters.size():
+		return
+	var data: CharacterData = world.characters[f.character]
+	if data.awk_max_beads <= 0 or f.awk_beads >= data.awk_max_beads:
+		return
+	var amount: int = data.awk_charge_dealt if amount_of == 0 else data.awk_charge_taken
+	f.awk_charge += amount
+	if f.awk_charge >= data.awk_charge_per_bead:
+		f.awk_charge -= data.awk_charge_per_bead
+		f.awk_beads += 1
+		if f.awk_beads >= data.awk_max_beads:
+			f.awk_charge = 0
+		world.emit_event(&"awaken_bead", f.id, f.awk_beads)
+
+
+## Damage with the attacker's awakening bonus.
+static func _awakened_damage(world: SimWorld, attacker: SimFighter, damage: int) -> int:
+	if attacker == null or not attacker.is_awakened() or attacker.character >= world.characters.size():
+		return damage
+	return damage * (100 + world.characters[attacker.character].awk_damage_pct) / 100
+
+
 ## Nature's Force (ElWiki): the first hit of each Z/X command counts toward
 ## the next NF (every nf_commands_per); a string's last command spends 1 NF
 ## for an explosion. Returns the explosion's extra damage (0 = none).
@@ -219,7 +272,8 @@ static func _nature_force(world: SimWorld, attacker: SimFighter, target: SimFigh
 	attacker.nf_last_key = maxi(start_tick, -1)
 	var bonus: int = 0
 	if move.nf_finisher and attacker.nf > 0:
-		attacker.nf -= 1
+		if attacker.awk_stacks < SimFighter.MAX_BEADS:
+			attacker.nf -= 1  # 3-bead awakening: unlimited NF (ElWiki)
 		bonus = data.attack * data.nf_burst_pct / 100
 		world.emit_event(&"nf_burst", attacker.id, target.id, move.id)
 	attacker.nf_commands += 1
@@ -721,6 +775,10 @@ static func apply_hits(world: SimWorld) -> void:
 	for hit: PendingHit in world.pending_hits:
 		var damage: int = hit_damage(world, hit.attacker.character, hit.target, hit.move)
 		damage += _nature_force(world, hit.attacker, hit.target, hit.move, world.tick - hit.attacker.move_tick)
+		damage = _awakened_damage(world, hit.attacker, damage)
+		if not world.is_door(hit.target):
+			_awakening_charge(world, hit.attacker, 0)
+			_awakening_charge(world, hit.target, 1)
 		world.emit_hit(hit.attacker.id, hit.target.id, hit.move, damage, hit.target.is_down())
 		_take_hit(world, hit.dir, hit.target, hit.move, damage)
 		_hit_mp(world, hit.attacker.id, hit.target, hit.move)
@@ -882,6 +940,11 @@ static func _projectile_strike(world: SimWorld, projectile: SimProjectile, best:
 		# The command's start tick: every arrow of one command shares it.
 		var shot: ProjectileData = projectile_data(world, projectile)
 		damage += _nature_force(world, attacker, best, move, world.tick - (shot.lifetime_ticks - projectile.ticks_left) - shot.spawn_tick)
+		damage = _awakened_damage(world, attacker, damage)
+		if not world.is_door(best):
+			_awakening_charge(world, attacker, 0)
+	if not world.is_door(best):
+		_awakening_charge(world, best, 1)
 	var was_down: bool = best.is_down()
 	_take_hit(world, projectile.dir, best, move, damage)
 	world.emit_hit(projectile.owner, best.id, move, damage, was_down)

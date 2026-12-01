@@ -63,6 +63,23 @@ extends Resource
 ## Invulnerability after a Mana Break (ElWiki: it "ends as the player touches
 ## the solid ground"; ours is a fixed time that covers the fall). # est
 @export_range(0, 300, 1, "suffix:ticks") var mana_break_invuln_ticks: int = 40
+@export_group("Awakening (docs/systems/06-awakening.md)")
+## Most beads; 0 = cannot awaken (monsters). ElWiki: 3. # doc
+@export_range(0, 3, 1) var awk_max_beads: int = 0
+## Charge per bead. ElWiki: 100 hits dealt or 50 taken per bead. # doc
+@export_range(1, 1000, 1) var awk_charge_per_bead: int = 100
+## Charge for each hit landed. # doc
+@export_range(0, 100, 1) var awk_charge_dealt: int = 1
+## Charge for each hit taken (twice a dealt hit). # doc
+@export_range(0, 100, 1) var awk_charge_taken: int = 2
+## Duration per bead spent. ElWiki: 30 s. # doc
+@export_range(1, 36000, 1, "suffix:ticks") var awk_ticks_per_bead: int = 1800
+## Attack bonus while awakened. ElWiki: +20%. # doc
+@export_range(0, 200, 1, "suffix:%") var awk_damage_pct: int = 20
+## World freeze on activation. ElWiki: ~0.3 s since 2021. # doc
+@export_range(0, 120, 1, "suffix:ticks") var awk_freeze_ticks: int = 18
+## Nature's Force: MP per NF over the max when awakening refills NF. ElWiki: 15. # doc
+@export_range(0, 100, 1, "suffix:MP") var nf_awaken_excess_mp: int = 15
 @export_group("Nature's Force (docs/systems/07-natures-force.md)")
 ## Most NF orbs; 0 = no Nature's Force (everyone but elves). ElWiki: 5. # doc
 @export_range(0, 9, 1) var nf_max: int = 0
