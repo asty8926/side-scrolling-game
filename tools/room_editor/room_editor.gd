@@ -96,8 +96,7 @@ func apply_to_layout() -> Array[String]:
 			RoomEditorHandle.Kind.BARRIER:
 				barriers.append(x)
 			RoomEditorHandle.Kind.DOOR:
-				if handle.door == null:
-					door_problems.append("the door handle needs a DoorData (set its Door in the inspector)")
+				door_problems.append_array(door_problems_of(handle.door))
 				door = handle.door
 				layout.door_x = x
 			RoomEditorHandle.Kind.SPAWN:
@@ -123,6 +122,23 @@ func save_layout() -> void:
 		push_error("RoomEditor: could not save %s (error %d)" % [layout.resource_path, error])
 	else:
 		print("RoomEditor: saved %s" % layout.resource_path)
+
+
+## Checks a door handle's DoorData by its fields (DoorData and CharacterData
+## are not tool scripts, so their validate() cannot run in the editor).
+static func door_problems_of(door: DoorData) -> Array[String]:
+	if door == null:
+		return ["the door handle needs a DoorData (set its Door in the inspector)"] as Array[String]
+	var problems: Array[String] = []
+	if door.id == &"":
+		problems.append("the door's DoorData needs an id")
+	if door.hurtbox == null:
+		problems.append("the door's DoorData needs a hurtbox")
+	if door.max_hp <= 0:
+		problems.append("the door's DoorData needs max_hp > 0")
+	if door.resource_path == "" or door.resource_path.contains("::"):
+		problems.append("pick a saved door (data/doors/*.tres), not a new embedded DoorData")
+	return problems
 
 
 ## Editor x (pixels) to snapped sub-units.
