@@ -114,6 +114,7 @@ func _reload_scene() -> void:
 		return
 	var err: Error = get_tree().reload_current_scene()
 	if err != OK:
+		carry = PackedInt64Array()  # the current room keeps running; drop the abandoned HP/MP
 		push_error("SimDriver.change_setup: could not reload the scene for '%s' (%s)" % [setup_override, error_string(err)])
 
 
@@ -121,6 +122,7 @@ func _reload_scene() -> void:
 ## or a restart after a stage clear).
 func change_setup(next: StringName) -> void:
 	if not SimSetup.has_setup(next):
+		carry = PackedInt64Array()
 		push_error("SimDriver.change_setup: unknown setup '%s'" % next)
 		return
 	setup_override = next
@@ -128,10 +130,12 @@ func change_setup(next: StringName) -> void:
 		_reload_scene.call_deferred()
 		return
 	var created: SimWorld = SimSetup.create(next, world_seed)
-	if created != null:
-		setup = next
-		world = created
-		_apply_carry()
+	if created == null:
+		carry = PackedInt64Array()
+		return
+	setup = next
+	world = created
+	_apply_carry()
 
 
 ## Interpolation fraction for views: 1.0 (hold the last tick) while no ticks
