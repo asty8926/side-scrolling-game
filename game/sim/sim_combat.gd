@@ -876,7 +876,10 @@ static func _take_hit(world: SimWorld, dir: int, target: SimFighter, move: MoveD
 	var data: CharacterData = world.characters[target.character]
 	var playing: MoveData = current_move(world, target)
 	if target.hp > 0 and playing != null and playing.super_armor:
-		# Super Armor: damage only; the move goes on.
+		# Super Armor: damage only; the move goes on. Some skills still push.
+		if move.pushes_super_armor:
+			var armored: MovementParams = world.movement
+			target.x = clampi(target.x + move.pushback * dir, world.room.left + armored.half_width, world.room.right - armored.half_width)
 		return
 	if target.hp > 0 and data.stoic_hits > 0 and target.combo >= data.stoic_hits and target.is_grounded():
 		_stoic_break(world, target, data)
