@@ -7,6 +7,7 @@ const PATH: String = "user://test_save_game.cfg"
 
 func after_each() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH + ".tmp"))
 
 
 func test_a_missing_file_is_a_fresh_save() -> void:
@@ -69,3 +70,17 @@ func test_the_results_screen_records_the_run_and_shows_the_best() -> void:
 	assert_false(again.new_best, "same rank, slower")
 	assert_eq(SaveGame.load_from(PATH).clears, 2)
 	assert_string_contains((again.find_child("Best", true, false) as Label).text, "1:30")
+
+
+func test_a_failed_write_keeps_the_previous_save() -> void:
+	var save: SaveGame = SaveGame.new()
+	save.record_clear(1, 300 * 60)
+	assert_eq(save.save_to(PATH), OK)
+	assert_false(FileAccess.file_exists(PATH + ".tmp"), "the temporary file is renamed away")
+	# A directory where the temporary file goes makes the next write fail.
+	assert_eq(DirAccess.make_dir_absolute(ProjectSettings.globalize_path(PATH + ".tmp")), OK)
+	save.record_clear(0, 200 * 60)
+	assert_ne(save.save_to(PATH), OK, "the failure is reported")
+	var kept: SaveGame = SaveGame.load_from(PATH)
+	assert_eq(kept.clears, 1, "the previous save is intact")
+	assert_eq(kept.best_rank, 1)

@@ -203,6 +203,12 @@ func validate() -> Array[String]:
 					problems.append("ai_anti_air_move needs its own button (it shares one with '%s')" % other.id)
 	if mana_break_rate < 0 or mana_break_min < 1 or mana_break_invuln_ticks < 0:
 		problems.append("mana_break_rate and mana_break_invuln_ticks must be >= 0 and mana_break_min >= 1")
+	if awk_max_beads > 0 and (awk_ticks_per_bead < 1 or awk_charge_per_bead < 1):
+		problems.append("awk_ticks_per_bead and awk_charge_per_bead must be >= 1")
+
+
+	if nf_max < 0 or nf_max > SimFighter.MAX_NF:
+		problems.append("nf_max must be in [0, %d] (what a snapshot can store)" % SimFighter.MAX_NF)
 	if drop_chance_pct < 0 or drop_chance_pct > 100:
 		problems.append("drop_chance_pct must be in [0, 100]")
 	for i: int in drops.size():
