@@ -32,7 +32,8 @@ static func load_from(path: String = PATH) -> SaveGame:
 	if config.load(path) != OK:
 		push_warning("SaveGame: cannot read %s, starting fresh" % path)
 		return save
-	var version: Variant = config.get_value("save", "version", VERSION)
+	# A file without a version is not trusted: its fields may mean anything.
+	var version: Variant = config.get_value("save", "version") if config.has_section_key("save", "version") else null
 	if not (version is int) or version != VERSION:
 		push_warning("SaveGame: unknown save version in %s, starting fresh" % path)
 		return save
@@ -64,6 +65,13 @@ func save_to(path: String = PATH) -> Error:
 	config.set_value("dungeon", "best_rank", best_rank)
 	config.set_value("dungeon", "best_ticks", best_ticks)
 	var temp: String = path + ".tmp"
+	if not FileAccess.file_exists(path) and FileAccess.file_exists(temp):
+		# The last save only survives in the temporary file (see load_from):
+		# promote it first, so staging the new write cannot truncate it.
+		var promoted: Error = DirAccess.rename_absolute(temp, path)
+		if promoted != OK:
+			push_warning("SaveGame: could not restore %s from %s (error %d); nothing written" % [path, temp, promoted])
+			return promoted
 	var error: Error = config.save(temp)
 	if error == OK:
 		var check: SaveGame = SaveGame.load_from(temp)
