@@ -9,6 +9,7 @@ func after_each() -> void:
 	SimDriver.setup_override = &""
 	SimDriver.carry = PackedInt64Array()
 	StageBanner.fade_in_pending = false
+	DungeonRun.active = null
 
 
 func _driver(setup: StringName) -> SimDriver:
@@ -221,7 +222,14 @@ func test_beating_the_boss_room_says_dungeon_clear_and_returns_to_the_arena() ->
 	assert_true(clear.visible)
 	assert_eq(clear.text, "DUNGEON CLEAR")
 	banner._process(StageBanner.CLEAR_SECONDS + 0.1)
+	assert_true(banner.results_shown(), "then the results screen")
+	assert_eq(driver.setup, &"dungeon_3", "waits for the player")
+	var z: InputEventKey = InputEventKey.new()
+	z.physical_keycode = KEY_Z
+	z.pressed = true
+	banner.results()._unhandled_input(z)
 	assert_eq(driver.setup, &"arena")
+	assert_null(DungeonRun.active, "the run is over")
 
 
 func test_the_king_view_is_the_biggest_and_gold() -> void:

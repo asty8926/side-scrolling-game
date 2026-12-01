@@ -74,9 +74,9 @@ From ElWiki Commands: jump = "up by a single platform in height... most dungeon 
 - [ ] Collision: player-monster pushboxes (no overlap except during pass moves), hitbox/hurtbox per frame, platform collision for monsters too.
 
 **Rank**
-- [ ] Results screen with per-category letters and an overall letter. Our categories (explicit formulas, unlike Elsword): **Combo** (max combo + % of hits inside combos), **Technique** (sum of per-move technique points, with diminishing returns for repeating the same move → rewards variety and the `ZZZ<<>`/`>>ZX` toolkit), **Damage taken** (hits received + HP lost), **Time** (vs par time per dungeon).
-- [ ] Letters: SS (displayed "S+"), S, A, B, C, D. Thresholds per dungeon in data.
-- [ ] Overall rank = rule on category letters (e.g. average of letter scores, capped by the worst category +2). Documented and unit-tested.
+- [x] Results screen with per-category letters and an overall letter (built, see "Results and rank" below; the categories differ slightly). Our categories (explicit formulas, unlike Elsword): **Combo** (max combo + % of hits inside combos), **Technique** (sum of per-move technique points, with diminishing returns for repeating the same move → rewards variety and the `ZZZ<<>`/`>>ZX` toolkit), **Damage taken** (hits received + HP lost), **Time** (vs par time per dungeon).
+- [x] Letters: SS, S, A, B, C, D (shown as SS for now; "S+" naming is open question 1). Thresholds in data (`data/rank/dungeon_rank.tres`; one file for now).
+- [x] Overall rank = average of the category letters (rounded toward the worse letter), at most 2 letters better than the worst category. Documented and unit-tested.
 - [ ] Co-op ready: per-player stats tracked by the simulation; party overall rank and per-player MVP.
 
 ## Sub-rooms, barriers and breakable doors (built)
@@ -163,6 +163,21 @@ Elsword bosses read through a few named moves (Banthus: Swing, Jumping Slash, Po
 All three have Super Armor: hits deal damage but do not flinch it or stop the move, and the view draws a red outline. Between attacks it flinches normally, so the player combos it after a whiff, until the Roar breaks the combo.
 
 Evidence: `docs/evidence/dungeon-boss-room.png`, `docs/evidence/boss-super-armor.png` (the red outline during the slam).
+
+## Results and rank (built)
+
+After the boss room's DUNGEON CLEAR banner, a results screen shows four categories with a letter each, and the overall rank. Physical Z, Enter or Space goes back to the training room. Stats are counted from sim events by `DungeonRun` (view side, no snapshot change). A run starts on a fresh entry to any stage and lasts across the teleports. Leaving the dungeon ends it.
+
+| Category | What counts | SS / S / A / B / C bars [ours] |
+|---|---|---|
+| Clear time | ticks from entry to the boss's death | ≤ 150 / 210 / 270 / 360 / 480 s |
+| Max combo | most hits in one combo on a monster (doors do not count) | ≥ 30 / 20 / 12 / 7 / 3 |
+| Technique | each move start scores 10, 6, 3, then 1 for repeats of the same move (variety pays) | ≥ 300 / 220 / 150 / 90 / 40 |
+| Hits taken | hits the player received | ≤ 0 / 3 / 6 / 10 / 15 |
+
+Overall: the average letter, rounded toward the worse one, and never more than 2 letters better than the worst category. Elsword's exact formulas are not published (see "End-of-dungeon rank" above), so ours are explicit and tunable in `data/rank/dungeon_rank.tres`.
+
+Evidence: `docs/evidence/dungeon-results.png`.
 
 ## Open questions
 
