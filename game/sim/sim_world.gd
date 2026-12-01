@@ -314,6 +314,14 @@ func step(inputs: Array[InputFrame]) -> void:
 				fighter.hitstop -= 1
 		tick += 1
 		return
+	# The exit timer counts from the tick after the break (combat below may
+	# break the door this tick).
+	_tick_door()
+	# Which side of each barrier a fighter started on: a long root-motion
+	# step must not carry it through (clamp_to_barriers).
+	var start_x: PackedInt64Array = PackedInt64Array()
+	for fighter: SimFighter in fighters:
+		start_x.append(fighter.x)
 	for fighter: SimFighter in fighters:
 		var history: InputHistory = histories[fighter.player] if fighter.player >= 0 and fighter.player < histories.size() else empty_history
 		if fighter.player == SimFighter.NO_PLAYER and fighter.character < characters.size() and characters[fighter.character].ai != CharacterData.AiKind.NONE:
@@ -323,7 +331,7 @@ func step(inputs: Array[InputFrame]) -> void:
 	for fighter: SimFighter in fighters:
 		SimCombat.apply_motion(self, fighter)
 	SimCombat.separate(self)
-	clamp_to_barriers()
+	clamp_to_barriers(start_x)
 	for fighter: SimFighter in fighters:
 		SimCombat.resolve_hits(self, fighter)
 	SimCombat.apply_hits(self)
@@ -332,8 +340,7 @@ func step(inputs: Array[InputFrame]) -> void:
 		SimCombat.fire_projectiles(self, fighter)
 	for fighter: SimFighter in fighters:
 		SimCombat.advance(fighter)
-	clamp_to_barriers()
-	_tick_door()
+	clamp_to_barriers(start_x)
 
 	for entity: SimEntity in entities:
 		entity.x += entity.vx
@@ -422,7 +429,9 @@ func barrier_between(a: int, b: int) -> bool:
 ## Keeps every living fighter on its side of each closed barrier (bodies
 ## touch the wall; nothing walks or is knocked through it), and left of a
 ## standing door's front face.
-func clamp_to_barriers() -> void:
+## `start_x` (optional, one per fighter) is where each fighter began the tick;
+## the side of a barrier is judged from there, not from the new position.
+func clamp_to_barriers(start_x: PackedInt64Array = PackedInt64Array()) -> void:
 	if room == null or movement == null:
 		return
 	var half: int = movement.half_width
@@ -438,10 +447,12 @@ func clamp_to_barriers() -> void:
 		if not barrier_closed(i):
 			continue
 		var bx: int = room.barriers[i]
-		for f: SimFighter in fighters:
+		for j: int in fighters.size():
+			var f: SimFighter = fighters[j]
 			if f.is_dead():
 				continue
-			if f.home_x <= bx if is_monster(f) else f.x <= bx:
+			var from_x: int = start_x[j] if j < start_x.size() else f.x
+			if f.home_x <= bx if is_monster(f) else from_x <= bx:
 				f.x = mini(f.x, bx - half)
 			else:
 				f.x = maxi(f.x, bx + half)

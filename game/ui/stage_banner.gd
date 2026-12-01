@@ -79,6 +79,8 @@ func _leave_stage() -> void:
 			_fade_in_left = FADE_SECONDS
 		driver.advance_stage(next)
 	else:
+		if not driver.reload_on_change:
+			_fade_in_left = FADE_SECONDS
 		driver.change_setup(&"arena")
 
 
