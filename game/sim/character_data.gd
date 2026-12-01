@@ -178,8 +178,13 @@ func validate() -> Array[String]:
 			problems.append("ai_far_move '%s' is not in the moveset" % ai_far_move)
 		elif moveset.moves[moveset.index_of(ai_far_move)].start != MoveData.Start.NEUTRAL:
 			problems.append("ai_far_move '%s' must be a NEUTRAL move" % ai_far_move)
-		elif moveset.index_of(ai_attack_move) >= 0 and moveset.moves[moveset.index_of(ai_far_move)].button == moveset.moves[moveset.index_of(ai_attack_move)].button:
-			problems.append("ai_far_move and ai_attack_move need different buttons")
+		else:
+			var far_move: MoveData = moveset.moves[moveset.index_of(ai_far_move)]
+			if ai_far_move == ai_attack_move:
+				problems.append("ai_far_move and ai_attack_move must be different moves")
+			for other: MoveData in moveset.moves:
+				if other != null and other != far_move and other.start == MoveData.Start.NEUTRAL and other.button == far_move.button:
+					problems.append("ai_far_move '%s' shares its button with NEUTRAL move '%s' (the AI could start the wrong one)" % [ai_far_move, other.id])
 		if ai_far_range <= ai_attack_range:
 			problems.append("ai_far_range must be > ai_attack_range")
 	if ai_anti_air_move != &"":

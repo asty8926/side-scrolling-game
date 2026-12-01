@@ -69,6 +69,26 @@ func test_super_armor_takes_damage_but_does_not_flinch() -> void:
 	assert_eq(king.hitstun, 0)
 	assert_eq(king.kd, 0)
 	assert_eq(king.x, x, "no pushback")
+	assert_eq(king.combo, 0, "armored hits are not a combo")
+	SimCombat._take_hit(world, SimFighter.RIGHT, king, _jab(world), 500)
+	assert_eq(king.combo, 0)
+
+
+func test_super_armor_is_not_carried_by_a_dash_kick() -> void:
+	var setup: Array = _arena(0)
+	var world: SimWorld = setup[0]
+	var king: SimFighter = setup[1]
+	var ranger: SimFighter = world.fighters[0]
+	ranger.x = king.x - 1000
+	_idle(world, 2)
+	assert_eq(_move_id(world, king), &"phoru_king_slam")
+	var moves: MoveSet = world.characters[0].moveset
+	ranger.move = moves.index_of(&"ranger_dash_z")
+	ranger.move_tick = 8
+	ranger.hit_keys.append(king.id)
+	var x: int = king.x
+	SimCombat._carry(world, ranger, 300)
+	assert_eq(king.x, x, "armored: not dragged along")
 
 
 func test_rail_stinger_pushes_the_king_through_super_armor() -> void:
@@ -126,6 +146,15 @@ func test_far_move_and_stoic_settings_are_validated() -> void:
 	var king: CharacterData = (load(SimSetup.PHORU_KING) as CharacterData).duplicate() as CharacterData
 	king.ai_far_move = &"phoru_king_slam"
 	assert_false(king.validate().is_empty(), "same button as the attack move")
+	king = (load(SimSetup.PHORU_KING) as CharacterData).duplicate() as CharacterData
+	var moves: MoveSet = king.moveset.duplicate() as MoveSet
+	var twin: MoveData = moves.moves[moves.index_of(king.ai_far_move)].duplicate() as MoveData
+	twin.id = &"phoru_king_twin"
+	var list: Array[MoveData] = moves.moves.duplicate()
+	list.insert(0, twin)
+	moves.moves = list
+	king.moveset = moves
+	assert_false(king.validate().is_empty(), "another NEUTRAL move on the far move's button")
 	king = (load(SimSetup.PHORU_KING) as CharacterData).duplicate() as CharacterData
 	king.ai_far_range = king.ai_attack_range
 	assert_false(king.validate().is_empty(), "far range inside the attack range")
