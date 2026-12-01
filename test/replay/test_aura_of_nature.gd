@@ -82,6 +82,30 @@ func test_bad_aura_settings_are_refused() -> void:
 	assert_string_contains("; ".join(shot.validate(0, 0)), "aura")
 
 
+func test_recovery_percentages_must_be_0_to_100() -> void:
+	var shot: ProjectileData = ProjectileData.new()
+	assert_eq(shot.validate(shot.spawn_tick, shot.spawn_tick), [] as Array[String], "0 is fine (an aura may restore only one resource)")
+	shot.aura_hp_pct = -5
+	assert_string_contains("; ".join(shot.validate(0, 0)), "aura_hp_pct")
+	shot.aura_hp_pct = 5
+	shot.aura_mp_pct = 101
+	assert_string_contains("; ".join(shot.validate(0, 0)), "aura_mp_pct")
+
+
+func test_a_player_at_0_hp_is_not_healed() -> void:
+	var world: SimWorld = _world()
+	var ranger: SimFighter = world.fighters[0]
+	_cast(world)
+	_idle(world, 20)
+	ranger.x = world.auras[0].x
+	ranger.hp = 0
+	var events: Array[SimEvent] = []
+	_idle(world, 120, events)
+	assert_eq(ranger.hp, 0, "a dying player stays at 0")
+	for event: SimEvent in events:
+		assert_ne(event.type, &"aura_heal")
+
+
 func test_an_aura_survives_a_snapshot() -> void:
 	var world: SimWorld = _world()
 	_cast(world)
@@ -107,3 +131,25 @@ func test_the_view_draws_the_aura() -> void:
 	for _i: int in 20:
 		driver.step_once()
 	assert_eq(view.shown_ids(), [driver.world.auras[0].id] as Array[int])
+
+
+
+func test_the_view_follows_an_aura_size_change() -> void:
+	var driver: SimDriver = SimDriver.new()
+	driver.setup = &"training"
+	driver.paused = true
+	add_child_autofree(driver)
+	var view: AuraView = AuraView.new()
+	view.driver = driver
+	add_child_autofree(view)
+	await get_tree().process_frame
+	_cast(driver.world)
+	for _i: int in 20:
+		driver.step_once()
+	var shot: ProjectileData = driver.world.aura_data(driver.world.auras[0])
+	var width: int = shot.aura_width
+	shot.aura_width = width * 2
+	driver.step_once()
+	var size: Vector2 = view.mesh_size(driver.world.auras[0].id)
+	shot.aura_width = width
+	assert_almost_eq(size.x, SimUnits.to_meters(width * 2), 0.001, "the column is rebuilt to the new width")
