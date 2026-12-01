@@ -19,6 +19,11 @@ const MAX_FREEZE_TICKS: int = 32
 ## the ↑ / ↓ it was made with. Stored in the existing word, so the snapshot
 ## format does not change.
 const FROZEN: int = 1 << 62
+## Bits 48..57 of `_consumed`: how many more frozen ticks were folded into
+## this frame (mark_frozen), so double_tap still measures real ticks.
+const FOLD_SHIFT: int = 48
+const FOLD_MAX: int = 1023
+const FOLD_MASK: int = FOLD_MAX << FOLD_SHIFT
 
 var _held: PackedInt64Array = PackedInt64Array()
 var _pressed: PackedInt64Array = PackedInt64Array()
@@ -69,14 +74,25 @@ func double_tap(button: int, window_ticks: int) -> bool:
 	if (pressed_ago(0) & button) == 0:
 		return false
 	var chain: int = 1
-	var last: int = 0
+	var last: int = 0  # ticks back to the last press in the chain
+	var ticks: int = 0  # ticks back to the frame at `ago`
 	var ago: int = 1
-	while ago < _count and ago - last <= window_ticks:
+	while ago < _count:
+		ticks += _span(ago - 1)
+		if ticks - last > window_ticks:
+			break
 		if (pressed_ago(ago) & button) != 0:
 			chain += 1
-			last = ago
+			last = ticks
 		ago += 1
 	return chain % 2 == 0
+
+
+## Sim ticks covered by the frame `ago` ticks back: 1, plus the frozen ticks
+## folded into it.
+func _span(ago: int) -> int:
+	var index: int = (_head - ago + CAPACITY) % CAPACITY
+	return 1 + ((_consumed[index] & FOLD_MASK) >> FOLD_SHIFT)
 
 
 ## True once if `button` was pressed within the last `buffer_ticks` ticks
@@ -117,6 +133,8 @@ func mark_frozen() -> void:
 	if (_consumed[previous] & FROZEN) == 0 or _pressed[previous] != 0:
 		return
 	_held[previous] = _held[_head]
+	var folds: int = mini(FOLD_MAX, ((_consumed[previous] & FOLD_MASK) >> FOLD_SHIFT) + 1)
+	_consumed[previous] = (_consumed[previous] & ~FOLD_MASK) | (folds << FOLD_SHIFT)
 	_pressed[_head] = 0
 	_held[_head] = 0
 	_consumed[_head] = 0
