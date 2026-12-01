@@ -55,28 +55,29 @@ func to_map(x: int, y: int) -> Vector2:
 	return Vector2((x - room.left) / width * MAP_SIZE.x, MAP_SIZE.y - (y - room.floor_y) / height * MAP_SIZE.y)
 
 
-## What the map shows now, as [kind, sim x] pairs (public for tests):
+## What the map shows now, as [kind, sim x, sim y] (feet height; barriers sit
+## on the floor) (public for tests):
 ## kinds are &"player", &"monster", &"boss", &"pickup", &"door", &"barrier".
 func markers() -> Array[Array]:
 	var out: Array[Array] = []
 	var world: SimWorld = driver.world
 	for i: int in world.room.barriers.size():
 		if world.barrier_closed(i):
-			out.append([&"barrier", world.room.barriers[i]])
+			out.append([&"barrier", world.room.barriers[i], world.room.floor_y])
 	for f: SimFighter in world.fighters:
 		if f.is_dead():
 			continue
 		var data: CharacterData = world.characters[f.character]
 		if world.is_door(f):
-			out.append([&"door", f.x])
+			out.append([&"door", f.x, f.y])
 		elif f.player != SimFighter.NO_PLAYER:
-			out.append([&"player", f.x])
+			out.append([&"player", f.x, f.y])
 		elif data.stoic_hits > 0:
-			out.append([&"boss", f.x])
+			out.append([&"boss", f.x, f.y])
 		else:
-			out.append([&"monster", f.x])
+			out.append([&"monster", f.x, f.y])
 	for pickup: SimPickup in world.pickups:
-		out.append([&"pickup", pickup.x])
+		out.append([&"pickup", pickup.x, pickup.y])
 	return out
 
 
@@ -95,7 +96,8 @@ func _draw_map() -> void:
 	for marker: Array in markers():
 		var kind: StringName = marker[0]
 		var x: int = marker[1]
-		var at: Vector2 = to_map(x, room.floor_y)
+		var y: int = marker[2]
+		var at: Vector2 = to_map(x, y)
 		match kind:
 			&"barrier":
 				_map.draw_line(Vector2(at.x, 4.0), Vector2(at.x, MAP_SIZE.y), Color(1.0, 1.0, 1.0, 0.9), 3.0)
