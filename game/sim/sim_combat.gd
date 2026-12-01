@@ -53,7 +53,13 @@ static func begin_tick(world: SimWorld, f: SimFighter, history: InputHistory) ->
 	if move != null and move.land_move != &"" and not f.is_grounded():
 		# A dive (land_move) stays on its last active tick until it lands, so a
 		# long fall still ends in the landing move (`↑↑Z` shockwave).
-		f.move_tick = mini(f.move_tick, move.startup + move.active - 1)
+		var held: int = mini(f.move_tick, move.startup + move.active - 1)
+		# The command key is `tick - move_tick`: holding move_tick back shifts
+		# it, so carry an already counted key along (the landing shockwave
+		# must stay the same Nature's Force command after a long fall).
+		if f.nf_last_key >= 0 and held != f.move_tick and f.nf_last_key == world.tick - f.move_tick:
+			f.nf_last_key = world.tick - held
+		f.move_tick = held
 	if move != null and f.move_tick >= move.length():
 		# A late hit can leave a gap after the last root-motion tick; finish
 		# the pass (clamped at walls and edges) before turning or recovering.
