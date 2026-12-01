@@ -163,8 +163,13 @@ func test_two_enemies_in_one_sweep_are_both_hit() -> void:
 	var first: SimFighter = world.fighters[1]
 	var second: SimFighter = SimSetup.add_dummy_at(world, first.x)
 	_step(world, A)
-	while world.projectiles.is_empty():
+	for _i: int in 30:
+		if not world.projectiles.is_empty():
+			break
 		_step(world)
+	assert_false(world.projectiles.is_empty(), "Rail Stinger fires within 30 ticks")
+	if world.projectiles.is_empty():
+		return
 	var arrow: SimProjectile = world.projectiles[0]
 	var shot_x: int = arrow.x
 	for f: SimFighter in [first, second] as Array[SimFighter]:
