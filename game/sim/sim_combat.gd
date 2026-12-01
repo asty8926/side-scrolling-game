@@ -715,11 +715,7 @@ static func step_projectiles(world: SimWorld) -> void:
 				projectile.rehit_left = shot.rehit_ticks - 1
 				spent = projectile.hits >= shot.max_hits
 		else:
-			var hit_id: int = _projectile_hit(world, projectile, shot, from_x, projectile.last_hit)
-			if hit_id > 0:
-				projectile.hits += 1
-				projectile.last_hit = hit_id
-				spent = projectile.hits > shot.pierce
+			spent = _projectile_hit_in_order(world, projectile, shot, from_x)
 		var inside: bool = projectile.x >= world.room.left and projectile.x <= world.room.right
 		if not spent and inside and projectile.ticks_left > 0:
 			alive.append(projectile)
@@ -819,21 +815,25 @@ static func _projectile_hit_all(world: SimWorld, projectile: SimProjectile, shot
 ## arrow therefore never passes through a target between two ticks.
 ## Skips fighter id `skip` (a piercing arrow's last target). Returns the id of
 ## the fighter hit, or 0.
-static func _projectile_hit(world: SimWorld, projectile: SimProjectile, shot: ProjectileData, from_x: int, skip: int) -> int:
-	var best: SimFighter = null
-	var best_distance: int = 0
+## A single-hit (or piercing) projectile strikes every contact of this sweep in
+## hit order (distance, then fighter id), skipping the fighter it hit last,
+## until it is spent (`hits > pierce`). Returns whether it is spent.
+static func _projectile_hit_in_order(world: SimWorld, projectile: SimProjectile, shot: ProjectileData, from_x: int) -> bool:
 	var distances: Array[int] = []
 	var targets: Array[SimFighter] = _projectile_targets(world, projectile, shot, from_x, distances)
+	var order: Array[int] = []
 	for i: int in targets.size():
-		if targets[i].id == skip:
-			continue
-		if best == null or distances[i] < best_distance:
-			best = targets[i]
-			best_distance = distances[i]
-	if best == null:
-		return 0
-	_projectile_strike(world, projectile, best)
-	return best.id
+		if targets[i].id != projectile.last_hit:
+			order.append(i)
+	order.sort_custom(func(a: int, b: int) -> bool:
+		return distances[a] < distances[b] or (distances[a] == distances[b] and targets[a].id < targets[b].id))
+	for i: int in order:
+		_projectile_strike(world, projectile, targets[i])
+		projectile.hits += 1
+		projectile.last_hit = targets[i].id
+		if projectile.hits > shot.pierce:
+			return true
+	return false
 
 
 static func _projectile_strike(world: SimWorld, projectile: SimProjectile, best: SimFighter) -> void:
