@@ -201,12 +201,19 @@ func test_pierce_is_refused_on_a_multi_hit_projectile() -> void:
 
 func test_a_piercing_arrow_survives_a_snapshot() -> void:
 	var world: SimWorld = _world_with_mp(200)
-	SimSetup.add_dummy_at(world, world.fighters[1].x + 1500)
+	var first: SimFighter = world.fighters[1]
+	SimSetup.add_dummy_at(world, first.x + 1500)
 	_step(world, A)
-	_step(world, 0, 14)
+	for _i: int in 60:
+		if not world.projectiles.is_empty() and world.projectiles[0].hits == 1:
+			break
+		_step(world)
+	assert_eq(world.projectiles.size(), 1, "snapshot mid-pierce: the arrow hit once and flies on")
 	var copy: SimWorld = SimSetup.create(&"training", 1)
 	SimSetup.add_dummy_at(copy, copy.fighters[1].x + 1500)
 	assert_eq(copy.restore(world.snapshot()), OK)
+	assert_eq(copy.projectiles[0].hits, 1, "hits restored")
+	assert_eq(copy.projectiles[0].last_hit, first.id, "last_hit restored")
 	for _i: int in 30:
 		world.step([InputFrame.from_held(0, 0, 0)] as Array[InputFrame])
 		copy.step([InputFrame.from_held(0, 0, 0)] as Array[InputFrame])
