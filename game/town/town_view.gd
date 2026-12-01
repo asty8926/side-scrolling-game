@@ -76,13 +76,15 @@ func interact() -> void:
 	_line.text = npc.lines[0]
 	_box.visible = true
 	_prompt.visible = false
-	driver.menu_paused = true
+	driver.hold_pause(&"talk", true)
 
 
 func _close() -> void:
 	_talking = null
 	_box.visible = false
-	driver.menu_paused = false
+	driver.hold_pause(&"talk", false)
+	# The press that closed the box must not kick on the next tick.
+	driver.discard_buffered_input()
 
 
 func _unhandled_input(event: InputEvent) -> void:
