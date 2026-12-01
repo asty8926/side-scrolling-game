@@ -217,7 +217,10 @@ static func _tick_awakening(world: SimWorld, f: SimFighter, data: CharacterData,
 		if f.awk_ticks == 0:
 			f.awk_stacks = 0
 			world.emit_event(&"awaken_end", f.id)
-	if data.awk_max_beads <= 0 or f.awk_beads <= 0 or (history.pressed_ago(0) & InputFrame.AWAKEN) == 0:
+	# Ctrl is buffered like attacks (InputSettings.buffer_ticks), so a press
+	# on a hit-stop tick (when this does not run) still awakens right after;
+	# spending every bead makes it fire once.
+	if data.awk_max_beads <= 0 or f.awk_beads <= 0 or not history.buffered_press(InputFrame.AWAKEN, world.input_settings.buffer_ticks):
 		return
 	if f.is_dead() or f.is_down() or f.hitstun > 0:
 		return
@@ -259,12 +262,13 @@ static func _awakening_charge(world: SimWorld, f: SimFighter, amount_of: int) ->
 		return
 	var amount: int = data.awk_charge_dealt if amount_of == 0 else data.awk_charge_taken
 	f.awk_charge += amount
-	if f.awk_charge >= data.awk_charge_per_bead:
+	# Every full gauge in this hit becomes a bead, up to the cap.
+	while f.awk_charge >= data.awk_charge_per_bead and f.awk_beads < data.awk_max_beads:
 		f.awk_charge -= data.awk_charge_per_bead
 		f.awk_beads += 1
-		if f.awk_beads >= data.awk_max_beads:
-			f.awk_charge = 0
 		world.emit_event(&"awaken_bead", f.id, f.awk_beads)
+	if f.awk_beads >= data.awk_max_beads:
+		f.awk_charge = 0
 
 
 ## Damage with the attacker's awakening bonus.
@@ -287,6 +291,10 @@ static func _nature_force(world: SimWorld, attacker: SimFighter, target: SimFigh
 		return 0
 	if move.button > MoveData.AttackButton.X:
 		return _nature_force_skill(world, attacker, target, move, data, start_tick)
+
+
+	if _is_skill_followup(data.moveset, move):
+		return 0  # a skill's later stages (Assault Kick) are not commands
 	attacker.nf_last_key = maxi(start_tick, -1)
 	var bonus: int = 0
 	if move.nf_finisher and attacker.nf > 0:
@@ -301,6 +309,16 @@ static func _nature_force(world: SimWorld, attacker: SimFighter, target: SimFigh
 			attacker.nf += 1
 			world.emit_event(&"nf_gain", attacker.id)
 	return bonus
+
+
+## True for a move reached only through a skill's next_move chain.
+static func _is_skill_followup(moveset: MoveSet, move: MoveData) -> bool:
+	if move.start != MoveData.Start.CHAIN_ONLY:
+		return false
+	for other: MoveData in moveset.moves:
+		if other != null and other.next_move == move.id:
+			return other.start == MoveData.Start.SKILL or _is_skill_followup(moveset, other)
+	return false
 
 
 ## MP for a landed hit: the attacker per move, the target for being hit.
@@ -485,7 +503,12 @@ static func on_land(world: SimWorld, f: SimFighter) -> void:
 	var moveset: MoveSet = world.characters[f.character].moveset
 	var land: int = moveset.index_of(move.land_move) if move.land_move != &"" else -1
 	if land >= 0:
+		# The land move is the same command: if the dive already counted for
+		# Nature's Force, its shockwave must not count again.
+		var counted: bool = f.nf_last_key >= 0 and f.nf_last_key == world.tick - f.move_tick
 		_start(world, f, land)
+		if counted:
+			f.nf_last_key = world.tick - f.move_tick
 		return
 	cancel_move(f)
 

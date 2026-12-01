@@ -182,3 +182,38 @@ func test_awakening_events_have_sounds() -> void:
 	var world: SimWorld = _world()
 	assert_eq(SoundFx.sound_for(world, SimEvent.new(0, &"awaken", 1)), &"skill")
 	assert_eq(SoundFx.sound_for(world, SimEvent.new(0, &"awaken_bead", 1)), &"gate")
+
+
+func test_ctrl_during_hit_stop_awakens_once_it_ends() -> void:
+	var world: SimWorld = _world()
+	var ranger: SimFighter = world.fighters[0]
+	ranger.awk_beads = 1
+	world.fighters[1].hitstop = 2  # a global pause
+	_step(world, InputFrame.AWAKEN)
+	assert_false(ranger.is_awakened(), "nothing runs on the frozen tick")
+	_step(world, 0, InputFrame.AWAKEN)
+	_step(world)
+	assert_true(ranger.is_awakened(), "the buffered Ctrl awakens after the pause")
+	assert_eq(ranger.awk_beads, 0)
+	var stacks: int = ranger.awk_stacks
+	ranger.awk_beads = 1
+	_step(world)
+	assert_eq(ranger.awk_stacks, stacks, "one press awakens once")
+
+
+func test_a_big_hit_can_make_several_beads() -> void:
+	var world: SimWorld = _world()
+	var ranger: SimFighter = world.fighters[0]
+	var data: CharacterData = world.characters[0].duplicate() as CharacterData
+	data.awk_charge_per_bead = 10
+	data.awk_charge_dealt = 25
+	world.characters[0] = data
+	SimCombat._awakening_charge(world, ranger, 0)
+	assert_eq(ranger.awk_beads, 2)
+	assert_eq(ranger.awk_charge, 5)
+
+
+func test_awakening_settings_are_validated() -> void:
+	var data: CharacterData = (load(SimSetup.RANGER) as CharacterData).duplicate() as CharacterData
+	data.awk_ticks_per_bead = 0
+	assert_string_contains("; ".join(data.validate()), "awk_ticks_per_bead")
