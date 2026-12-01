@@ -2,9 +2,9 @@
 
 [ext_resource type="Script" uid="uid://xfw6qighy7hi" path="res://game/sim/room_layout.gd" id="1_room"]
 [ext_resource type="Script" uid="uid://b3ditnhlsoiya" path="res://game/sim/room_platform.gd" id="2_platform"]
-[ext_resource type="Resource" path="res://data/characters/phoru_king.tres" id="m_phoru_king"]
-[ext_resource type="Resource" path="res://data/characters/phoru.tres" id="m_phoru"]
-[ext_resource type="Script" path="res://game/sim/monster_spawn.gd" id="m_spawn"]
+[ext_resource type="Resource" uid="uid://dsbecjh0hi1do" path="res://data/characters/phoru_king.tres" id="m_phoru_king"]
+[ext_resource type="Resource" uid="uid://btnmt1pbxyysh" path="res://data/characters/phoru.tres" id="m_phoru"]
+[ext_resource type="Script" uid="uid://cbi3v2ex3rp2a" path="res://game/sim/monster_spawn.gd" id="m_spawn"]
 
 [sub_resource type="Resource" id="Platform_a"]
 script = ExtResource("2_platform")
