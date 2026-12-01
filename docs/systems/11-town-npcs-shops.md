@@ -85,6 +85,40 @@ Evidence: `docs/evidence/town.png`.
 
 ![Town](../evidence/town.png)
 
+## First town (built)
+
+- Setup `town`: `data/rooms/town.tres` with the ranger alone. Its spawn is at the west end and it has one platform stack. It is reachable from the pause menu ("Town").
+- `data/town/town.tres` (`TownData`) holds the title "Hearth Village" [ours], four `NpcData` and the dungeon gate x. It is validated at load: 3-4 NPCs, each with a name and lines and standing inside the room; no monsters, door or barriers; the gate inside the room.
+  - Old Corrin, elder (story). He points to the Phoru King.
+  - Pell, merchant. "Mana potions? Not here, friend. Out there, your combos are your mana."
+  - Brann, blacksmith.
+  - Lisette, accessories.
+  - Names and lines are ours.
+- `TownView` (main.tscn) draws each NPC as a capsule with a name and role label, and the gate as a pale portal at the east end.
+  - Near an NPC (within 1.2 m), a prompt "[F]  Talk to …" appears. **Interact** is physical F, a new action listed in the pause menu.
+  - Interact or Z shows the next line. The sim waits while the box is open (`menu_paused`).
+  - Walking into the gate starts dungeon stage 1.
+- NPCs and dialogue are view and app data, never sim state: talking is single-player UI, and co-op towns are a later concern (doc 12).
+- Not built yet: shops and currency, portraits and typewriter text, minimap icons, and a real town backdrop (it reuses the training hall).
+
+Evidence: `docs/evidence/town.png`.
+
+## Dialogue graphs (built)
+
+- `DialogueGraph` (`.tres`, text, diff-friendly) holds a `start` id and `DialogueNode`s [ours]. Node kinds:
+  - LINE: shows `text`, then goes to `next`.
+  - CHOICE: shows `text` and `choices`; choice i goes to `choice_next[i]`.
+  - ACTION: runs `set_flag` / `clear_flag` (arg = flag), or records `give_item` (arg = item) / `open_shop` as a request for the shop UI to come; then goes to `next`.
+  - CONDITION: goes to `next` when flag `arg` is set, else to `else_next`.
+  - END: closes the box.
+- Validated at load (an NPC with a broken graph fails `TownData.validate`): unique ids, start exists, every link exists, every node reachable, every node can reach an END, no ACTION/CONDITION loop without a line or choice in between (so the runner cannot hang), known actions, an arg where one is needed, one target per choice.
+- `DialogueRunner` walks a graph and stops on lines and choices. Flags live in `TownView.flags` for the session (not saved yet).
+- In the box, ↑/↓ (the movement keys) move the ▶ highlight, wrapping around; Interact or Z picks it.
+- `NpcData.dialogue` replaces `lines` when set. Old Corrin (`data/dialogue/elder.tres`) greets once, sets `met_elder`, then offers "The Phoru King / The doors / Goodbye"; Pell (`data/dialogue/pell.tres`) says something else once you have met Corrin.
+- Why not Dialogue Manager yet (ADR 0002 said re-check at M3 start): the addon adds its own runtime and syntax; this graph is ~200 lines, has no dependency, and its node kinds map 1:1 to a later `GraphEdit` editor. Switching stays possible because the node kinds match Dialogue Manager's (line, response, condition, mutation).
+
+![Town](../evidence/town.png)
+
 ## Open questions
 
 1. How much economy do we want? Proposal: one currency, equipment with few stats, consumables (HP only), cosmetic later.
