@@ -271,3 +271,28 @@ func test_a_long_dive_still_counts_its_shockwave_once() -> void:
 	var before: int = ranger.nf_commands
 	SimCombat._nature_force(world, ranger, world.fighters[1], SimCombat.current_move(world, ranger), world.tick - ranger.move_tick)
 	assert_eq(ranger.nf_commands, before, "the shockwave after a long fall does not count again")
+
+
+func test_a_tornado_pulse_after_a_command_hit_does_not_spend_again() -> void:
+	var world: SimWorld = _world()
+	var ranger: SimFighter = world.fighters[0]
+	var dummy: SimFighter = world.fighters[1]
+	var storm: MoveData = _move(world, &"ranger_perfect_storm")
+	ranger.nf = 5
+	assert_gt(SimCombat._nature_force(world, ranger, dummy, storm, 40, true), 0, "the first pulse blasts")
+	assert_eq(ranger.nf, 3)
+	SimCombat._nature_force(world, ranger, dummy, _move(world, &"ranger_z1"), 50)  # a Z lands meanwhile
+	assert_eq(SimCombat._nature_force(world, ranger, dummy, storm, 40, false), 0, "a later pulse never spends")
+	assert_eq(ranger.nf, 3)
+
+
+func test_a_skill_first_hit_with_no_nf_is_still_its_first_hit() -> void:
+	var world: SimWorld = _world()
+	var ranger: SimFighter = world.fighters[0]
+	var dummy: SimFighter = world.fighters[1]
+	var rail: MoveData = _move(world, &"ranger_rail_stinger")
+	ranger.nf = 0
+	assert_eq(SimCombat._nature_force(world, ranger, dummy, rail, 60), 0)
+	ranger.nf = 5  # e.g. an awakening refill before the next hit
+	assert_eq(SimCombat._nature_force(world, ranger, dummy, rail, 60), 0, "the first hit already passed")
+	assert_eq(ranger.nf, 5)
