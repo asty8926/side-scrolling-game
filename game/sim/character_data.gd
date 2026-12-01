@@ -207,6 +207,8 @@ func validate() -> Array[String]:
 		problems.append("awk_max_beads must be in [0, %d] (what a snapshot can store)" % SimFighter.MAX_BEADS)
 	if awk_max_beads > 0 and (awk_ticks_per_bead < 1 or awk_charge_per_bead < 1):
 		problems.append("awk_ticks_per_bead and awk_charge_per_bead must be >= 1")
+	if awk_charge_dealt < 0 or awk_charge_taken < 0 or awk_damage_pct < 0 or awk_freeze_ticks < 0:
+		problems.append("awk_charge_dealt, awk_charge_taken, awk_damage_pct and awk_freeze_ticks must be >= 0")
 
 
 	if nf_max < 0 or nf_max > SimFighter.MAX_NF:
