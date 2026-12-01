@@ -13,7 +13,7 @@ extends RefCounted
 
 ## Snapshot header. Bump SNAPSHOT_VERSION whenever the field list changes.
 const SNAPSHOT_MAGIC: int = 0x57534D53  # "SMSW"
-const SNAPSHOT_VERSION: int = 20
+const SNAPSHOT_VERSION: int = 21
 ## Players a world accepts input from (party of up to 4).
 const MAX_PLAYERS: int = 4
 ## Most fighters (players + dummies/mobs) a world and its snapshot hold.
@@ -191,6 +191,8 @@ func replace_character(index: int, data: CharacterData) -> Array[String]:
 			continue
 		# Stored MP never exceeds the new cap (0 when MP is turned off).
 		fighter.mp = mini(fighter.mp, data.max_mp * SimFighter.MP_UNIT)
+		# A Mana Break charge never exceeds the MP it would spend.
+		fighter.mana_break = mini(fighter.mana_break, fighter.mp)
 		if fighter.move != SimFighter.NO_MOVE:
 			fighter.move = _same_move(old_moves, new_moves, fighter.move)
 			if fighter.move == SimFighter.NO_MOVE:

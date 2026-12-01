@@ -139,6 +139,30 @@ Evidence: `docs/evidence/perfect-storm.png`. Source: https://elwiki.net/w/Perfec
 
 ![Perfect Storm](../evidence/perfect-storm.png)
 
+## Mana Break (built)
+
+ElWiki: with at least 100 MP, holding **Z** or **X** while being hit charges a green bar inside the MP bar. The bar cannot exceed the current MP. When the player is hit with more than 100 MP charged, they lose MP equal to the charge and are forced into a knockdown, which ends the combo, with invulnerability until they land.
+
+| Value | Ours | Tag |
+|---|---|---|
+| Charge needed | 100 MP (`CharacterData.mana_break_min`) | [doc] ElWiki |
+| Charge cap | current MP | [doc] ElWiki |
+| Cost | the whole charge | [doc] ElWiki |
+| Charge rate | 4 MP per tick while in hitstun holding Z or X (100 MP in 25 ticks) | [est] |
+| Invulnerability | 40 ticks after the break (ElWiki: until touching the ground) | [est] |
+
+How it works in the sim:
+- `SimFighter.mana_break` holds the charge in MP steps (**snapshot v21**). It grows only while the fighter is in hitstun, not down, and holding Z or X; anything else empties it.
+- `SimCombat._take_hit`: a player with a full charge spends it, gets a `mana_break` event, is knocked down and gets `mana_break_invuln_ticks` of invulnerability. The hit still deals its damage.
+- Monsters have `mana_break_rate = 0` and never Mana Break.
+- The training HUD draws the charge as a green bar over the MP bar.
+
+Deviations: ElWiki says the break does not reset the KD counter when launched; our knockdown resets it, as every knockdown does. The invulnerability is a fixed time rather than "until landing".
+
+Evidence: `docs/evidence/mana-break.png`. Source: https://elwiki.net/w/Mana_Break
+
+![Mana Break charge](../evidence/mana-break.png)
+
 ## Sources
 
 - https://elwiki.net/w/Statistics
