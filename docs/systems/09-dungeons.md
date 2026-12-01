@@ -65,7 +65,7 @@ From ElWiki Commands: jump = "up by a single platform in height... most dungeon 
 **Dungeon data**
 - [ ] A dungeon is a data file: ordered graph of rooms (allow branches later), each room = platform layout + spawn waves + door(s) + optional mini-boss/boss flag. Editable by the dungeon editor (M2+) and by hand; hot-reloadable.
 - [ ] Platform tiers are exactly **one jump** apart (shared constant with the character's jump height). Drop-through platforms vs solid ground are distinct types.
-- [x] Room flow: sub-rooms behind barriers that open when cleared → door locked until all mobs are dead → break the door → fade and teleport to the next stage (built, see below). Minimap still to do; the banner shows remaining mobs.
+- [x] Room flow: sub-rooms behind barriers that open when cleared → door locked until all mobs are dead → break the door → fade and teleport to the next stage (built, see below). A minimap (top right) shows the stage; the banner shows remaining mobs.
 - [ ] Short rooms: target 30-90 s per room for a competent player (our pacing target).
 
 **Monsters (M2 minimum)**
@@ -232,6 +232,20 @@ To add a piece, duplicate a handle node; to remove one, delete it. A platform's 
 Evidence: `docs/evidence/room-editor.png` (dungeon_1 loaded).
 
 ![Room editor](../evidence/room-editor.png)
+
+## Minimap (built)
+
+`game/ui/minimap.gd` sits in the top right of every dungeon stage, like Elsword's dungeon map. It shows the whole stage:
+- the floor and platforms;
+- closed sub-room barriers (white lines, gone once open);
+- the end door (brown);
+- monsters (red dots), with Stoic bosses as a bigger gold dot;
+- drops (green);
+- the player (blue).
+
+It is view-only (it reads the sim every tick) and hidden in the training rooms. The size is ours (360 × 90 px).
+
+Evidence: `docs/evidence/dungeon-minimap.png`.
 
 ## Open questions
 
