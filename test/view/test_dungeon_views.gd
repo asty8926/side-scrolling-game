@@ -298,3 +298,14 @@ func test_a_failed_stage_change_drops_the_carried_hp_and_mp() -> void:
 	assert_eq(SimDriver.carry.size(), 0, "nothing is carried after a failed change")
 	driver.change_setup(&"arena")
 	assert_eq(driver.world.fighters[0].hp, driver.world.characters[driver.world.fighters[0].character].max_hp, "the arena starts at full HP")
+
+
+func test_a_driver_that_cannot_build_its_world_drops_the_carry() -> void:
+	SimDriver.carry = PackedInt64Array([1234, 5000])
+	var driver: SimDriver = SimDriver.new()
+	driver.setup = &"no_such_setup"
+	driver.paused = true
+	driver.reload_on_change = false
+	add_child_autofree(driver)
+	assert_push_error_count(1)
+	assert_eq(SimDriver.carry.size(), 0, "a failed reload never leaves HP/MP for a later setup")
