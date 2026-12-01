@@ -199,6 +199,24 @@ Overall: the average letter, rounded toward the worse one, and never more than 2
 
 Evidence: `docs/evidence/dungeon-results.png`.
 
+## Dungeon room format (built)
+
+Each stage is one `RoomLayout` file in `data/rooms/` (`dungeon_1.tres`, `dungeon_2.tres`, `dungeon_3.tres`). It holds:
+- bounds, floor and spawn;
+- one-way platforms (`RoomPlatform`: x, tier, width);
+- sub-room `barriers` (x list);
+- the end `door` (a `DoorData`) and its `door_x`;
+- `monsters`, a list of `MonsterSpawn` (monster data + floor x).
+
+Monsters are added in list order, so fighter ids (and replays) stay stable.
+
+`RoomLayout.validate` rejects:
+- a monster with no data;
+- a monster outside the room;
+- a monster at or right of the door.
+
+The stage order (`SimSetup.STAGES`) stays in code for now. To make a room, copy a `.tres` file and edit it in the Godot inspector.
+
 ## Open questions
 
 1. Rank letters: confirm Asty's memory (S+, S, A, B, D...) vs SS/S+ naming; do we show F?

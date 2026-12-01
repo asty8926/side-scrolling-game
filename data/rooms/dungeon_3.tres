@@ -1,7 +1,10 @@
-[gd_resource type="Resource" script_class="RoomLayout" load_steps=5 format=3 uid="uid://chvd04423ix81"]
+[gd_resource type="Resource" script_class="RoomLayout" load_steps=11 format=3 uid="uid://chvd04423ix81"]
 
 [ext_resource type="Script" uid="uid://xfw6qighy7hi" path="res://game/sim/room_layout.gd" id="1_room"]
 [ext_resource type="Script" uid="uid://b3ditnhlsoiya" path="res://game/sim/room_platform.gd" id="2_platform"]
+[ext_resource type="Resource" uid="uid://dsbecjh0hi1do" path="res://data/characters/phoru_king.tres" id="m_phoru_king"]
+[ext_resource type="Resource" uid="uid://btnmt1pbxyysh" path="res://data/characters/phoru.tres" id="m_phoru"]
+[ext_resource type="Script" uid="uid://cbi3v2ex3rp2a" path="res://game/sim/monster_spawn.gd" id="m_spawn"]
 
 [sub_resource type="Resource" id="Platform_a"]
 script = ExtResource("2_platform")
@@ -15,6 +18,21 @@ x = 13500
 tier = 1
 width = 3000
 
+[sub_resource type="Resource" id="Monster_0"]
+script = ExtResource("m_spawn")
+character = ExtResource("m_phoru_king")
+x = 10000
+
+[sub_resource type="Resource" id="Monster_1"]
+script = ExtResource("m_spawn")
+character = ExtResource("m_phoru")
+x = 4000
+
+[sub_resource type="Resource" id="Monster_2"]
+script = ExtResource("m_spawn")
+character = ExtResource("m_phoru")
+x = 15000
+
 [resource]
 script = ExtResource("1_room")
 left = -6000
@@ -24,4 +42,5 @@ top = 8500
 spawn_x = -4000
 tier_percent = 85
 platforms = Array[ExtResource("2_platform")]([SubResource("Platform_a"), SubResource("Platform_b")])
+monsters = Array[ExtResource("m_spawn")]([SubResource("Monster_0"), SubResource("Monster_1"), SubResource("Monster_2")])
 monsters_respawn = false

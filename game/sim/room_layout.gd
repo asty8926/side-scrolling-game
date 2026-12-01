@@ -30,6 +30,9 @@ extends Resource
 @export var door: DoorData
 ## Door center x (right of the last barrier). # ours
 @export_range(-100000, 100000, 100, "suffix:sub") var door_x: int = 0
+## Monsters placed in the room, left to right (in this order, so replays rebuild
+## the same fighter ids). Empty in training rooms.
+@export var monsters: Array[MonsterSpawn] = []
 ## Training rooms bring monsters back; dungeon rooms keep them dead so they can be cleared.
 @export var monsters_respawn: bool = true
 
@@ -60,6 +63,17 @@ func validate(movement: MovementParams) -> Array[String]:
 			problems.append("barrier %d must be right of the spawn" % i)
 		if door != null and door_x <= barriers[i]:
 			problems.append("the door must be right of every barrier")
+	for i: int in monsters.size():
+		var spawn: MonsterSpawn = monsters[i]
+		if spawn == null:
+			problems.append("monster %d is null" % i)
+			continue
+		for problem: String in spawn.validate():
+			problems.append("monster %d: %s" % [i, problem])
+		if spawn.x < left + movement.half_width or spawn.x > right - movement.half_width:
+			problems.append("monster %d is outside the room" % i)
+		if door != null and spawn.x >= door_x:
+			problems.append("monster %d must be left of the door" % i)
 	for i: int in platforms.size():
 		var platform: RoomPlatform = platforms[i]
 		if platform == null:

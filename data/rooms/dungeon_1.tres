@@ -1,8 +1,12 @@
-[gd_resource type="Resource" script_class="RoomLayout" load_steps=7 format=3 uid="uid://b82cx5ir6fs15"]
+[gd_resource type="Resource" script_class="RoomLayout" load_steps=17 format=3 uid="uid://b82cx5ir6fs15"]
 
 [ext_resource type="Script" uid="uid://xfw6qighy7hi" path="res://game/sim/room_layout.gd" id="1_room"]
 [ext_resource type="Script" uid="uid://b3ditnhlsoiya" path="res://game/sim/room_platform.gd" id="2_platform"]
 [ext_resource type="Resource" uid="uid://brwjrx1qxpth7" path="res://data/doors/door_small.tres" id="3_door"]
+[ext_resource type="Resource" uid="uid://btnmt1pbxyysh" path="res://data/characters/phoru.tres" id="m_phoru"]
+[ext_resource type="Resource" uid="uid://b40g88ymmopml" path="res://data/characters/thief_phoru.tres" id="m_thief_phoru"]
+[ext_resource type="Resource" uid="uid://deodrqysj33q3" path="res://data/characters/slinger_phoru.tres" id="m_slinger_phoru"]
+[ext_resource type="Script" uid="uid://cbi3v2ex3rp2a" path="res://game/sim/monster_spawn.gd" id="m_spawn"]
 
 [sub_resource type="Resource" id="Platform_a"]
 script = ExtResource("2_platform")
@@ -22,6 +26,36 @@ x = 15000
 tier = 2
 width = 3000
 
+[sub_resource type="Resource" id="Monster_0"]
+script = ExtResource("m_spawn")
+character = ExtResource("m_phoru")
+x = 3000
+
+[sub_resource type="Resource" id="Monster_1"]
+script = ExtResource("m_spawn")
+character = ExtResource("m_thief_phoru")
+x = 6500
+
+[sub_resource type="Resource" id="Monster_2"]
+script = ExtResource("m_spawn")
+character = ExtResource("m_slinger_phoru")
+x = 14000
+
+[sub_resource type="Resource" id="Monster_3"]
+script = ExtResource("m_spawn")
+character = ExtResource("m_phoru")
+x = 16000
+
+[sub_resource type="Resource" id="Monster_4"]
+script = ExtResource("m_spawn")
+character = ExtResource("m_thief_phoru")
+x = 23000
+
+[sub_resource type="Resource" id="Monster_5"]
+script = ExtResource("m_spawn")
+character = ExtResource("m_slinger_phoru")
+x = 26000
+
 [resource]
 script = ExtResource("1_room")
 left = -6000
@@ -34,4 +68,5 @@ platforms = Array[ExtResource("2_platform")]([SubResource("Platform_a"), SubReso
 barriers = PackedInt32Array(9000, 19000)
 door = ExtResource("3_door")
 door_x = 28500
+monsters = Array[ExtResource("m_spawn")]([SubResource("Monster_0"), SubResource("Monster_1"), SubResource("Monster_2"), SubResource("Monster_3"), SubResource("Monster_4"), SubResource("Monster_5")])
 monsters_respawn = false

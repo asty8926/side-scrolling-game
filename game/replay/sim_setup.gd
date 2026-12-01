@@ -12,8 +12,9 @@ extends RefCounted
 ## - arena: training plus one Phoru monster (data/characters/phoru.tres) at
 ##   PHORU_OFFSET. The game starts here.
 ## - dungeon: data/rooms/dungeon_1.tres, the first dungeon stage: three
-##   sub-rooms split by barriers, the DUNGEON_MONSTERS (Phorus, Thief Phorus,
+##   sub-rooms split by barriers, the room's monsters (Phorus, Thief Phorus,
 ##   Slinger Phorus) that stay dead, and a small door to break at the end.
+##   Every dungeon room lists its monsters in RoomLayout.monsters.
 ## - dungeon_2: data/rooms/dungeon_2.tres, stage 2: three sub-rooms, the
 ##   Phoru Chief in the last one, and a large door.
 ## - dungeon_3: data/rooms/dungeon_3.tres, the boss room: no barriers and no
@@ -31,33 +32,6 @@ const DUNGEON_ROOM_3: String = "res://data/rooms/dungeon_3.tres"
 const PHORU_KING: String = "res://data/characters/phoru_king.tres"
 const THIEF_PHORU: String = "res://data/characters/thief_phoru.tres"
 const SLINGER_PHORU: String = "res://data/characters/slinger_phoru.tres"
-## Monsters of the first dungeon stage, left to right: [character path, x].
-## Sub-rooms (barriers at 9000 and 19000): two, two, then two before the
-## door. # ours
-const DUNGEON_MONSTERS: Array[Array] = [
-	[PHORU, 3000],
-	[THIEF_PHORU, 6500],
-	[SLINGER_PHORU, 14000],
-	[PHORU, 16000],
-	[THIEF_PHORU, 23000],
-	[SLINGER_PHORU, 26000],
-]
-## Stage 2 (barriers at 7000 and 16000): two Thief Phorus, a Phoru and a
-## Slinger, then a Slinger and the Phoru Chief before the large door. # ours
-const DUNGEON_2_MONSTERS: Array[Array] = [
-	[THIEF_PHORU, 2000],
-	[THIEF_PHORU, 4500],
-	[PHORU, 10000],
-	[SLINGER_PHORU, 13500],
-	[SLINGER_PHORU, 19500],
-	[PHORU_CHIEF, 18000],
-]
-## The boss room: the Phoru King (placeholder boss) with two Phorus. # ours
-const DUNGEON_3_MONSTERS: Array[Array] = [
-	[PHORU_KING, 10000],
-	[PHORU, 4000],
-	[PHORU, 15000],
-]
 const RANGER_MOVEMENT: String = "res://data/characters/ranger_movement.tres"
 const INPUT_SETTINGS: String = "res://data/input_settings.tres"
 const RANGER: String = "res://data/characters/ranger.tres"
@@ -87,9 +61,9 @@ static func create(setup: StringName, world_seed: int) -> SimWorld:
 		&"dungeon":
 			return _dungeon(world_seed)
 		&"dungeon_2":
-			return _dungeon(world_seed, DUNGEON_ROOM_2, DUNGEON_2_MONSTERS)
+			return _dungeon(world_seed, DUNGEON_ROOM_2)
 		&"dungeon_3":
-			return _dungeon(world_seed, DUNGEON_ROOM_3, DUNGEON_3_MONSTERS)
+			return _dungeon(world_seed, DUNGEON_ROOM_3)
 	push_error("SimSetup: unknown setup '%s'" % setup)
 	return null
 
@@ -150,15 +124,13 @@ static func next_stage(setup: StringName) -> StringName:
 
 ## A dungeon stage: clear each sub-room (its barrier opens), then break the
 ## door at the end.
-static func _dungeon(world_seed: int, room_path: String = DUNGEON_ROOM, monsters: Array[Array] = DUNGEON_MONSTERS) -> SimWorld:
+static func _dungeon(world_seed: int, room_path: String = DUNGEON_ROOM) -> SimWorld:
 	var world: SimWorld = _test_room(world_seed, room_path)
 	if world == null:
 		return null
-	for entry: Array in monsters:
-		var path: String = entry[0]
-		var x: int = entry[1]
-		if add_monster_at(world, path, x) == null:
-			push_error("SimSetup: cannot add a monster from %s" % path)
+	for spawn: MonsterSpawn in world.room.monsters:
+		if add_monster(world, spawn.character, spawn.x) == null:
+			push_error("SimSetup: cannot add monster %s at %d in %s" % [spawn.character.id if spawn.character != null else &"?", spawn.x, room_path])
 			return null
 	if world.room.door != null and add_door(world) == null:
 		push_error("SimSetup: cannot add the door of %s" % room_path)
@@ -180,7 +152,11 @@ static func add_door(world: SimWorld) -> SimFighter:
 
 ## Adds the monster from `path` at `x`, facing the spawn. Returns it or null.
 static func add_monster_at(world: SimWorld, path: String, x: int) -> SimFighter:
-	var data: CharacterData = load(path) as CharacterData
+	return add_monster(world, load(path) as CharacterData, x)
+
+
+## Adds the monster `data` at `x`, facing the spawn. Returns it or null.
+static func add_monster(world: SimWorld, data: CharacterData, x: int) -> SimFighter:
 	if world == null or data == null:
 		return null
 	var index: int = -1
