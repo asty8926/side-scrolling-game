@@ -165,3 +165,18 @@ func test_a_new_door_handle_without_data_is_a_problem() -> void:
 	handle.door = large
 	assert_eq(editor.apply_to_layout(), [] as Array[String])
 	assert_eq(editor.layout.door, large, "Save applies the handle's door")
+
+
+func test_a_tier_height_change_needs_a_new_load() -> void:
+	var editor: RoomEditor = _editor()
+	var tiers: Array[int] = []
+	for platform: RoomPlatform in editor.layout.platforms:
+		tiers.append(platform.tier)
+	var lower: MovementParams = editor.movement.duplicate() as MovementParams
+	lower.jump_velocity = editor.movement.jump_velocity / 2
+	editor.movement = lower
+	assert_false(editor.apply_to_layout().is_empty(), "handle heights no longer match the tiers")
+	for i: int in tiers.size():
+		assert_eq(editor.layout.platforms[i].tier, tiers[i], "the authored tiers are untouched")
+	editor.load_layout()
+	assert_eq(editor.apply_to_layout(), [] as Array[String], "a fresh Load maps them again")
