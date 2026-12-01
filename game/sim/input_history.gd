@@ -9,6 +9,10 @@ extends RefCounted
 
 ## Frames kept. Windows and buffers must stay below this.
 const CAPACITY: int = 64
+## Longest freeze (hit-stop or the Awakening freeze) the data may ask for.
+## A press made on the first frozen tick must still be stored when the
+## buffer window ends: MAX_FREEZE_TICKS + buffer_ticks stays below CAPACITY.
+const MAX_FREEZE_TICKS: int = 32
 ## High bit of a frame's `_consumed` word (never a button bit): the frame
 ## was recorded on a frozen (hit-stop) tick. Frozen frames do not count
 ## toward a buffer's age, so a press made during a pause stays buffered with
