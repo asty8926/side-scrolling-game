@@ -24,6 +24,7 @@ const FROZEN: int = 1 << 62
 const FOLD_SHIFT: int = 48
 const FOLD_MAX: int = 1023
 const FOLD_MASK: int = FOLD_MAX << FOLD_SHIFT
+const _DIRECTIONS: int = InputFrame.LEFT | InputFrame.RIGHT | InputFrame.UP | InputFrame.DOWN
 
 var _held: PackedInt64Array = PackedInt64Array()
 var _pressed: PackedInt64Array = PackedInt64Array()
@@ -119,22 +120,26 @@ func buffered_press_holding(button: int, held: int, buffer_ticks: int) -> bool:
 
 
 ## Marks the newest frame as recorded on a frozen (hit-stop) tick: it does
-## not age buffered presses. A frozen frame with no presses folds into an
-## earlier press-free frozen frame (keeping the newest held buttons), so a
-## freeze of any length, or several in a row, uses one slot per frame that
-## has presses and never pushes an earlier press out of the history.
+## not age buffered presses. A frozen frame whose presses are only
+## directions folds into the previous frozen frame when that one has no
+## attack or skill press either (newest held buttons kept, direction presses
+## and consumes merged, folded ticks counted for double_tap). So a freeze of
+## any length, or several in a row, only uses a history slot for frames with
+## attack or skill presses, and an earlier press is never pushed out by
+## direction input. Call it after this tick's input was read.
 func mark_frozen() -> void:
 	if _count == 0:
 		return
 	_consumed[_head] |= FROZEN
-	if _count < 2 or _pressed[_head] != 0:
+	if _count < 2 or (_pressed[_head] & ~_DIRECTIONS) != 0:
 		return
 	var previous: int = (_head - 1 + CAPACITY) % CAPACITY
-	if (_consumed[previous] & FROZEN) == 0 or _pressed[previous] != 0:
+	if (_consumed[previous] & FROZEN) == 0 or (_pressed[previous] & ~_DIRECTIONS) != 0:
 		return
 	_held[previous] = _held[_head]
-	var folds: int = mini(FOLD_MAX, ((_consumed[previous] & FOLD_MASK) >> FOLD_SHIFT) + 1)
-	_consumed[previous] = (_consumed[previous] & ~FOLD_MASK) | (folds << FOLD_SHIFT)
+	_pressed[previous] |= _pressed[_head]
+	var folds: int = mini(FOLD_MAX, ((_consumed[previous] & FOLD_MASK) >> FOLD_SHIFT) + 1 + ((_consumed[_head] & FOLD_MASK) >> FOLD_SHIFT))
+	_consumed[previous] = (_consumed[previous] & ~FOLD_MASK) | (_consumed[_head] & InputFrame.ALL_BUTTONS) | (folds << FOLD_SHIFT)
 	_pressed[_head] = 0
 	_held[_head] = 0
 	_consumed[_head] = 0
