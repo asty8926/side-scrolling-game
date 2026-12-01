@@ -4,7 +4,7 @@ extends RefCounted
 ## KD are read from the move that fired it: (character, move, index).
 
 ## Ints in snapshot order.
-const FIELD_COUNT: int = 9
+const FIELD_COUNT: int = 11
 
 var id: int = 0
 ## Fighter id of the shooter (never hit by its own projectile).
@@ -19,10 +19,13 @@ var y: int = 0
 ## RIGHT (1) or LEFT (-1).
 var dir: int = 1
 var ticks_left: int = 0
+## Multi-hit projectiles: hits so far, and ticks until it can hit again.
+var hits: int = 0
+var rehit_left: int = 0
 
 
 func write_to(buf: StreamPeerBuffer) -> void:
-	for value: int in [id, owner, character, move, index, x, y, dir, ticks_left]:
+	for value: int in [id, owner, character, move, index, x, y, dir, ticks_left, hits, rehit_left]:
 		buf.put_64(value)
 
 
@@ -39,6 +42,8 @@ static func read_from(buf: StreamPeerBuffer) -> SimProjectile:
 	p.y = buf.get_64()
 	p.dir = buf.get_64()
 	p.ticks_left = buf.get_64()
-	if p.id <= 0 or p.character < 0 or p.move < 0 or p.index < 0 or absi(p.dir) != 1 or p.ticks_left < 1:
+	p.hits = buf.get_64()
+	p.rehit_left = buf.get_64()
+	if p.id <= 0 or p.character < 0 or p.move < 0 or p.index < 0 or absi(p.dir) != 1 or p.ticks_left < 1 or p.hits < 0 or p.rehit_left < 0:
 		return null
 	return p

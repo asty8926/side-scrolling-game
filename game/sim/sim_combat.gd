@@ -305,6 +305,8 @@ static func _start(world: SimWorld, f: SimFighter, index: int) -> void:
 	f.pending_dir_cancel = 0
 	_end_chain(f)
 	var move: MoveData = current_move(world, f)
+	if move.invincible_to >= 0:
+		f.invuln_ticks = maxi(f.invuln_ticks, move.invincible_to + 1)
 	if f.is_grounded():
 		f.vx = 0
 	else:
@@ -701,11 +703,21 @@ static func step_projectiles(world: SimWorld) -> void:
 		var from_x: int = projectile.x
 		projectile.x += projectile.dir * shot.speed
 		projectile.ticks_left -= 1
-		var hit: bool = _projectile_hit(world, projectile, shot, from_x)
+		var spent: bool = false
+		if shot.is_multi_hit():
+			if projectile.rehit_left > 0:
+				projectile.rehit_left -= 1
+			elif _projectile_hit_all(world, projectile, shot, from_x):
+				projectile.hits += 1
+				# The next hit lands exactly rehit_ticks steps later (this step counts).
+				projectile.rehit_left = shot.rehit_ticks - 1
+				spent = projectile.hits >= shot.max_hits
+		else:
+			spent = _projectile_hit(world, projectile, shot, from_x)
 		var inside: bool = projectile.x >= world.room.left and projectile.x <= world.room.right
-		if not hit and inside and projectile.ticks_left > 0:
+		if not spent and inside and projectile.ticks_left > 0:
 			alive.append(projectile)
-		elif not hit:
+		elif not spent or shot.is_multi_hit():
 			world.emit_event(&"projectile_end", projectile.owner, 0, _move(world, projectile).id)
 	world.projectiles = alive
 
@@ -751,10 +763,6 @@ static func _move(world: SimWorld, projectile: SimProjectile) -> MoveData:
 	return moveset.moves[projectile.move]
 
 
-## Hits the first hurtbox the arrow's swept box (from `from_x` to its new x)
-## overlaps: the one it touches first along its direction, then the lowest
-## fighter id (boxes it already overlaps at its start all count as touched first). A fast
-## arrow therefore never passes through a target between two ticks.
 ## True when the projectile's owner is not a player (a monster's shot).
 static func _fired_by_non_player(world: SimWorld, projectile: SimProjectile) -> bool:
 	for f: SimFighter in world.fighters:
@@ -763,11 +771,12 @@ static func _fired_by_non_player(world: SimWorld, projectile: SimProjectile) -> 
 	return false
 
 
-static func _projectile_hit(world: SimWorld, projectile: SimProjectile, shot: ProjectileData, from_x: int) -> bool:
+## Targets the projectile's swept box (from `from_x` to its new x) overlaps,
+## in fighter order; appends each one's travel distance to first contact to `distances`.
+static func _projectile_targets(world: SimWorld, projectile: SimProjectile, shot: ProjectileData, from_x: int, distances: Array[int]) -> Array[SimFighter]:
 	var sweep_left: int = mini(from_x, projectile.x) - shot.width / 2
 	var sweep_right: int = maxi(from_x, projectile.x) + shot.width / 2
-	var best: SimFighter = null
-	var best_distance: int = 0
+	var out: Array[SimFighter] = []
 	var monster_shot: bool = _fired_by_non_player(world, projectile)
 	for target: SimFighter in world.fighters:
 		if target.id == projectile.owner or target.character >= world.characters.size() or not can_be_hit(target) or world.door_locked(target):
@@ -785,12 +794,39 @@ static func _projectile_hit(world: SimWorld, projectile: SimProjectile, shot: Pr
 			continue
 		var near_edge: int = hurt_left if projectile.dir == SimFighter.RIGHT else hurt_right
 		# Travel until the arrow's front touches it; 0 for every box it already overlaps.
-		var distance: int = maxi(0, (near_edge - from_x) * projectile.dir - shot.width / 2)
-		if best == null or distance < best_distance:
-			best = target
-			best_distance = distance
+		out.append(target)
+		distances.append(maxi(0, (near_edge - from_x) * projectile.dir - shot.width / 2))
+	return out
+
+
+## A multi-hit projectile hits every target it overlaps. True when any.
+static func _projectile_hit_all(world: SimWorld, projectile: SimProjectile, shot: ProjectileData, from_x: int) -> bool:
+	var targets: Array[SimFighter] = _projectile_targets(world, projectile, shot, from_x, [] as Array[int])
+	for target: SimFighter in targets:
+		_projectile_strike(world, projectile, target)
+	return not targets.is_empty()
+
+
+## Hits the first hurtbox the arrow's swept box (from `from_x` to its new x)
+## overlaps: the one it touches first along its direction, then the lowest
+## fighter id (boxes it already overlaps at its start all count as touched first). A fast
+## arrow therefore never passes through a target between two ticks.
+static func _projectile_hit(world: SimWorld, projectile: SimProjectile, shot: ProjectileData, from_x: int) -> bool:
+	var best: SimFighter = null
+	var best_distance: int = 0
+	var distances: Array[int] = []
+	var targets: Array[SimFighter] = _projectile_targets(world, projectile, shot, from_x, distances)
+	for i: int in targets.size():
+		if best == null or distances[i] < best_distance:
+			best = targets[i]
+			best_distance = distances[i]
 	if best == null:
 		return false
+	_projectile_strike(world, projectile, best)
+	return true
+
+
+static func _projectile_strike(world: SimWorld, projectile: SimProjectile, best: SimFighter) -> void:
 	var move: MoveData = _move(world, projectile)
 	var damage: int = hit_damage(world, projectile.character, best, move)
 	var was_down: bool = best.is_down()
@@ -803,7 +839,6 @@ static func _projectile_hit(world: SimWorld, projectile: SimProjectile, shot: Pr
 			attacker = fighter
 			break
 	_apply_hitstop(attacker, best, move)
-	return true
 
 
 ## Step 5: the move advances to its next tick.

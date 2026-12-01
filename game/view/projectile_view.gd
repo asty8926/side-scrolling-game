@@ -46,8 +46,11 @@ func drawn_count() -> int:
 
 
 ## Look of a projectile in flight (public for tests): a monster's stone, a
-## skill's big arrow, or a plain arrow.
+## multi-hit tornado (Perfect Storm), a skill's big arrow, or a plain arrow.
 static func style_of(world: SimWorld, projectile: SimProjectile) -> StringName:
+	var shot: ProjectileData = SimCombat.projectile_data(world, projectile)
+	if shot != null and shot.is_multi_hit():
+		return &"storm"
 	for f: SimFighter in world.fighters:
 		if f.id == projectile.owner and f.player == SimFighter.NO_PLAYER:
 			return &"stone"
@@ -69,6 +72,8 @@ func _process(delta: float) -> void:
 		_meshes[id].position = track[0].lerp(track[1], fraction)
 		if _styles.get(id, &"arrow") == &"stone":
 			_meshes[id].rotation.z -= delta * 14.0
+		elif _styles.get(id, &"arrow") == &"storm":
+			_meshes[id].rotation.y += delta * 9.0
 
 
 func _on_ticked(_tick: int) -> void:
@@ -110,6 +115,36 @@ func _make_mesh(style: StringName, shot: ProjectileData, dir: int) -> MeshInstan
 			ball.rings = 4
 			mesh.mesh = ball
 			mesh.material_override = _stone_material
+		&"storm":
+			# A spinning funnel of wind: a translucent green cone, wide at the
+			# top, with two brighter rings.
+			var funnel: CylinderMesh = CylinderMesh.new()
+			funnel.top_radius = width * 0.5
+			funnel.bottom_radius = width * 0.15
+			funnel.height = height
+			funnel.radial_segments = 12
+			mesh.mesh = funnel
+			var wind: StandardMaterial3D = StandardMaterial3D.new()
+			wind.albedo_color = Color(0.45, 1.0, 0.55, 0.5)
+			wind.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			wind.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			wind.cull_mode = BaseMaterial3D.CULL_DISABLED
+			mesh.material_override = wind
+			for i: int in 2:
+				var ring: MeshInstance3D = MeshInstance3D.new()
+				ring.name = "Ring%d" % i
+				var torus: TorusMesh = TorusMesh.new()
+				var r: float = lerpf(width * 0.2, width * 0.45, float(i + 1) / 3.0)
+				torus.inner_radius = r * 0.85
+				torus.outer_radius = r
+				ring.mesh = torus
+				var glow: StandardMaterial3D = StandardMaterial3D.new()
+				glow.albedo_color = Color(0.85, 1.0, 0.85, 0.7)
+				glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				ring.material_override = glow
+				ring.position = Vector3(0.0, height * (-0.1 + 0.35 * float(i)), 0.0)
+				mesh.add_child(ring)
 		&"skill":
 			# A thick glowing shaft with a fading trail behind it.
 			var shaft: BoxMesh = BoxMesh.new()
