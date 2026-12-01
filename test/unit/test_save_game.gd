@@ -8,6 +8,7 @@ const PATH: String = "user://test_save_game.cfg"
 func after_each() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH + ".tmp"))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH + ".bak"))
 
 
 func test_a_missing_file_is_a_fresh_save() -> void:
@@ -117,3 +118,23 @@ func test_a_failed_write_after_a_recovery_keeps_the_recovered_save() -> void:
 	assert_true(FileAccess.file_exists(PATH), "the recovered save is the primary file again")
 	assert_false(FileAccess.file_exists(PATH + ".tmp"), "the failed staging file is removed")
 	assert_eq(SaveGame.load_from(PATH).clears, 1, "the recovered progress survives")
+
+
+func test_a_save_from_another_version_is_backed_up_before_it_is_replaced() -> void:
+	var config: ConfigFile = ConfigFile.new()
+	config.set_value("save", "version", 99)
+	config.set_value("dungeon", "clears", 42)
+	config.save(PATH)
+	var save: SaveGame = SaveGame.load_from(PATH)
+	save.record_clear(1, 300 * 60)
+	assert_eq(save.save_to(PATH), OK)
+	var kept: ConfigFile = ConfigFile.new()
+	assert_eq(kept.load(PATH + ".bak"), OK, "the other-version file is kept")
+	var clears: int = kept.get_value("dungeon", "clears", 0)
+	assert_eq(clears, 42)
+	assert_eq(SaveGame.load_from(PATH).clears, 1)
+	save.record_clear(1, 300 * 60)
+	assert_eq(save.save_to(PATH), OK)
+	assert_eq(kept.load(PATH + ".bak"), OK)
+	clears = kept.get_value("dungeon", "clears", 0)
+	assert_eq(clears, 42, "a current save does not overwrite the backup")
