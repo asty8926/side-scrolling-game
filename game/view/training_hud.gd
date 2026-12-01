@@ -72,7 +72,7 @@ func _build() -> void:
 	panel.name = "PlayerPanel"
 	panel.color = Color(0.05, 0.06, 0.08, 0.58)
 	panel.position = Vector2(20, 56)
-	panel.size = Vector2(320, 114)
+	panel.size = Vector2(320, 134)
 	add_child(panel)
 	var bar_back: ColorRect = ColorRect.new()
 	bar_back.name = "HpBack"
@@ -128,7 +128,7 @@ func _build() -> void:
 	# Nature's Force orbs under the MP bar's right end (docs/systems/07).
 	_nf_label = Label.new()
 	_nf_label.name = "NfLabel"
-	_nf_label.position = Vector2(160, 46)
+	_nf_label.position = Vector2(160, 82)
 	_nf_label.size = Vector2(150, 22)
 	_nf_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_nf_label.add_theme_font_size_override("font_size", 14)
@@ -138,7 +138,7 @@ func _build() -> void:
 	for slot: int in SimFighter.SKILL_SLOTS:
 		var label: Label = Label.new()
 		label.name = "SkillLabel" if slot == 0 else "SkillLabel%d" % (slot + 1)
-		label.position = Vector2(10, 84 + 20 * slot)
+		label.position = Vector2(10, 104 + 20 * slot)
 		label.size = Vector2(300, 22)
 		label.add_theme_font_size_override("font_size", 14)
 		label.visible = false
@@ -312,7 +312,7 @@ func _refresh_skill(world: SimWorld, fighter: SimFighter) -> void:
 			label.add_theme_color_override("font_color", Color(0.98, 0.88, 0.45))
 		else:
 			label.add_theme_color_override("font_color", Color(0.55, 0.58, 0.64))
-	_skill_panel.size = Vector2(320, 92 + 20 * shown)
+	_skill_panel.size = Vector2(320, 112 + 20 * shown)
 
 
 ## The fighter's skill-key moves (one per slot), in move order.

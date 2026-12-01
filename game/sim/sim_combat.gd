@@ -216,6 +216,8 @@ static func _nature_force(world: SimWorld, attacker: SimFighter, target: SimFigh
 	var data: CharacterData = world.characters[attacker.character]
 	if data.nf_max <= 0 or move.button > MoveData.AttackButton.X or start_tick == attacker.nf_last_key:
 		return 0
+	if _is_skill_followup(data.moveset, move):
+		return 0  # a skill's later stages (Assault Kick) are not commands
 	attacker.nf_last_key = maxi(start_tick, -1)
 	var bonus: int = 0
 	if move.nf_finisher and attacker.nf > 0:
@@ -229,6 +231,16 @@ static func _nature_force(world: SimWorld, attacker: SimFighter, target: SimFigh
 			attacker.nf += 1
 			world.emit_event(&"nf_gain", attacker.id)
 	return bonus
+
+
+## True for a move reached only through a skill's next_move chain.
+static func _is_skill_followup(moveset: MoveSet, move: MoveData) -> bool:
+	if move.start != MoveData.Start.CHAIN_ONLY:
+		return false
+	for other: MoveData in moveset.moves:
+		if other != null and other.next_move == move.id:
+			return other.start == MoveData.Start.SKILL or _is_skill_followup(moveset, other)
+	return false
 
 
 ## MP for a landed hit: the attacker per move, the target for being hit.
@@ -413,7 +425,12 @@ static func on_land(world: SimWorld, f: SimFighter) -> void:
 	var moveset: MoveSet = world.characters[f.character].moveset
 	var land: int = moveset.index_of(move.land_move) if move.land_move != &"" else -1
 	if land >= 0:
+		# The land move is the same command: if the dive already counted for
+		# Nature's Force, its shockwave must not count again.
+		var counted: bool = f.nf_last_key >= 0 and f.nf_last_key == world.tick - f.move_tick
 		_start(world, f, land)
+		if counted:
+			f.nf_last_key = world.tick - f.move_tick
 		return
 	cancel_move(f)
 
