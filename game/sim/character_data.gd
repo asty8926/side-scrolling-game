@@ -188,6 +188,8 @@ func validate() -> Array[String]:
 		problems.append("mana_break_rate and mana_break_invuln_ticks must be >= 0 and mana_break_min >= 1")
 	if nf_max < 0 or nf_max > SimFighter.MAX_NF:
 		problems.append("nf_max must be in [0, %d] (what a snapshot can store)" % SimFighter.MAX_NF)
+	if nf_commands_per < 1 or nf_burst_pct < 0 or nf_mp_gain_pct < 0:
+		problems.append("nf_commands_per must be >= 1, nf_burst_pct and nf_mp_gain_pct >= 0")
 	if drop_chance_pct < 0 or drop_chance_pct > 100:
 		problems.append("drop_chance_pct must be in [0, 100]")
 	for i: int in drops.size():

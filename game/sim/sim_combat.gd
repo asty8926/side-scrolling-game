@@ -335,9 +335,14 @@ static func can_be_hit(target: SimFighter) -> bool:
 ## Damage of `move` from `attacker_character` on `target`: reduced while the
 ## target is knocked down (falling or lying).
 static func hit_damage(world: SimWorld, attacker_character: int, target: SimFighter, move: MoveData) -> int:
-	var damage: int = world.characters[attacker_character].attack * move.damage_percent / 100
+	return down_scaled(world, target, world.characters[attacker_character].attack * move.damage_percent / 100)
+
+
+## `damage` after the knockdown reduction of `target` (applied once, to the
+## whole hit: ordinary damage plus any Nature's Force burst).
+static func down_scaled(world: SimWorld, target: SimFighter, damage: int) -> int:
 	if target.is_down() and target.character < world.characters.size():
-		damage = damage * world.characters[target.character].down_damage_pct / 100
+		return damage * world.characters[target.character].down_damage_pct / 100
 	return damage
 
 
@@ -740,8 +745,9 @@ static func resolve_hits(world: SimWorld, f: SimFighter) -> void:
 ## first one knocked down already takes the down reduction.
 static func apply_hits(world: SimWorld) -> void:
 	for hit: PendingHit in world.pending_hits:
-		var damage: int = hit_damage(world, hit.attacker.character, hit.target, hit.move)
-		damage += _nature_force(world, hit.attacker, hit.target, hit.move, world.tick - hit.attacker.move_tick)
+		var raw: int = world.characters[hit.attacker.character].attack * hit.move.damage_percent / 100
+		raw += _nature_force(world, hit.attacker, hit.target, hit.move, world.tick - hit.attacker.move_tick)
+		var damage: int = down_scaled(world, hit.target, raw)
 		world.emit_hit(hit.attacker.id, hit.target.id, hit.move, damage, hit.target.is_down())
 		_take_hit(world, hit.dir, hit.target, hit.move, damage)
 		_hit_mp(world, hit.attacker.id, hit.target, hit.move)
@@ -899,11 +905,12 @@ static func _projectile_strike(world: SimWorld, projectile: SimProjectile, best:
 		if fighter.id == projectile.owner:
 			attacker = fighter
 			break
-	var damage: int = hit_damage(world, projectile.character, best, move)
+	var damage: int = world.characters[projectile.character].attack * move.damage_percent / 100
 	if attacker != null:
 		# The command's start tick: every arrow of one command shares it.
 		var shot: ProjectileData = projectile_data(world, projectile)
 		damage += _nature_force(world, attacker, best, move, world.tick - (shot.lifetime_ticks - projectile.ticks_left) - shot.spawn_tick)
+	damage = down_scaled(world, best, damage)
 	var was_down: bool = best.is_down()
 	_take_hit(world, projectile.dir, best, move, damage)
 	world.emit_hit(projectile.owner, best.id, move, damage, was_down)
