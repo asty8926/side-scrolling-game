@@ -1,0 +1,73 @@
+[gd_resource type="Resource" script_class="DialogueGraph" load_steps=12 format=3 uid="uid://cbm6yyt7lpsym"]
+
+[ext_resource type="Script" uid="uid://i2lbf6o0p4w1" path="res://game/town/dialogue_graph.gd" id="1_graph"]
+[ext_resource type="Script" uid="uid://coshmmmhwrix" path="res://game/town/dialogue_node.gd" id="2_node"]
+
+[sub_resource type="Resource" id="N_start"]
+script = ExtResource("2_node")
+id = &"start"
+kind = 3
+arg = &"met_elder"
+next = &"again"
+else_next = &"hello"
+
+[sub_resource type="Resource" id="N_hello"]
+script = ExtResource("2_node")
+id = &"hello"
+kind = 0
+text = "Ah, a ranger! The Phorus have been raiding the forest road again."
+next = &"met"
+
+[sub_resource type="Resource" id="N_met"]
+script = ExtResource("2_node")
+id = &"met"
+kind = 2
+action = &"set_flag"
+arg = &"met_elder"
+next = &"ask"
+
+[sub_resource type="Resource" id="N_again"]
+script = ExtResource("2_node")
+id = &"again"
+kind = 0
+text = "Back again, ranger? The forest is no calmer."
+next = &"ask"
+
+[sub_resource type="Resource" id="N_ask"]
+script = ExtResource("2_node")
+id = &"ask"
+kind = 1
+text = "What would you like to know?"
+choices = PackedStringArray("The Phoru King", "The doors", "Goodbye")
+choice_next = Array[StringName]([&"king", &"doors", &"bye"])
+
+[sub_resource type="Resource" id="N_king"]
+script = ExtResource("2_node")
+id = &"king"
+kind = 0
+text = "Their King hides at the end of the path. Clear each glade and bring him down."
+next = &"ask"
+
+[sub_resource type="Resource" id="N_doors"]
+script = ExtResource("2_node")
+id = &"doors"
+kind = 0
+text = "The old doors at the end of each glade will not open by themselves. Break them, and the forest carries you onward."
+next = &"ask"
+
+[sub_resource type="Resource" id="N_bye"]
+script = ExtResource("2_node")
+id = &"bye"
+kind = 0
+text = "The gate is east of the village. Come back any time."
+next = &"end"
+
+[sub_resource type="Resource" id="N_end"]
+script = ExtResource("2_node")
+id = &"end"
+kind = 4
+
+[resource]
+script = ExtResource("1_graph")
+start = &"start"
+nodes = Array[ExtResource("2_node")]([SubResource("N_start"), SubResource("N_hello"), SubResource("N_met"), SubResource("N_again"), SubResource("N_ask"), SubResource("N_king"), SubResource("N_doors"), SubResource("N_bye"), SubResource("N_end")])
