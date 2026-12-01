@@ -337,6 +337,7 @@ func step(inputs: Array[InputFrame]) -> void:
 			frozen = true
 			break
 	if frozen:
+		var blackout_casters: Array[SimFighter] = []
 		# Record dash / reverse / recovery-cancel input during the pause so a
 		# `>` or `<<` pressed on a frozen tick still takes effect. Position
 		# and move ticks stay frozen.
@@ -367,6 +368,13 @@ func step(inputs: Array[InputFrame]) -> void:
 			SimMovement.apply_dash_intent(self, fighter, history, attacking, pressed, dir, window)
 			if fighter.hitstop > 0:
 				fighter.hitstop -= 1
+			elif fighter.is_in_move():
+				# Skill blackout: the caster has no hitstop and keeps playing.
+				SimCombat.tick_blackout(self, fighter)
+				blackout_casters.append(fighter)
+		if not blackout_casters.is_empty():
+			# Existing shots move; new ones are fired after, as on a live tick.
+			SimCombat.finish_blackout(self, blackout_casters)
 		# Presses made during the pause stay fresh until it ends: frozen
 		# frames do not count toward the buffer's age (after the dash reads
 		# above, since marking may fold this frame into the previous one).

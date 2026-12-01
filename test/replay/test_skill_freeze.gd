@@ -1,0 +1,155 @@
+extends GutTest
+## Special Active blackout (docs/systems/05-game-feel.md): a per-skill world
+## freeze, the caster stays invulnerable and keeps playing the move, and a
+## well-timed cast dodges an incoming hit.
+
+const A: int = InputFrame.SKILL_1
+const S: int = InputFrame.SKILL_2
+
+
+func after_each() -> void:
+	Input.action_release(&"skill_1")
+	Input.action_release(&"skill_2")
+
+
+func _step(world: SimWorld, held: int = 0, previous: int = 0) -> void:
+	world.step([InputFrame.from_held(0, previous, held)] as Array[InputFrame])
+
+
+func _move_id(world: SimWorld, f: SimFighter) -> StringName:
+	var move: MoveData = SimCombat.current_move(world, f)
+	return move.id if move != null else &""
+
+
+func _world_with_phoru(mp: int = 200) -> Array:
+	var world: SimWorld = SimSetup.create(&"test_room", 1)
+	var ranger: SimFighter = world.fighters[0]
+	ranger.mp = mp * SimFighter.MP_UNIT
+	var phoru: SimFighter = SimSetup.add_monster_at(world, SimSetup.PHORU, ranger.x + 700)
+	return [world, ranger, phoru]
+
+
+func test_special_actives_have_per_skill_freeze_and_assault_kick_still_freezes() -> void:
+	var world: SimWorld = SimSetup.create(&"training", 1)
+	var moves: MoveSet = world.characters[0].moveset
+	assert_eq(moves.moves[moves.index_of(&"ranger_rail_stinger")].skill_freeze_ticks, 18)
+	assert_eq(moves.moves[moves.index_of(&"ranger_assault_kick")].skill_freeze_ticks, 16, "70 MP Tenacity still freezes")
+	assert_eq(moves.moves[moves.index_of(&"ranger_crescent_kick")].skill_freeze_ticks, 20)
+	assert_eq(moves.moves[moves.index_of(&"ranger_perfect_storm")].skill_freeze_ticks, 24)
+	assert_eq(moves.moves[moves.index_of(&"ranger_assault_kick_rise")].skill_freeze_ticks, 0, "follow-ups do not start a new freeze")
+	assert_eq(world.characters[0].validate().size(), 0)
+
+
+func test_a_cast_freezes_regular_monsters_not_the_caster_and_grants_invuln() -> void:
+	var setup: Array = _world_with_phoru()
+	var world: SimWorld = setup[0]
+	var ranger: SimFighter = setup[1]
+	var phoru: SimFighter = setup[2]
+	_step(world, A)
+	assert_eq(_move_id(world, ranger), &"ranger_rail_stinger")
+	assert_eq(ranger.hitstop, 0, "the caster is not frozen")
+	assert_gt(ranger.invuln_ticks, 0, "the caster is invulnerable")
+	assert_eq(phoru.hitstop, 18, "the Phoru is frozen for the skill's ticks")
+	var move_tick: int = ranger.move_tick
+	_step(world, 0, A)
+	assert_eq(_move_id(world, ranger), &"ranger_rail_stinger")
+	assert_gt(ranger.move_tick, move_tick, "the caster keeps playing during the freeze")
+	assert_gt(phoru.hitstop, 0)
+
+
+func test_a_seventy_mp_special_active_also_freezes() -> void:
+	var setup: Array = _world_with_phoru()
+	var world: SimWorld = setup[0]
+	var phoru: SimFighter = setup[2]
+	_step(world, S)
+	var ranger: SimFighter = setup[1]
+	assert_eq(_move_id(world, ranger), &"ranger_assault_kick")
+	assert_eq(phoru.hitstop, 16)
+
+
+func test_a_stoic_boss_is_not_frozen() -> void:
+	var world: SimWorld = SimSetup.create(&"test_room", 1)
+	world.fighters[0].mp = 200 * SimFighter.MP_UNIT
+	var king: SimFighter = SimSetup.add_monster_at(world, SimSetup.PHORU_KING, world.fighters[0].x + 4000)
+	_step(world, A)
+	assert_eq(king.hitstop, 0, "bosses have been immune to blackout since 2015-04-28")
+	assert_gt(world.fighters[0].invuln_ticks, 0)
+
+
+func test_the_first_hit_ends_the_freeze_early() -> void:
+	var setup: Array = _world_with_phoru()
+	var world: SimWorld = setup[0]
+	var ranger: SimFighter = setup[1]
+	var phoru: SimFighter = setup[2]
+	phoru.x = ranger.x + 400  # close enough for a melee skill to connect
+	_step(world, S)
+	assert_eq(phoru.hitstop, 16)
+	var unfreeze_tick: int = -1
+	for _i: int in 20:
+		_step(world)
+		if phoru.hitstop == 0:
+			unfreeze_tick = ranger.move_tick
+			break
+	assert_eq(phoru.hitstop, 0, "a landing hit clears the blackout")
+	assert_between(unfreeze_tick, 1, 15, "it ended before the full freeze elapsed")
+
+
+func test_a_freeze_on_a_non_skill_is_rejected() -> void:
+	var move: MoveData = MoveData.new()
+	move.id = &"bad"
+	move.start = MoveData.Start.NEUTRAL
+	move.skill_freeze_ticks = 10
+	assert_string_contains("; ".join(move.validate()), "skill_freeze_ticks")
+
+
+
+func test_a_door_is_frozen() -> void:
+	var world: SimWorld = SimSetup.create(&"dungeon", 1)
+	world.fighters[0].mp = 200 * SimFighter.MP_UNIT
+	var door: SimFighter = null
+	for fighter: SimFighter in world.fighters:
+		if world.is_door(fighter):
+			door = fighter
+			break
+	assert_not_null(door)
+	_step(world, A)
+	assert_eq(door.hitstop, 18, "doors count as enemies and still freeze")
+
+
+func test_a_well_timed_cast_dodges_an_incoming_hit_from_the_keyboard() -> void:
+	var driver: SimDriver = SimDriver.new()
+	driver.setup = &"test_room"
+	driver.paused = true
+	add_child_autofree(driver)
+	var world: SimWorld = driver.world
+	var ranger: SimFighter = world.fighters[0]
+	ranger.mp = 200 * SimFighter.MP_UNIT
+	var start_hp: int = ranger.hp
+	var phoru: SimFighter = SimSetup.add_monster_at(world, SimSetup.PHORU, ranger.x + 700)
+	# Wait until the scratch is one tick from hitting.
+	var reached: bool = false
+	for _i: int in 200:
+		driver.step_once()
+		if _move_id(world, phoru) == &"phoru_scratch" and phoru.move_tick >= 29:
+			reached = true
+			break
+	assert_true(reached, "the Phoru reached the last startup tick")
+	var press: InputEventKey = InputEventKey.new()
+	press.physical_keycode = KEY_A
+	press.pressed = true
+	press.echo = false
+	Input.parse_input_event(press)
+	Input.flush_buffered_events()
+	driver.step_once()
+	var release: InputEventKey = InputEventKey.new()
+	release.physical_keycode = KEY_A
+	release.pressed = false
+	Input.parse_input_event(release)
+	Input.flush_buffered_events()
+	Input.action_release(&"skill_1")
+	assert_eq(_move_id(world, ranger), &"ranger_rail_stinger", "A starts Rail Stinger")
+	assert_gt(ranger.invuln_ticks, 0)
+	for _i: int in 40:
+		driver.step_once()
+	assert_eq(ranger.hp, start_hp, "the well-timed cast dodged the scratch")
+	assert_eq(ranger.is_invulnerable() or ranger.hp == start_hp, true)

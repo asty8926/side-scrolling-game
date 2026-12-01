@@ -75,9 +75,11 @@ func test_rena_is_invincible_while_casting_and_backflips() -> void:
 	_cast(world, 2)
 	assert_true(ranger.is_invulnerable(), "invincible during the cast")
 	assert_false(SimCombat.can_be_hit(ranger))
-	_cast_idle(world, 20)
+	# Invuln lasts for the 24-tick blackout, a little longer than the 17-tick
+	# invincible_to window of the move itself.
+	_cast_idle(world, 30)
 	assert_lt(ranger.x, x, "the backflip moves her back")
-	assert_false(ranger.is_invulnerable(), "not after the cast")
+	assert_false(ranger.is_invulnerable(), "not after the blackout")
 
 
 func test_a_second_cast_waits_for_the_cooldown() -> void:
