@@ -179,3 +179,37 @@ func test_the_pickup_view_draws_each_item_and_drops_it_when_taken() -> void:
 	pickup.x = world.fighters[0].x
 	driver.step_once()
 	assert_eq(view.shown_ids(), [] as Array[int])
+
+
+func test_a_hot_reload_keeps_each_pickup_its_item() -> void:
+	var world: SimWorld = _world()
+	var pickup: SimPickup = _drop_of(world, &"seasoned_chicken", world.fighters[0].x + 5000)
+	var old: CharacterData = world.characters[pickup.character]
+	assert_gt(old.drops.size(), 1, "the Chief drops more than one item")
+	var swapped: CharacterData = old.duplicate() as CharacterData
+	var reversed: Array[PickupData] = old.drops.duplicate()
+	reversed.reverse()
+	swapped.drops = reversed
+	assert_eq(world.replace_character(pickup.character, swapped), [] as Array[String])
+	assert_eq(world.pickups.size(), 1)
+	assert_eq(world.pickup_data(world.pickups[0]).id, &"seasoned_chicken", "same item after a reorder")
+	var without: CharacterData = old.duplicate() as CharacterData
+	var others: Array[PickupData] = []
+	for item: PickupData in old.drops:
+		if item.id != &"seasoned_chicken":
+			others.append(item)
+	without.drops = others
+	assert_eq(world.replace_character(pickup.character, without), [] as Array[String])
+	assert_true(world.pickups.is_empty(), "the item no longer exists")
+
+
+func test_a_dying_player_cannot_take_a_pickup() -> void:
+	var world: SimWorld = _world()
+	var ranger: SimFighter = world.fighters[0]
+	ranger.hp = 0
+	ranger.down_state = SimFighter.DOWN_LYING
+	ranger.down_ticks = 30
+	_drop_of(world, &"seasoned_chicken", ranger.x)
+	_idle(world, 2)
+	assert_eq(ranger.hp, 0, "a lethal hit is not undone")
+	assert_eq(world.pickups.size(), 1, "left for a living player")
