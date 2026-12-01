@@ -11,8 +11,12 @@ extends RefCounted
 ## press the attack move's button (its long startup is the telegraph).
 ## With `ai_far_move`, a player farther than the attack range but within
 ## `ai_far_range` gets that move instead (a boss's charge). With
-## `ai_anti_air_move`, a player in the air above it (more than a third of a
-## body higher) and within the attack range gets that move (an uppercut).
+## `ai_mid_move`, a player in between the attack range and `ai_mid_range`
+## gets that move (a boss's jump smash). With `ai_anti_air_move`, a player
+## in the air above it (more than a third of a body higher) and within the
+## attack range gets that move (an uppercut or jump smash). When HP is at
+## most `ai_enrage_hp_pct` of max, `ai_enrage_move` replaces the close, mid
+## and far attacks (a boss's phase-2 shockwave).
 
 
 ## Buttons `f` holds this tick (an InputFrame bitmask), and its cooldown tick.
@@ -38,20 +42,29 @@ static func think(world: SimWorld, f: SimFighter) -> int:
 	var height: int = world.movement.height if world.movement != null else 0
 	var above: int = target.y - f.y
 	if data.ai_anti_air_move != &"" and distance <= data.ai_attack_range and not target.is_grounded() and above > height / 3 and above < height * 3 and f.ai_ticks == 0:
-		var air_moves: MoveSet = data.moveset
-		f.ai_ticks = data.ai_cooldown_ticks
-		return SimCombat.button_of(air_moves.moves[air_moves.index_of(data.ai_anti_air_move)])
-	if distance <= data.ai_attack_range and absi(target.y - f.y) < height and f.ai_ticks == 0:
-		var moveset: MoveSet = data.moveset
-		f.ai_ticks = data.ai_cooldown_ticks
-		return SimCombat.button_of(moveset.moves[moveset.index_of(data.ai_attack_move)])
-	if data.ai_far_move != &"" and distance <= data.ai_far_range and absi(target.y - f.y) < height and f.ai_ticks == 0:
-		var far_moves: MoveSet = data.moveset
-		f.ai_ticks = data.ai_cooldown_ticks
-		return SimCombat.button_of(far_moves.moves[far_moves.index_of(data.ai_far_move)])
+		return _press_ai_move(f, data, data.ai_anti_air_move)
+	var same_height: bool = absi(target.y - f.y) < height
+	var enraged: bool = data.ai_enrage_move != &"" and data.ai_enrage_hp_pct > 0 and data.max_hp > 0 and f.hp * 100 <= data.max_hp * data.ai_enrage_hp_pct
+	if enraged and same_height and distance <= maxi(data.ai_far_range, data.ai_attack_range) and f.ai_ticks == 0:
+		return _press_ai_move(f, data, data.ai_enrage_move)
+	if distance <= data.ai_attack_range and same_height and f.ai_ticks == 0:
+		return _press_ai_move(f, data, data.ai_attack_move)
+	if data.ai_mid_move != &"" and distance <= data.ai_mid_range and same_height and f.ai_ticks == 0:
+		return _press_ai_move(f, data, data.ai_mid_move)
+	if data.ai_far_move != &"" and distance <= data.ai_far_range and same_height and f.ai_ticks == 0:
+		return _press_ai_move(f, data, data.ai_far_move)
 	if distance > data.ai_stop_range:
 		return InputFrame.RIGHT if dir == SimFighter.RIGHT else InputFrame.LEFT
 	return 0
+
+
+
+
+## Starts `move_id` and resets the attack cooldown.
+static func _press_ai_move(f: SimFighter, data: CharacterData, move_id: StringName) -> int:
+	var moveset: MoveSet = data.moveset
+	f.ai_ticks = data.ai_cooldown_ticks
+	return SimCombat.button_of(moveset.moves[moveset.index_of(move_id)])
 
 
 ## The closest living player-controlled fighter (ties: lowest id) on this

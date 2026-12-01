@@ -116,6 +116,16 @@ enum AiKind { NONE, WALKER }
 ## (higher than a third of a body) within ai_attack_range: a mini-boss's
 ## uppercut against jump-ins and juggles. Shares the cooldown. # ours
 @export var ai_anti_air_move: StringName = &""
+## Optional mid-range move (NEUTRAL or a 0-MP SKILL) for a player farther
+## than ai_attack_range but within ai_mid_range (a boss's jump smash).
+## Shares the cooldown. Closer than the far move. # ours
+@export var ai_mid_move: StringName = &""
+@export_range(0, 30000, 100, "suffix:sub") var ai_mid_range: int = 0
+## Optional phase-2 move (NEUTRAL or a 0-MP SKILL) used instead of the
+## close / mid / far attacks when HP is at most this percent of max
+## (0 = never). Shares the cooldown. # ours
+@export_range(0, 100, 1, "suffix:%") var ai_enrage_hp_pct: int = 0
+@export var ai_enrage_move: StringName = &""
 @export_group("Stoic threshold")
 ## Hits in one combo before the monster breaks out (ElWiki Stoic
 ## Thresholds: it gets Super Armor and pushes back and knocks down nearby
@@ -201,6 +211,15 @@ func validate() -> Array[String]:
 			for other: MoveData in moveset.moves:
 				if other != null and other != anti_air and other.button == anti_air.button and other.start in [MoveData.Start.NEUTRAL, MoveData.Start.SKILL]:
 					problems.append("ai_anti_air_move needs its own button (it shares one with '%s')" % other.id)
+	_check_ai_optional_move(problems, "ai_mid_move", ai_mid_move, [ai_attack_move, ai_far_move] as Array[StringName])
+	if ai_mid_move != &"":
+		if ai_mid_range <= ai_attack_range:
+			problems.append("ai_mid_range must be > ai_attack_range")
+		if ai_far_move != &"" and ai_mid_range >= ai_far_range:
+			problems.append("ai_mid_range must be < ai_far_range")
+	_check_ai_optional_move(problems, "ai_enrage_move", ai_enrage_move, [ai_attack_move, ai_far_move, ai_anti_air_move, ai_mid_move] as Array[StringName])
+	if ai_enrage_move != &"" and ai_enrage_hp_pct < 1:
+		problems.append("ai_enrage_hp_pct must be in [1, 100] when ai_enrage_move is set")
 	if mana_break_rate < 0 or mana_break_min < 1 or mana_break_invuln_ticks < 0:
 		problems.append("mana_break_rate and mana_break_invuln_ticks must be >= 0 and mana_break_min >= 1")
 	if awk_max_beads < 0 or awk_max_beads > SimFighter.MAX_BEADS:
@@ -234,3 +253,25 @@ func validate() -> Array[String]:
 	if moveset != null:
 		problems.append_array(moveset.validate())
 	return problems
+
+
+## Shared checks for an optional AI move (mid-range or enrage): it exists, is
+## NEUTRAL or a 0-MP SKILL, and does not share a button with the other AI moves.
+func _check_ai_optional_move(problems: Array[String], label: String, move_id: StringName, taken: Array[StringName]) -> void:
+	if move_id == &"":
+		return
+	if moveset == null or moveset.index_of(move_id) < 0:
+		problems.append("%s '%s' is not in the moveset" % [label, move_id])
+		return
+	var move: MoveData = moveset.moves[moveset.index_of(move_id)]
+	if not move.start in [MoveData.Start.NEUTRAL, MoveData.Start.SKILL]:
+		problems.append("%s '%s' must be a NEUTRAL or SKILL move" % [label, move_id])
+		return
+	if move_id in taken:
+		problems.append("%s needs its own button (it is also another AI move)" % label)
+	if move.mp_cost > 0:
+		problems.append("%s '%s' must cost no MP (monsters have no MP to pay with)" % [label, move_id])
+	for other: MoveData in moveset.moves:
+		if other != null and other != move and other.button == move.button and other.start in [MoveData.Start.NEUTRAL, MoveData.Start.SKILL]:
+			problems.append("%s needs its own button (it shares one with '%s')" % [label, other.id])
+			return

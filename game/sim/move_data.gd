@@ -148,8 +148,8 @@ enum Start {
 ## Forward speed set when the move starts in the air; -1 keeps the current
 ## speed (air attacks keep their momentum). # ours
 @export_range(-1, 600, 1, "suffix:sub/tick") var start_vx: int = -1
-## Vertical speed set when the move starts in the air (negative dives);
-## 0 keeps the current one. # ours
+## Vertical speed set when the move starts (negative dives). A non-zero
+## value on the ground leaves the ground (a jump smash). 0 keeps the current one. # ours
 @export_range(-600, 600, 1, "suffix:sub/tick") var start_vy: int = 0
 ## First ticks of the move with gravity off (a short hang for air arrows),
 ## only for the first air attack of a jump. # ours

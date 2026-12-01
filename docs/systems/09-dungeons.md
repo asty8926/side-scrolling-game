@@ -149,22 +149,24 @@ The acceptance criteria call for a mini-boss with 3 moves, so the Chief has thre
 |---|---|
 | Room | −6000 to 18000 sub, two tier-1 platforms |
 | Monsters | the **Phoru King** at 10000, Phorus at 4000 and 15000 |
-| Phoru King | placeholder boss: HP 30000, attack 520, hurtbox 1200 × 1700, walk 26, aggro 20000, the Chief's slam (cooldown 80). Drawn 1.9× and gold. [ours] |
+| Phoru King | HP 30000, attack 520, hurtbox 1200 × 1700, walk 26, aggro 20000, cooldown 80. Drawn 1.9× and gold. Kit below. [ours] |
 | Banner | "BOSS  -  monsters left: n"; HUD title "Dungeon  -  Boss" |
 
 Pause menu: **Dungeon: boss room** jumps straight there.
 
 ### The Phoru King's kit (built)
 
-Elsword bosses read through a few named moves (Banthus: Swing, Jumping Slash, Power Smash; ElWiki Tree of El), Super Armor (a red outline) and a Stoic Threshold (ElWiki). The King has three moves; all values are [ours]:
+Elsword bosses read through a few named moves (Banthus: Swing, Jumping Slash, Power Smash; ElWiki Tree of El), Super Armor (a red outline) and a Stoic Threshold (ElWiki). The King uses those same ideas. Slam, charge and roar numbers are unchanged; the jump smash and the low-HP shockwave are new [ours]:
 
 | Move | When | Frames (startup / active / recovery) | Hit |
 |---|---|---|---|
 | Slam | player within 1500 sub | 36 / 7 / 34 | 100%, kd 40, pushback 450, camera shake |
-| Charge | player 1500 to 9000 sub away | 30 / 30 / 40, rushes 4200 sub | 80%, knockdown, pushback 600 |
+| Jump smash | player 1500 to 4500 sub away, or jumping in above it | jumps (`start_vy` 280, like a player jump), then a 2 / 8 / 24 landing smash | 110%, kd 40, pushback 500, camera shake |
+| Charge | player 4500 to 9000 sub away | 30 / 30 / 40, rushes 4200 sub | 80%, knockdown, pushback 600 |
+| Shockwave | phase 2: HP at most 50%, any range (anti-air jump still first) | 24 / 16 / 28, 4000 sub along the floor | 90%, knockdown, pushback 800, camera shake |
 | Roar | the 12th hit of one combo (stoic threshold) | 8 / 6 / 30, 3600 sub wide around it | 30%, knockdown, pushback 1200, camera shake |
 
-All three have Super Armor: hits deal damage but do not flinch it or stop the move, and the view draws a red outline. Between attacks it flinches normally, so the player combos it after a whiff, until the Roar breaks the combo.
+All five have Super Armor: hits deal damage but do not flinch it or stop the move, and the view draws a red outline. Between attacks it flinches normally, so the player combos it after a whiff, until the Roar breaks the combo.
 
 Evidence: `docs/evidence/dungeon-boss-room.png`, `docs/evidence/boss-super-armor.png` (the red outline during the slam).
 

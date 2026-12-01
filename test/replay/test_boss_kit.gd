@@ -1,6 +1,7 @@
 extends GutTest
 ## The Phoru King's boss kit (docs/systems/02-kd-knockdown.md, 09-dungeons.md):
-## Super Armor attacks, a charge at range, and a Stoic Threshold break-out.
+## Super Armor attacks, a mid-range jump smash, a charge at range, a low-HP
+## shockwave, and a Stoic Threshold break-out.
 
 
 func _arena(king_x: int) -> Array:
@@ -28,9 +29,12 @@ func _jab(world: SimWorld) -> MoveData:
 func test_the_king_data_is_valid_and_its_attacks_have_super_armor() -> void:
 	var king: CharacterData = load(SimSetup.PHORU_KING) as CharacterData
 	assert_eq(king.validate(), [] as Array[String])
-	for id: StringName in [&"phoru_king_slam", &"phoru_king_charge", &"phoru_king_roar"]:
+	for id: StringName in [&"phoru_king_slam", &"phoru_king_charge", &"phoru_king_roar", &"phoru_king_jump", &"phoru_king_jump_land", &"phoru_king_shockwave"]:
 		assert_true(king.moveset.moves[king.moveset.index_of(id)].super_armor, id)
 	assert_eq(king.stoic_hits, 12)
+	assert_eq(king.ai_mid_move, &"phoru_king_jump")
+	assert_eq(king.ai_enrage_move, &"phoru_king_shockwave")
+	assert_eq(king.ai_enrage_hp_pct, 50)
 
 
 func test_close_up_the_king_slams_and_from_afar_it_charges() -> void:
@@ -142,6 +146,57 @@ func test_the_stoic_threshold_breaks_out_and_knocks_the_player_down() -> void:
 	assert_true(knocked or ranger.is_down(), "the roar knocks the player down")
 
 
+func test_at_mid_range_the_king_jump_smashes_and_lands_a_hit() -> void:
+	var setup: Array = _arena(0)
+	var world: SimWorld = setup[0]
+	var king: SimFighter = setup[1]
+	world.fighters[0].x = king.x - 3000
+	_idle(world, 2)
+	assert_eq(_move_id(world, king), &"phoru_king_jump", "mid range: the jump")
+	assert_false(king.is_grounded(), "start_vy leaves the ground")
+	for _i: int in 40:
+		world.step([InputFrame.from_held(0, 0, 0)] as Array[InputFrame])
+		if _move_id(world, king) == &"phoru_king_jump_land":
+			break
+	assert_eq(_move_id(world, king), &"phoru_king_jump_land", "landing starts the smash")
+	assert_true(king.is_grounded())
+
+
+func test_a_jump_in_gets_the_jump_smash() -> void:
+	var setup: Array = _arena(0)
+	var world: SimWorld = setup[0]
+	var king: SimFighter = setup[1]
+	var ranger: SimFighter = world.fighters[0]
+	ranger.x = king.x - 800
+	ranger.ground = SimFighter.IN_AIR
+	ranger.y = ranger.y + 800
+	ranger.vy = 0
+	_idle(world, 2)
+	assert_eq(_move_id(world, king), &"phoru_king_jump", "anti-air: the jump smash")
+
+
+func test_at_half_hp_the_king_uses_the_shockwave() -> void:
+	var setup: Array = _arena(0)
+	var world: SimWorld = setup[0]
+	var king: SimFighter = setup[1]
+	king.hp = king.hp / 2
+	world.fighters[0].x = king.x - 1000
+	_idle(world, 2)
+	assert_eq(_move_id(world, king), &"phoru_king_shockwave", "phase 2 close: the shockwave")
+	# Still jumps at a jump-in, even in phase 2.
+	setup = _arena(0)
+	world = setup[0]
+	king = setup[1]
+	king.hp = king.hp / 2
+	var ranger: SimFighter = world.fighters[0]
+	ranger.x = king.x - 800
+	ranger.ground = SimFighter.IN_AIR
+	ranger.y = ranger.y + 800
+	ranger.vy = 0
+	_idle(world, 2)
+	assert_eq(_move_id(world, king), &"phoru_king_jump", "phase 2 still anti-airs")
+
+
 func test_far_move_and_stoic_settings_are_validated() -> void:
 	var king: CharacterData = (load(SimSetup.PHORU_KING) as CharacterData).duplicate() as CharacterData
 	king.ai_far_move = &"phoru_king_slam"
@@ -161,6 +216,15 @@ func test_far_move_and_stoic_settings_are_validated() -> void:
 	king = (load(SimSetup.PHORU_KING) as CharacterData).duplicate() as CharacterData
 	king.stoic_move = &"nope"
 	assert_false(king.validate().is_empty(), "missing stoic move")
+	king = (load(SimSetup.PHORU_KING) as CharacterData).duplicate() as CharacterData
+	king.ai_mid_range = king.ai_attack_range
+	assert_false(king.validate().is_empty(), "mid range inside the attack range")
+	king = (load(SimSetup.PHORU_KING) as CharacterData).duplicate() as CharacterData
+	king.ai_enrage_hp_pct = 0
+	assert_false(king.validate().is_empty(), "enrage move with no HP percent")
+	king = (load(SimSetup.PHORU_KING) as CharacterData).duplicate() as CharacterData
+	king.ai_enrage_move = &"phoru_king_slam"
+	assert_false(king.validate().is_empty(), "enrage move is also the slam")
 
 
 func test_a_boss_fight_is_deterministic() -> void:
