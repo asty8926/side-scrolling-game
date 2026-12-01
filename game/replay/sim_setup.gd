@@ -14,10 +14,15 @@ extends RefCounted
 ## - dungeon: data/rooms/dungeon_1.tres, the first dungeon stage: the ranger
 ##   and the DUNGEON_MONSTERS (Phorus, Thief Phorus, Slinger Phorus) that stay dead; the gate on the right opens
 ##   once they are all down.
+## - dungeon_2: data/rooms/dungeon_2.tres, stage 2, ending with the Phoru Chief.
 
-const SETUPS: Array[StringName] = [&"empty", &"test_room", &"training", &"arena", &"dungeon"]
+const SETUPS: Array[StringName] = [&"empty", &"test_room", &"training", &"arena", &"dungeon", &"dungeon_2"]
+## Dungeon stages in order; clearing one loads the next (the last returns to the arena).
+const STAGES: Array[StringName] = [&"dungeon", &"dungeon_2"]
 const TEST_ROOM: String = "res://data/rooms/test_room.tres"
 const DUNGEON_ROOM: String = "res://data/rooms/dungeon_1.tres"
+const DUNGEON_ROOM_2: String = "res://data/rooms/dungeon_2.tres"
+const PHORU_CHIEF: String = "res://data/characters/phoru_chief.tres"
 const THIEF_PHORU: String = "res://data/characters/thief_phoru.tres"
 const SLINGER_PHORU: String = "res://data/characters/slinger_phoru.tres"
 ## Monsters of the first dungeon stage, left to right: [character path, x]. # ours
@@ -28,6 +33,15 @@ const DUNGEON_MONSTERS: Array[Array] = [
 	[PHORU, 20000],
 	[THIEF_PHORU, 23000],
 	[SLINGER_PHORU, 26000],
+]
+## Stage 2: a tighter crowd, then the Phoru Chief before the gate. # ours
+const DUNGEON_2_MONSTERS: Array[Array] = [
+	[THIEF_PHORU, 3000],
+	[THIEF_PHORU, 5000],
+	[PHORU, 9000],
+	[SLINGER_PHORU, 12500],
+	[SLINGER_PHORU, 15000],
+	[PHORU_CHIEF, 19000],
 ]
 const RANGER_MOVEMENT: String = "res://data/characters/ranger_movement.tres"
 const INPUT_SETTINGS: String = "res://data/input_settings.tres"
@@ -57,6 +71,8 @@ static func create(setup: StringName, world_seed: int) -> SimWorld:
 			return _arena(world_seed)
 		&"dungeon":
 			return _dungeon(world_seed)
+		&"dungeon_2":
+			return _dungeon(world_seed, DUNGEON_ROOM_2, DUNGEON_2_MONSTERS)
 	push_error("SimSetup: unknown setup '%s'" % setup)
 	return null
 
@@ -109,12 +125,18 @@ static func _arena(world_seed: int) -> SimWorld:
 	return world
 
 
-## The first dungeon stage: clear the Phorus, then walk into the gate.
-static func _dungeon(world_seed: int) -> SimWorld:
-	var world: SimWorld = _test_room(world_seed, DUNGEON_ROOM)
+## The stage after `setup` in STAGES, or &"" after the last (or outside a dungeon).
+static func next_stage(setup: StringName) -> StringName:
+	var i: int = STAGES.find(setup)
+	return STAGES[i + 1] if i >= 0 and i + 1 < STAGES.size() else &""
+
+
+## A dungeon stage: clear the monsters, then walk into the gate.
+static func _dungeon(world_seed: int, room_path: String = DUNGEON_ROOM, monsters: Array[Array] = DUNGEON_MONSTERS) -> SimWorld:
+	var world: SimWorld = _test_room(world_seed, room_path)
 	if world == null:
 		return null
-	for entry: Array in DUNGEON_MONSTERS:
+	for entry: Array in monsters:
 		var path: String = entry[0]
 		var x: int = entry[1]
 		if add_monster_at(world, path, x) == null:

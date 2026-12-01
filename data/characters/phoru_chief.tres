@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="CharacterData" load_steps=5 format=3 uid="uid://bh2f66fxwvgt5"]
+
+[ext_resource type="Script" uid="uid://ds2k12w7pdeit" path="res://game/sim/character_data.gd" id="1_char"]
+[ext_resource type="Script" uid="uid://ddag74xu1hrpo" path="res://game/sim/hurtbox_data.gd" id="2_hurt"]
+[ext_resource type="Resource" uid="uid://dwoem0x37ulht" path="res://data/characters/phoru_chief_moves.tres" id="3_moves"]
+
+[sub_resource type="Resource" id="hurtbox"]
+script = ExtResource("2_hurt")
+width = 900
+height = 1300
+
+[resource]
+script = ExtResource("1_char")
+id = &"phoru_chief"
+max_hp = 12000
+attack = 450
+hurtbox = SubResource("hurtbox")
+respawn_ticks = 300
+ai = 1
+walk_speed = 22
+ai_aggro_range = 9000
+ai_attack_range = 1300
+ai_stop_range = 900
+ai_cooldown_ticks = 100
+ai_attack_move = &"phoru_chief_slam"
+moveset = ExtResource("3_moves")

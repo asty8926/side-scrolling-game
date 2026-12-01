@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="MoveSet" load_steps=5 format=3 uid="uid://dwoem0x37ulht"]
+
+[ext_resource type="Script" uid="uid://du5h0ty03rudi" path="res://game/sim/move_data.gd" id="1_move"]
+[ext_resource type="Script" uid="uid://cnyj8ycuh8wsn" path="res://game/sim/hitbox_data.gd" id="2_hit"]
+[ext_resource type="Script" uid="uid://cw2xu5p1cr50c" path="res://game/sim/move_set.gd" id="3_set"]
+
+[sub_resource type="Resource" id="hit_slam"]
+script = ExtResource("2_hit")
+offset_x = 550
+offset_y = 0
+width = 1300
+height = 1000
+from_tick = 40
+to_tick = 46
+
+[sub_resource type="Resource" id="move_slam"]
+script = ExtResource("1_move")
+id = &"phoru_chief_slam"
+button = 0
+start = 1
+startup = 40
+active = 7
+recovery = 36
+hitboxes = Array[ExtResource("2_hit")]([SubResource("hit_slam")])
+damage_percent = 100
+hitstun_ticks = 30
+kd = 40
+pushback = 400
+camera_shake = true
+
+[resource]
+script = ExtResource("3_set")
+moves = Array[ExtResource("1_move")]([SubResource("move_slam")])

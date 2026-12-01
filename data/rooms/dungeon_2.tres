@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="RoomLayout" load_steps=6 format=3 uid="uid://dl236dfq7xto"]
+
+[ext_resource type="Script" uid="uid://xfw6qighy7hi" path="res://game/sim/room_layout.gd" id="1_room"]
+[ext_resource type="Script" uid="uid://b3ditnhlsoiya" path="res://game/sim/room_platform.gd" id="2_platform"]
+
+[sub_resource type="Resource" id="Platform_a"]
+script = ExtResource("2_platform")
+x = 1500
+tier = 1
+width = 3500
+
+[sub_resource type="Resource" id="Platform_b"]
+script = ExtResource("2_platform")
+x = 8000
+tier = 2
+width = 3000
+
+[sub_resource type="Resource" id="Platform_c"]
+script = ExtResource("2_platform")
+x = 8000
+tier = 1
+width = 6000
+
+[resource]
+script = ExtResource("1_room")
+left = -6000
+right = 24000
+floor_y = 0
+top = 8500
+spawn_x = -4000
+tier_percent = 85
+platforms = Array[ExtResource("2_platform")]([SubResource("Platform_a"), SubResource("Platform_b"), SubResource("Platform_c")])
+has_door = true
+door_x = 22500
+door_width = 1500
+monsters_respawn = false

@@ -22,6 +22,8 @@ static var setup_override: StringName = &""
 ## change_setup reloads the scene (so views match the new world). Tests turn
 ## this off and get the new world in place instead.
 var reload_on_change: bool = true
+## Player HP and MP carried into the next dungeon stage ([hp, mp], empty = none).
+static var carry: PackedInt64Array = PackedInt64Array()
 ## Debug: when true the sim does not advance (F2); F3 steps one tick.
 var paused: bool = false
 ## Set by the pause menu: no ticks, and F2/F3/F4 are ignored, whatever the
@@ -50,9 +52,11 @@ func _ready() -> void:
 		setup = setup_override
 	var created: SimWorld = SimSetup.create(setup, world_seed)
 	if created == null:
+		carry = PackedInt64Array()  # never carry HP/MP into a later, unrelated setup
 		set_physics_process(false)
 		return
 	world = created
+	_apply_carry()
 	input_settings = load("res://data/input_settings.tres") as InputSettings
 	if input_settings == null:
 		push_error("SimDriver: failed to load res://data/input_settings.tres")
@@ -89,6 +93,21 @@ func _physics_process(_delta: float) -> void:
 	step_once()
 
 
+## Goes on to the next dungeon stage, keeping the player's HP and MP (Elsword
+## keeps them between stages).
+func advance_stage(next: StringName) -> void:
+	if not world.fighters.is_empty():
+		carry = PackedInt64Array([world.fighters[0].hp, world.fighters[0].mp])
+	change_setup(next)
+
+
+func _apply_carry() -> void:
+	if carry.size() == 2 and not world.fighters.is_empty():
+		world.fighters[0].hp = carry[0]
+		world.fighters[0].mp = carry[1]
+	carry = PackedInt64Array()
+
+
 ## Deferred scene reload for change_setup; a failed reload is reported, not
 ## silently dropped (the current room then keeps running).
 func _reload_scene() -> void:
@@ -96,6 +115,7 @@ func _reload_scene() -> void:
 		return
 	var err: Error = get_tree().reload_current_scene()
 	if err != OK:
+		carry = PackedInt64Array()  # the current room keeps running; drop the abandoned HP/MP
 		push_error("SimDriver.change_setup: could not reload the scene for '%s' (%s)" % [setup_override, error_string(err)])
 
 
@@ -103,6 +123,7 @@ func _reload_scene() -> void:
 ## or a restart after a stage clear).
 func change_setup(next: StringName) -> void:
 	if not SimSetup.has_setup(next):
+		carry = PackedInt64Array()
 		push_error("SimDriver.change_setup: unknown setup '%s'" % next)
 		return
 	setup_override = next
@@ -110,9 +131,12 @@ func change_setup(next: StringName) -> void:
 		_reload_scene.call_deferred()
 		return
 	var created: SimWorld = SimSetup.create(next, world_seed)
-	if created != null:
-		setup = next
-		world = created
+	if created == null:
+		carry = PackedInt64Array()
+		return
+	setup = next
+	world = created
+	_apply_carry()
 
 
 ## Interpolation fraction for views: 1.0 (hold the last tick) while no ticks

@@ -85,18 +85,30 @@ From ElWiki Commands: jump = "up by a single platform in height... most dungeon 
 | Phorus | at 5000, 11000, 15000 and 21000 sub |
 | Gate | centered at 28500 sub, walk-in zone 1500 sub wide |
 | Monsters respawn | no (RoomLayout.monsters_respawn = false) |
-| Stage clear banner | 2.5 s, then the stage restarts |
+| Stage clear banner | 2.5 s, then the next stage |
 
 How it works:
 
 - The gate state is derived from the fighters, so it adds nothing to the snapshot. `SimWorld.door_open()` is true once no monster is left standing.
 - The death that clears the room raises a `door_open` event. A living player standing on the floor inside the open gate's zone raises `door_enter`.
 - The gate shows iron bars while it is shut and a pulsing blue glow once it opens. The banner reads "Monsters left: n", then "Gate open", then "STAGE CLEAR".
-- There is one stage so far, so clearing it restarts it. A second stage would replace the restart.
+- Clearing stage 1 loads stage 2, and HP and MP carry over (`SimDriver.advance_stage`). Clearing the last stage shows DUNGEON CLEAR and goes back to the training room.
 - To get there: pause (Esc) and pick **Dungeon: stage 1**, or start with `godot --path . -- --setup=dungeon`. **Training room** in the same menu goes back.
 - Views for non-player fighters are now built per room by `FighterSpawner`: a MonsterView per monster, and a grey readout view for a dummy.
 
 Evidence: `docs/evidence/dungeon-stage-1.png`.
+
+## Stage 2 and the Phoru Chief (built)
+
+`dungeon_2` setup, `data/rooms/dungeon_2.tres`: a 30 m room with a two-tier platform block in the middle. It holds two Thief Phorus, a Phoru and two Slinger Phorus, then the **Phoru Chief** in front of the gate (door_x 22500). All values are [ours].
+
+| Phoru Chief | Value |
+|---|---|
+| HP / attack | 12000 / 450 |
+| Walk speed | 22 |
+| Aggro / attack / stop | 9000 / 1300 / 900 |
+| Slam | startup 40 (long telegraph), active 7, recovery 36; 100%, kd 40, pushback 400, camera shake |
+| Hurtbox | 900 × 1300 (the view is drawn 1.45× bigger, dark red) |
 
 ## Open questions
 
