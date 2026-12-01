@@ -191,6 +191,8 @@ func replace_character(index: int, data: CharacterData) -> Array[String]:
 			continue
 		# Stored MP never exceeds the new cap (0 when MP is turned off).
 		fighter.mp = mini(fighter.mp, data.max_mp * SimFighter.MP_UNIT)
+		# A Mana Break charge never exceeds the MP it would spend.
+		fighter.mana_break = mini(fighter.mana_break, fighter.mp)
 		if fighter.move != SimFighter.NO_MOVE:
 			fighter.move = _same_move(old_moves, new_moves, fighter.move)
 			if fighter.move == SimFighter.NO_MOVE:

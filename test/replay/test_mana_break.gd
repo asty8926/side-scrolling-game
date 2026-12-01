@@ -98,3 +98,17 @@ func test_bad_mana_break_settings_are_refused() -> void:
 	var cannot: CharacterData = ranger.duplicate() as CharacterData
 	cannot.mana_break_rate = 0
 	assert_eq(cannot.validate(), [] as Array[String], "rate 0 = cannot Mana Break, still valid")
+
+
+func test_a_hot_reload_that_lowers_mp_clamps_the_charge() -> void:
+	var world: SimWorld = SimSetup.create(&"training", 1)
+	var ranger: SimFighter = world.fighters[0]
+	ranger.mp = 200 * SimFighter.MP_UNIT
+	ranger.mana_break = 130 * SimFighter.MP_UNIT
+	var smaller: CharacterData = world.characters[0].duplicate() as CharacterData
+	smaller.max_mp = 100
+	assert_eq(world.replace_character(0, smaller), [] as Array[String])
+	assert_eq(ranger.mana_break, ranger.mp, "clamped to the new MP")
+	var copy: SimWorld = SimSetup.create(&"training", 1)
+	copy.replace_character(0, smaller)
+	assert_eq(copy.restore(world.snapshot()), OK, "a snapshot right after the reload restores")
