@@ -203,6 +203,8 @@ Overall: the average letter, rounded toward the worse one, and never more than 2
 
 Evidence: `docs/evidence/dungeon-results.png`.
 
+**Saved progress (built).** Each results screen writes `user://save.cfg` through `SaveGame`: the number of clears, the best overall rank and the fastest clear time. It then shows them under the rank as "Best  A  4:05   (clears: 3)", or "NEW BEST!" in gold when this run beat the rank or the time. This is the first piece of the M3 save file. It is view-side only, never read by the sim, and validated like `settings.cfg`: a missing, invalid or unknown-version file starts fresh with a warning. Tests point `SaveGame.default_path` at a scratch file.
+
 ## Dungeon room format (built)
 
 Each stage is one `RoomLayout` file in `data/rooms/` (`dungeon_1.tres`, `dungeon_2.tres`, `dungeon_3.tres`). It holds:

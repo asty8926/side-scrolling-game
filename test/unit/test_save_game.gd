@@ -1,0 +1,206 @@
+extends GutTest
+## Player progress in user://save.cfg (SaveGame): clears, best rank and best
+## time; invalid files never crash.
+
+const PATH: String = "user://test_save_game.cfg"
+
+
+func after_each() -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH + ".tmp"))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH + ".new"))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH + ".bak"))
+	for n: int in range(2, 10):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("%s.bak.%d" % [PATH, n]))
+
+
+func test_a_missing_file_is_a_fresh_save() -> void:
+	var save: SaveGame = SaveGame.load_from(PATH)
+	assert_eq(save.clears, 0)
+	assert_eq(save.best_rank, -1)
+	assert_eq(save.best_text(), "-")
+
+
+func test_clears_and_bests_round_trip() -> void:
+	var save: SaveGame = SaveGame.new()
+	assert_true(save.record_clear(2, 600 * 60), "the first clear is a best")
+	assert_false(save.record_clear(3, 700 * 60), "worse rank and slower: no best")
+	assert_true(save.record_clear(3, 500 * 60), "a faster time is a best")
+	assert_eq(save.save_to(PATH), OK)
+	var loaded: SaveGame = SaveGame.load_from(PATH)
+	assert_eq(loaded.clears, 3)
+	assert_eq(loaded.best_rank, 2)
+	assert_eq(loaded.best_ticks, 500 * 60)
+	assert_eq(loaded.best_text(), "%s  8:20" % RankRules.LETTERS[2])
+
+
+func test_bad_values_keep_the_defaults() -> void:
+	var config: ConfigFile = ConfigFile.new()
+	config.set_value("save", "version", SaveGame.VERSION)
+	config.set_value("dungeon", "clears", -4)
+	config.set_value("dungeon", "best_rank", 99)
+	config.set_value("dungeon", "best_ticks", "fast")
+	config.save(PATH)
+	var save: SaveGame = SaveGame.load_from(PATH)
+	assert_eq(save.clears, 0)
+	assert_eq(save.best_rank, -1)
+	assert_eq(save.best_ticks, 0)
+
+
+func test_an_unknown_version_starts_fresh() -> void:
+	var config: ConfigFile = ConfigFile.new()
+	config.set_value("save", "version", 99)
+	config.set_value("dungeon", "clears", 7)
+	config.save(PATH)
+	assert_eq(SaveGame.load_from(PATH).clears, 0)
+
+
+func test_the_results_screen_records_the_run_and_shows_the_best() -> void:
+	var screen: ResultsScreen = ResultsScreen.new()
+	screen.save_path = PATH
+	add_child_autofree(screen)
+	var run: DungeonRun = DungeonRun.new()
+	run.ticks = 90 * 60
+	screen.show_run(run)
+	assert_true(screen.new_best, "the first clear")
+	var best: Label = screen.find_child("Best", true, false) as Label
+	assert_string_contains(best.text, "NEW BEST")
+	assert_eq(SaveGame.load_from(PATH).clears, 1)
+	var again: ResultsScreen = ResultsScreen.new()
+	again.save_path = PATH
+	add_child_autofree(again)
+	run.ticks = 120 * 60
+	again.show_run(run)
+	assert_false(again.new_best, "same rank, slower")
+	assert_eq(SaveGame.load_from(PATH).clears, 2)
+	assert_string_contains((again.find_child("Best", true, false) as Label).text, "1:30")
+
+
+func test_a_failed_write_keeps_the_previous_save() -> void:
+	var save: SaveGame = SaveGame.new()
+	save.record_clear(1, 300 * 60)
+	assert_eq(save.save_to(PATH), OK)
+	assert_false(FileAccess.file_exists(PATH + ".tmp"), "the temporary file is renamed away")
+	# A directory where the staged file goes makes the next write fail.
+	assert_eq(DirAccess.make_dir_absolute(ProjectSettings.globalize_path(PATH + ".new")), OK)
+	save.record_clear(0, 200 * 60)
+	assert_ne(save.save_to(PATH), OK, "the failure is reported")
+	var kept: SaveGame = SaveGame.load_from(PATH)
+	assert_eq(kept.clears, 1, "the previous save is intact")
+	assert_eq(kept.best_rank, 1)
+
+
+func test_a_replacement_that_lost_the_old_file_still_loads_the_new_save() -> void:
+	# What a failed Windows rename can leave: no save.cfg, a verified .tmp.
+	var save: SaveGame = SaveGame.new()
+	save.record_clear(0, 200 * 60)
+	assert_eq(save.save_to(PATH), OK)
+	assert_eq(DirAccess.rename_absolute(PATH, PATH + ".tmp"), OK)
+	var loaded: SaveGame = SaveGame.load_from(PATH)
+	assert_eq(loaded.clears, 1, "progress comes from the temporary file")
+	assert_eq(loaded.best_rank, 0)
+
+
+func test_a_file_without_a_version_starts_fresh() -> void:
+	var config: ConfigFile = ConfigFile.new()
+	config.set_value("dungeon", "clears", 7)
+	config.save(PATH)
+	assert_eq(SaveGame.load_from(PATH).clears, 0)
+
+
+func test_a_failed_write_after_a_recovery_keeps_the_recovered_save() -> void:
+	var save: SaveGame = SaveGame.new()
+	save.record_clear(0, 200 * 60)
+	assert_eq(save.save_to(PATH), OK)
+	assert_eq(DirAccess.rename_absolute(PATH, PATH + ".tmp"), OK)
+	var loaded: SaveGame = SaveGame.load_from(PATH)
+	# The next write fails after the recovered file is promoted back.
+	loaded.record_clear(1, 300 * 60)
+	loaded.clears = -1  # an impossible value: the read-back check fails
+	assert_ne(loaded.save_to(PATH), OK)
+	assert_true(FileAccess.file_exists(PATH), "the recovered save is the primary file again")
+	assert_false(FileAccess.file_exists(PATH + ".tmp"), "the failed staging file is removed")
+	assert_eq(SaveGame.load_from(PATH).clears, 1, "the recovered progress survives")
+
+
+func test_a_save_from_another_version_is_backed_up_before_it_is_replaced() -> void:
+	var config: ConfigFile = ConfigFile.new()
+	config.set_value("save", "version", 99)
+	config.set_value("dungeon", "clears", 42)
+	config.save(PATH)
+	var original: PackedByteArray = FileAccess.get_file_as_bytes(PATH)
+	var save: SaveGame = SaveGame.load_from(PATH)
+	save.record_clear(1, 300 * 60)
+	assert_eq(save.save_to(PATH), OK)
+	assert_eq(FileAccess.get_file_as_bytes(PATH + ".bak"), original, "the backup is a byte-identical copy")
+	var kept: ConfigFile = ConfigFile.new()
+	assert_eq(kept.load(PATH + ".bak"), OK, "the other-version file is kept")
+	var clears: int = kept.get_value("dungeon", "clears", 0)
+	assert_eq(clears, 42)
+	assert_eq(SaveGame.load_from(PATH).clears, 1)
+	save.record_clear(1, 300 * 60)
+	assert_eq(save.save_to(PATH), OK)
+	assert_eq(kept.load(PATH + ".bak"), OK)
+	clears = kept.get_value("dungeon", "clears", 0)
+	assert_eq(clears, 42, "a current save does not overwrite the backup")
+
+
+func test_a_save_with_bad_fields_is_backed_up_before_it_is_replaced() -> void:
+	var config: ConfigFile = ConfigFile.new()
+	config.set_value("save", "version", SaveGame.VERSION)
+	config.set_value("dungeon", "clears", "lots")
+	config.save(PATH)
+	var save: SaveGame = SaveGame.load_from(PATH)
+	assert_true(save.rejected)
+	save.record_clear(1, 300 * 60)
+	assert_eq(save.save_to(PATH), OK)
+	var kept: ConfigFile = ConfigFile.new()
+	assert_eq(kept.load(PATH + ".bak"), OK, "the original values stay available for repair")
+	var clears: String = kept.get_value("dungeon", "clears", "")
+	assert_eq(clears, "lots")
+	assert_false(SaveGame.load_from(PATH).rejected)
+
+
+func test_the_results_screen_says_when_the_clear_was_not_saved() -> void:
+	assert_eq(DirAccess.make_dir_absolute(ProjectSettings.globalize_path(PATH + ".new")), OK)
+	var screen: ResultsScreen = ResultsScreen.new()
+	screen.save_path = PATH
+	add_child_autofree(screen)
+	screen.show_run(DungeonRun.new())
+	assert_string_contains((screen.find_child("Best", true, false) as Label).text, "NOT SAVED")
+
+
+func test_an_interrupted_first_write_is_not_shown_as_saved() -> void:
+	var staged: ConfigFile = ConfigFile.new()
+	staged.set_value("save", "version", SaveGame.VERSION)
+	staged.set_value("dungeon", "clears", 5)
+	staged.save(PATH + ".new")  # staged, never verified or renamed
+	assert_eq(SaveGame.load_from(PATH).clears, 0, "only a verified .tmp is a fallback")
+
+
+func test_backups_never_replace_an_earlier_one() -> void:
+	for clears: int in [11, 22]:
+		var config: ConfigFile = ConfigFile.new()
+		config.set_value("save", "version", 99)
+		config.set_value("dungeon", "clears", clears)
+		config.save(PATH)
+		assert_eq(SaveGame.new().save_to(PATH), OK)
+	var first: ConfigFile = ConfigFile.new()
+	assert_eq(first.load(PATH + ".bak"), OK)
+	var second: ConfigFile = ConfigFile.new()
+	assert_eq(second.load(PATH + ".bak.2"), OK)
+	var a: int = first.get_value("dungeon", "clears", 0)
+	var b: int = second.get_value("dungeon", "clears", 0)
+	assert_eq([a, b], [11, 22])
+
+
+func test_a_failed_replace_with_no_primary_left_is_still_saved() -> void:
+	# What a crash or failed move can leave once the old save.cfg is gone: a
+	# directory in the way makes the final move fail with no primary file.
+	assert_eq(DirAccess.make_dir_absolute(ProjectSettings.globalize_path(PATH)), OK)
+	var save: SaveGame = SaveGame.new()
+	save.record_clear(1, 300 * 60)
+	assert_eq(save.save_to(PATH), OK, "the verified .tmp is the save, so the write counts")
+	assert_true(FileAccess.file_exists(PATH + ".tmp"), "the verified save stays readable")
+	assert_false(FileAccess.file_exists(PATH + ".new"))
+	assert_eq(SaveGame.load_from(PATH).clears, 1, "load_from reads the kept .tmp")

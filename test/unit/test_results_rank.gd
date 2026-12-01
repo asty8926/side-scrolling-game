@@ -1,6 +1,17 @@
 extends GutTest
 ## End-of-dungeon stats and rank (docs/systems/09-dungeons.md "Rank").
 
+const SCRATCH_SAVE: String = "user://test_save_results_rank.cfg"
+
+
+func before_all() -> void:
+	SaveGame.default_path = SCRATCH_SAVE
+
+
+func after_all() -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame.default_path))
+	SaveGame.default_path = SaveGame.PATH
+
 
 func after_each() -> void:
 	DungeonRun.active = null

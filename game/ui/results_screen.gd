@@ -13,6 +13,10 @@ const LETTER_COLORS: Array[Color] = [
 ]
 
 var rules: RankRules
+## Where the progress is saved ("" = do not save, e.g. tests that only look).
+var save_path: String = SaveGame.default_path
+## Whether this run beat the saved best rank or time.
+var new_best: bool = false
 var letters: Array[int] = []
 var overall: int = RankRules.LETTERS.size() - 1
 var _rows: VBoxContainer
@@ -37,6 +41,18 @@ func show_run(run: DungeonRun) -> void:
 	var rank: Label = _label("RANK  %s" % RankRules.LETTERS[overall], 56, LETTER_COLORS[overall])
 	rank.name = "Rank"
 	_rows.add_child(rank)
+	if save_path != "":
+		var save: SaveGame = SaveGame.load_from(save_path)
+		new_best = save.record_clear(overall, run.ticks)
+		var saved: bool = save.save_to(save_path) == OK
+		if not saved:
+			push_warning("ResultsScreen: cannot write %s" % save_path)
+		var best_text: String = ("NEW BEST!  " if new_best else "Best  ") + save.best_text() + "   (clears: %d)" % save.clears
+		if not saved:
+			best_text += "  -  NOT SAVED (could not write the save file)"
+		var best: Label = _label(best_text, 22, (Color(1.0, 0.86, 0.38) if new_best else Color(0.85, 0.85, 0.9)) if saved else Color(1.0, 0.45, 0.4))
+		best.name = "Best"
+		_rows.add_child(best)
 	var hint: Label = _label("Z  -  continue", 20, Color(0.85, 0.85, 0.9))
 	hint.name = "Hint"
 	_rows.add_child(hint)
