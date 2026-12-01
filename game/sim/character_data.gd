@@ -159,9 +159,13 @@ func validate() -> Array[String]:
 			problems.append("ai_anti_air_move '%s' must be a NEUTRAL or SKILL move" % ai_anti_air_move)
 		else:
 			var anti_air: MoveData = moveset.moves[moveset.index_of(ai_anti_air_move)]
-			for other_id: StringName in [ai_attack_move, ai_far_move]:
-				if other_id != &"" and moveset.index_of(other_id) >= 0 and moveset.moves[moveset.index_of(other_id)].button == anti_air.button:
-					problems.append("ai_anti_air_move needs its own button (it shares one with '%s')" % other_id)
+			if ai_anti_air_move == ai_attack_move or ai_anti_air_move == ai_far_move:
+				problems.append("ai_anti_air_move needs its own button (it is also the attack or far move)")
+			if anti_air.mp_cost > 0:
+				problems.append("ai_anti_air_move '%s' must cost no MP (monsters have no MP to pay with)" % ai_anti_air_move)
+			for other: MoveData in moveset.moves:
+				if other != null and other != anti_air and other.button == anti_air.button and other.start in [MoveData.Start.NEUTRAL, MoveData.Start.SKILL]:
+					problems.append("ai_anti_air_move needs its own button (it shares one with '%s')" % other.id)
 	if drop_chance_pct < 0 or drop_chance_pct > 100:
 		problems.append("drop_chance_pct must be in [0, 100]")
 	for i: int in drops.size():
