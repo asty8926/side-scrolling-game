@@ -1,7 +1,8 @@
-[gd_resource type="Resource" script_class="RoomLayout" load_steps=6 format=3 uid="uid://dl236dfq7xto"]
+[gd_resource type="Resource" script_class="RoomLayout" load_steps=7 format=3 uid="uid://dl236dfq7xto"]
 
 [ext_resource type="Script" uid="uid://xfw6qighy7hi" path="res://game/sim/room_layout.gd" id="1_room"]
 [ext_resource type="Script" uid="uid://b3ditnhlsoiya" path="res://game/sim/room_platform.gd" id="2_platform"]
+[ext_resource type="Resource" uid="uid://byvqmrs12u2ey" path="res://data/doors/door_large.tres" id="3_door"]
 
 [sub_resource type="Resource" id="Platform_a"]
 script = ExtResource("2_platform")
@@ -30,7 +31,7 @@ top = 8500
 spawn_x = -4000
 tier_percent = 85
 platforms = Array[ExtResource("2_platform")]([SubResource("Platform_a"), SubResource("Platform_b"), SubResource("Platform_c")])
-has_door = true
+barriers = PackedInt32Array(7000, 16000)
+door = ExtResource("3_door")
 door_x = 22500
-door_width = 1500
 monsters_respawn = false

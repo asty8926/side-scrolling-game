@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="DoorData" load_steps=3 format=3 uid="uid://brwjrx1qxpth7"]
+
+[ext_resource type="Script" uid="uid://b1lkbomr7ykdl" path="res://game/sim/door_data.gd" id="1_door"]
+[ext_resource type="Script" uid="uid://ddag74xu1hrpo" path="res://game/sim/hurtbox_data.gd" id="2_hurt"]
+
+[sub_resource type="Resource" id="hurtbox"]
+script = ExtResource("2_hurt")
+width = 900
+height = 1800
+
+[resource]
+script = ExtResource("1_door")
+id = &"door_small"
+max_hp = 1500
+attack = 0
+hurtbox = SubResource("hurtbox")
+size = 0
+break_delay_ticks = 90

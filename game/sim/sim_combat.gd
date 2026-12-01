@@ -219,14 +219,34 @@ static func _die(world: SimWorld, f: SimFighter, data: CharacterData) -> void:
 	f.kd = 0
 	f.juggle = 0
 	world.emit_event(&"death", f.id)
-	if world.is_monster(f) and world.door_open():
-		world.emit_event(&"door_open", f.id)
+	if not world.is_monster(f) or world.room == null:
+		return
+	# This death may open sub-room barriers (each once: it was the last
+	# monster left of them) and unlock the door.
+	for i: int in world.room.barriers.size():
+		# It was closed while this monster lived, so an open barrier left of
+		# its home just opened.
+		if f.home_x < world.room.barriers[i] and not world.barrier_closed(i):
+			world.emit_event(&"barrier_open", f.id, i)
+	if world.door_fighter() != null and world.monsters_left() == 0:
+		world.emit_event(&"door_unlock", world.door_fighter().id)
+
+
+## HP 0 on the stage door: it breaks (gone from the sim), and the stage
+## ends `break_delay_ticks` later (SimWorld._tick_door).
+static func _break_door(world: SimWorld, door: SimFighter) -> void:
+	var data: DoorData = world.characters[door.character] as DoorData
+	door.down_state = SimFighter.DEAD
+	door.down_ticks = data.break_delay_ticks
+	door.combo = 0
+	world.emit_event(&"door_break", door.id)
 
 
 ## Back at home with full HP, briefly invulnerable (like a get-up).
 static func _respawn(world: SimWorld, f: SimFighter, data: CharacterData) -> void:
 	f.hp = data.max_hp
 	f.x = f.home_x
+	world.teleported(f)
 	f.y = world.room.floor_y if world.room != null else f.y
 	f.ground = SimFighter.ON_FLOOR
 	f.vx = 0
@@ -443,7 +463,7 @@ static func _carry(world: SimWorld, f: SimFighter, delta: int) -> void:
 	var low: int = world.room.left + m.half_width
 	var high: int = world.room.right - m.half_width
 	for target: SimFighter in world.fighters:
-		if target.id != f.id and _already_hit(f, target.id):
+		if target.id != f.id and not world.is_door(target) and _already_hit(f, target.id):
 			target.x = clampi(target.x + delta, low, high)
 
 
@@ -550,6 +570,8 @@ static func separate(world: SimWorld) -> void:
 			var b: SimFighter = world.fighters[j]
 			if is_passing(world, a) or is_passing(world, b) or a.is_dead() or b.is_dead():
 				continue
+			if world.is_door(a) or world.is_door(b):
+				continue  # the door is scenery: fighters stand in front of it
 			if absi(a.y - b.y) >= m.height:
 				continue
 			if 2 * m.half_width - absi(a.x - b.x) <= 0:
@@ -635,7 +657,7 @@ static func resolve_hits(world: SimWorld, f: SimFighter) -> void:
 		if f.move_tick < box.from_tick or f.move_tick > box.to_tick:
 			continue
 		for target: SimFighter in world.fighters:
-			if target.id == f.id or target.character >= world.characters.size() or not can_be_hit(target):
+			if target.id == f.id or target.character >= world.characters.size() or not can_be_hit(target) or world.door_locked(target):
 				continue
 			if f.player == SimFighter.NO_PLAYER and target.player == SimFighter.NO_PLAYER:
 				# Monsters hit players only (not each other or the dummy).
@@ -743,7 +765,7 @@ static func _projectile_hit(world: SimWorld, projectile: SimProjectile, shot: Pr
 	var best_distance: int = 0
 	var monster_shot: bool = _fired_by_non_player(world, projectile)
 	for target: SimFighter in world.fighters:
-		if target.id == projectile.owner or target.character >= world.characters.size() or not can_be_hit(target):
+		if target.id == projectile.owner or target.character >= world.characters.size() or not can_be_hit(target) or world.door_locked(target):
 			continue
 		if monster_shot and target.player == SimFighter.NO_PLAYER:
 			continue  # monster shots fly through other monsters and the dummy
@@ -797,6 +819,12 @@ static func _take_hit(world: SimWorld, dir: int, target: SimFighter, move: MoveD
 	target.combo = target.combo + 1 if target.hitstun > 0 or target.stunned_this_tick or target.is_down() else 1
 	target.hp = maxi(0, target.hp - damage)
 	target.last_damage = damage
+	if world.is_door(target):
+		# A door only takes damage (no hitstun, KD or pushback); at 0 HP it
+		# breaks and its exit timer starts.
+		if target.hp == 0 and not target.is_dead():
+			_break_door(world, target)
+		return
 	if target.is_down():
 		# Down hit (falling or lying): damage only (already reduced), no
 		# hitstun, KD or pushback; the down timer keeps running.

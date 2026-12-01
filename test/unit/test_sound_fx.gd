@@ -37,8 +37,10 @@ func test_sim_events_map_to_sounds() -> void:
 		[&"skill", ranger.id, &"skill"],
 		[&"skill_denied", ranger.id, &"denied"],
 		[&"death", phoru.id, &"death"],
-		[&"door_open", phoru.id, &"gate"],
-		[&"door_enter", ranger.id, &"clear"],
+		[&"barrier_open", phoru.id, &"gate"],
+		[&"door_unlock", phoru.id, &"gate"],
+		[&"door_break", phoru.id, &"thud"],
+		[&"stage_exit", ranger.id, &"clear"],
 		[&"move_start", ranger.id, &""],
 	]
 	for entry: Array in cases:

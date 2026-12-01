@@ -1,7 +1,8 @@
 class_name FighterSpawner
 extends Node3D
 ## Builds a view for every non-player fighter in the world: a MonsterView for
-## SimAI monsters, a FighterView with the KD readout for training dummies.
+## SimAI monsters, a DoorView for the stage door, a FighterView with the KD
+## readout for training dummies.
 ## Rooms differ in how many monsters they hold, so these are not fixed in
 ## main.tscn. View only; never writes to the sim.
 
@@ -38,6 +39,13 @@ func spawn() -> void:
 		var fighter: SimFighter = world.fighters[i]
 		if fighter.player != SimFighter.NO_PLAYER or get_node_or_null("Fighter%d" % i) != null:
 			continue
+		if world.is_door(fighter):
+			var door: DoorView = DoorView.new()
+			door.name = "Fighter%d" % i
+			door.driver = driver
+			door.fighter_index = i
+			add_child(door)
+			continue
 		var view: FighterView
 		if world.is_monster(fighter):
 			view = MonsterView.new()
@@ -58,6 +66,14 @@ func spawn() -> void:
 
 func monster_color_of(id: StringName) -> Color:
 	return MONSTER_COLORS.get(id, monster_color)
+
+
+## The door view, or null (public for tests).
+func door_view() -> DoorView:
+	for child: Node in get_children():
+		if child is DoorView:
+			return child as DoorView
+	return null
 
 
 ## The views built so far, in fighter order (public for tests).
