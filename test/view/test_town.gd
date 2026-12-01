@@ -245,3 +245,25 @@ func test_the_hint_names_the_bound_keys() -> void:
 	var hint: Label = view.find_child("Hint", true, false) as Label
 	assert_string_contains(hint.text, KeyLabel.for_action(&"attack_z"))
 	assert_string_contains(hint.text, KeyLabel.for_action(&"interact"))
+
+
+func test_the_interact_key_does_nothing_under_the_pause_menu() -> void:
+	var driver: SimDriver = _driver()
+	var view: TownView = _town_view(driver)
+	await get_tree().process_frame
+	var smith: NpcData = view.town.npcs[2]
+	driver.world.fighters[0].x = smith.x
+	driver.step_once()
+	view.interact()
+	var line: String = view.shown_line()
+	driver.hold_pause(&"menu", true)
+	for _i: int in smith.lines.size() + 1:
+		_press(&"interact")
+		await get_tree().process_frame
+		Input.action_release(&"interact")
+	assert_eq(view.talking_to(), smith, "the talk stays open under the menu")
+	assert_eq(view.shown_line(), line, "and does not advance")
+	driver.hold_pause(&"menu", false)
+	_press(&"interact")
+	await get_tree().process_frame
+	assert_ne(view.shown_line(), line, "with the menu closed the key advances the talk again")

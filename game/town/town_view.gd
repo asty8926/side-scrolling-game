@@ -141,6 +141,8 @@ func _close() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if town == null or event.is_echo():
 		return
+	if driver.is_paused_by(&"menu"):
+		return  # the pause menu is open: nothing reaches the talk below it
 	if _runner != null and (event.is_action_pressed(&"up") or event.is_action_pressed(&"down")):
 		move_choice(-1 if event.is_action_pressed(&"up") else 1)
 		get_viewport().set_input_as_handled()

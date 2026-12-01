@@ -166,6 +166,11 @@ func hold_pause(reason: StringName, on: bool) -> void:
 	menu_paused = not _pause_reasons.is_empty()
 
 
+## True while `reason` holds the sim paused (e.g. &"menu", &"talk").
+func is_paused_by(reason: StringName) -> bool:
+	return _pause_reasons.has(reason)
+
+
 ## Drops input pressed while paused (see InputSampler.discard_latches).
 func discard_buffered_input() -> void:
 	if _sampler != null:
