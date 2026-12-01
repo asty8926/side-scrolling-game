@@ -180,3 +180,16 @@ func test_a_tier_height_change_needs_a_new_load() -> void:
 		assert_eq(editor.layout.platforms[i].tier, tiers[i], "the authored tiers are untouched")
 	editor.load_layout()
 	assert_eq(editor.apply_to_layout(), [] as Array[String], "a fresh Load maps them again")
+
+
+func test_a_new_empty_door_data_is_a_problem() -> void:
+	var editor: RoomEditor = _editor()
+	_of(editor, RoomEditorHandle.Kind.DOOR)[0].door = DoorData.new()
+	var problems: String = "; ".join(editor.apply_to_layout())
+	assert_string_contains(problems, "needs an id")
+	assert_string_contains(problems, "needs a hurtbox")
+
+
+func test_the_shipped_doors_pass_the_editor_check() -> void:
+	for path: String in ["res://data/doors/door_small.tres", "res://data/doors/door_large.tres"]:
+		assert_eq(RoomEditor.door_problems_of(load(path) as DoorData), [] as Array[String], path)
