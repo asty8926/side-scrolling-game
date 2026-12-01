@@ -256,17 +256,19 @@ func test_stage_two_ends_with_the_phoru_chief() -> void:
 
 func test_the_chief_hits_hard_and_knocks_down() -> void:
 	var world: SimWorld = SimSetup.create(&"test_room", 1)
-	var chief: SimFighter = SimSetup.add_monster_at(world, SimSetup.PHORU_CHIEF, world.room.spawn_x + 1500)
+	var chief: SimFighter = SimSetup.add_monster_at(world, SimSetup.PHORU_CHIEF, world.room.spawn_x + 1100)
 	var ranger: SimFighter = world.fighters[0]
 	var hp: int = ranger.hp
 	var knocked: bool = false
+	var max_kd: int = 0
 	for _i: int in 120:
 		world.step([InputFrame.from_held(0, 0, 0)] as Array[InputFrame])
 		for event: SimEvent in world.events:
 			knocked = knocked or (event.type == &"knockdown" and event.actor == ranger.id)
+		max_kd = maxi(max_kd, ranger.kd)
 	assert_eq(hp - ranger.hp, 450, "one slam: 100% of attack 450")
 	assert_true(world.is_monster(chief))
-	assert_true(knocked or ranger.kd > 0, "the slam builds KD (40)")
+	assert_true(knocked or max_kd > 0, "the slam builds KD (40)")
 
 
 func test_nobody_walks_past_a_standing_door() -> void:

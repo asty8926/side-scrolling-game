@@ -76,6 +76,11 @@ enum AiKind { NONE, WALKER }
 ## but within ai_far_range (a boss's charge). Shares the cooldown. # ours
 @export var ai_far_move: StringName = &""
 @export_range(0, 30000, 100, "suffix:sub") var ai_far_range: int = 0
+## Optional anti-air move (NEUTRAL, or a 0-MP SKILL on a skill key when Z and
+## X are taken) for a player in the air above the monster
+## (higher than a third of a body) within ai_attack_range: a mini-boss's
+## uppercut against jump-ins and juggles. Shares the cooldown. # ours
+@export var ai_anti_air_move: StringName = &""
 @export_group("Stoic threshold")
 ## Hits in one combo before the monster breaks out (ElWiki Stoic
 ## Thresholds: it gets Super Armor and pushes back and knocks down nearby
@@ -142,6 +147,16 @@ func validate() -> Array[String]:
 			problems.append("ai_far_move and ai_attack_move need different buttons")
 		if ai_far_range <= ai_attack_range:
 			problems.append("ai_far_range must be > ai_attack_range")
+	if ai_anti_air_move != &"":
+		if moveset == null or moveset.index_of(ai_anti_air_move) < 0:
+			problems.append("ai_anti_air_move '%s' is not in the moveset" % ai_anti_air_move)
+		elif not moveset.moves[moveset.index_of(ai_anti_air_move)].start in [MoveData.Start.NEUTRAL, MoveData.Start.SKILL]:
+			problems.append("ai_anti_air_move '%s' must be a NEUTRAL or SKILL move" % ai_anti_air_move)
+		else:
+			var anti_air: MoveData = moveset.moves[moveset.index_of(ai_anti_air_move)]
+			for other_id: StringName in [ai_attack_move, ai_far_move]:
+				if other_id != &"" and moveset.index_of(other_id) >= 0 and moveset.moves[moveset.index_of(other_id)].button == anti_air.button:
+					problems.append("ai_anti_air_move needs its own button (it shares one with '%s')" % other_id)
 	if drop_chance_pct < 0 or drop_chance_pct > 100:
 		problems.append("drop_chance_pct must be in [0, 100]")
 	for i: int in drops.size():
