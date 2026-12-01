@@ -121,3 +121,35 @@ func test_nf_survives_a_snapshot() -> void:
 func test_the_hud_draws_the_orbs() -> void:
 	assert_eq(TrainingHud.nf_text(2, 5), "NF  ●●○○○")
 	assert_eq(TrainingHud.nf_text(0, 0), "")
+
+
+func test_skills_spend_nf_by_tier_for_a_bonus_blast() -> void:
+	var world: SimWorld = _world()
+	var ranger: SimFighter = world.fighters[0]
+	var dummy: SimFighter = world.fighters[1]
+	var attack: int = world.characters[0].attack
+	assert_eq(_move(world, &"ranger_rail_stinger").nf_skill_cost, 1, "Tenacity (100 MP)")
+	assert_eq(_move(world, &"ranger_assault_kick").nf_skill_cost, 1, "Tenacity (70 MP)")
+	assert_eq(_move(world, &"ranger_perfect_storm").nf_skill_cost, 2, "Strength (200 MP)")
+	assert_eq(_move(world, &"ranger_crescent_kick").nf_skill_cost, 2, "Strength: ElWiki 'Uses 2 NF on hit'")
+	assert_eq(_move(world, &"ranger_crescent_kick_2").nf_skill_cost, 0, "first part only")
+	ranger.nf = 3
+	var bonus: int = SimCombat._nature_force(world, ranger, dummy, _move(world, &"ranger_perfect_storm"), 40)
+	assert_eq(bonus, attack * 370 * 12 / 10 * 2 / 100, "370% x 1.2 x 2 NF")
+	assert_eq(ranger.nf, 1)
+	assert_eq(SimCombat._nature_force(world, ranger, dummy, _move(world, &"ranger_perfect_storm"), 40), 0, "first hit only")
+	bonus = SimCombat._nature_force(world, ranger, dummy, _move(world, &"ranger_crescent_kick"), 80)
+	assert_eq(bonus, attack * 370 * 12 / 10 * 1 / 100, "only the NF left is used")
+	assert_eq(ranger.nf, 0)
+	assert_eq(SimCombat._nature_force(world, ranger, dummy, _move(world, &"ranger_rail_stinger"), 120), 0, "no NF, no blast")
+	assert_eq(ranger.nf_commands, 0, "skills never build NF")
+
+
+func test_three_bead_awakening_skills_do_not_spend_nf() -> void:
+	var world: SimWorld = _world()
+	var ranger: SimFighter = world.fighters[0]
+	ranger.nf = 5
+	ranger.awk_ticks = 100
+	ranger.awk_stacks = 3
+	assert_gt(SimCombat._nature_force(world, ranger, world.fighters[1], _move(world, &"ranger_perfect_storm"), 10), 0)
+	assert_eq(ranger.nf, 5)

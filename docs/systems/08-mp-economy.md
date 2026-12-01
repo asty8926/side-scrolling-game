@@ -180,7 +180,7 @@ Skill key 4 (physical **C**). Rena does three kicks, and each sends out a cuttin
 
 New sim piece: `MoveData.awakened_damage_percent` replaces `damage_percent` while the user is awakened. ProjectileView draws fast multi-hit waves (speed ≥ 20) as a thin upright translucent arc (`crescent`); slow ones stay tornadoes.
 
-Deviation: "Uses 2 NF on hit" (the Nature's Force skill tiers) is not built yet.
+"Uses 2 NF on hit": built with the Nature's Force skill tiers (doc 07, `nf_skill_cost = 2` on the first kick).
 
 Evidence: `docs/evidence/crescent-kick.png`. Source: https://elwiki.net/w/Crescent_Kick
 
