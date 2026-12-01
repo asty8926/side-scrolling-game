@@ -170,6 +170,8 @@ func _close() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if town == null or event.is_echo():
 		return
+	if driver.is_paused_by(&"menu"):
+		return  # the pause menu is open: nothing reaches the talk below it
 	if _shop != null and _shop.is_open():
 		var handled: bool = true
 		if event.is_action_pressed(&"up") or event.is_action_pressed(&"down"):
