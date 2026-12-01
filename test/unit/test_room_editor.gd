@@ -104,3 +104,33 @@ func test_a_room_with_an_empty_entry_is_not_loaded() -> void:
 func test_the_resources_the_editor_calls_are_tool_scripts() -> void:
 	for script: Script in [RoomLayout, RoomPlatform, MovementParams, MonsterSpawn] as Array[Script]:
 		assert_true(script.is_tool(), "%s must be @tool so the editor can call it" % script.resource_path)
+
+
+func test_save_before_load_changes_nothing() -> void:
+	var editor: RoomEditor = (load("res://tools/room_editor/room_editor.tscn") as PackedScene).instantiate() as RoomEditor
+	add_child_autofree(editor)
+	editor.layout = (load(SimSetup.DUNGEON_ROOM) as RoomLayout).duplicate(true) as RoomLayout
+	var platforms: int = editor.layout.platforms.size()
+	assert_false(editor.apply_to_layout().is_empty(), "no Load yet, so no save")
+	assert_eq(editor.layout.platforms.size(), platforms)
+	assert_not_null(editor.layout.door)
+
+
+func test_save_after_a_failed_load_of_another_layout_changes_nothing() -> void:
+	var editor: RoomEditor = _editor()
+	var other: RoomLayout = (load(SimSetup.DUNGEON_ROOM) as RoomLayout).duplicate(true) as RoomLayout
+	other.monsters.append(null)
+	var monsters: int = other.monsters.size()
+	editor.layout = other
+	editor.load_layout()
+	assert_push_error("empty platform or monster entry")
+	assert_false(editor.apply_to_layout().is_empty(), "the old handles must not be written into the new layout")
+	assert_eq(other.monsters.size(), monsters)
+
+
+func test_picking_another_layout_needs_a_new_load() -> void:
+	var editor: RoomEditor = _editor()
+	editor.layout = (load(SimSetup.DUNGEON_ROOM) as RoomLayout).duplicate(true) as RoomLayout
+	assert_false(editor.apply_to_layout().is_empty())
+	editor.load_layout()
+	assert_eq(editor.apply_to_layout(), [] as Array[String])
