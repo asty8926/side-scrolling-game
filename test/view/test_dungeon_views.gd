@@ -266,3 +266,13 @@ func test_the_chief_view_is_bigger_and_red() -> void:
 	assert_true(chief is MonsterView)
 	assert_gt(chief.scale.y, 1.2)
 	assert_eq(chief.body_color, FighterSpawner.MONSTER_COLORS[&"phoru_chief"])
+
+
+func test_a_failed_stage_change_drops_the_carried_hp_and_mp() -> void:
+	var driver: SimDriver = _driver(&"dungeon")
+	driver.world.fighters[0].hp = 1234
+	driver.advance_stage(&"no_such_stage")
+	assert_push_error_count(1)
+	assert_eq(SimDriver.carry.size(), 0, "nothing is carried after a failed change")
+	driver.change_setup(&"arena")
+	assert_eq(driver.world.fighters[0].hp, driver.world.characters[driver.world.fighters[0].character].max_hp, "the arena starts at full HP")
