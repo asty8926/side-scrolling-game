@@ -22,6 +22,10 @@ var best_ticks: int = 0
 ## Loads `path` (default PATH); defaults for anything missing or invalid.
 static func load_from(path: String = PATH) -> SaveGame:
 	var save: SaveGame = SaveGame.new()
+	if not FileAccess.file_exists(path) and FileAccess.file_exists(path + ".tmp"):
+		# A replacement that failed after the old file was removed (possible
+		# on Windows) leaves the verified new save in the temporary file.
+		path += ".tmp"
 	if not FileAccess.file_exists(path):
 		return save
 	var config: ConfigFile = ConfigFile.new()
@@ -65,12 +69,16 @@ func save_to(path: String = PATH) -> Error:
 		var check: SaveGame = SaveGame.load_from(temp)
 		if check.clears != clears or check.best_rank != best_rank or check.best_ticks != best_ticks:
 			error = ERR_FILE_CORRUPT
-	if error == OK:
-		error = DirAccess.rename_absolute(temp, path)
 	if error != OK:
 		push_warning("SaveGame: could not save %s (error %d); the previous save is kept" % [path, error])
 		if FileAccess.file_exists(temp):
 			DirAccess.remove_absolute(temp)
+		return error
+	error = DirAccess.rename_absolute(temp, path)
+	if error != OK:
+		# Keep the verified temporary file: if the rename removed the old save
+		# first, load_from() reads this one instead, so nothing is lost.
+		push_warning("SaveGame: could not replace %s (error %d); the new save stays in %s" % [path, error, temp])
 	return error
 
 
