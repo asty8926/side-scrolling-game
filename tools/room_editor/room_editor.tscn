@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://b03bpyo33ppkm"]
+
+[ext_resource type="Script" uid="uid://cy0m7gikeni32" path="res://tools/room_editor/room_editor.gd" id="1_editor"]
+
+[node name="RoomEditor" type="Node2D"]
+script = ExtResource("1_editor")

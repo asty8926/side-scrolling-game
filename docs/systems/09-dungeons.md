@@ -217,6 +217,22 @@ Monsters are added in list order, so fighter ids (and replays) stay stable.
 
 The stage order (`SimSetup.STAGES`) stays in code for now. To make a room, copy a `.tres` file and edit it in the Godot inspector.
 
+## Room editor, first version (built)
+
+`tools/room_editor/room_editor.tscn` is a `@tool` scene. To use it:
+1. Open it in the Godot editor.
+2. Set `layout` to a room file (`data/rooms/*.tres`) and press **Load**.
+3. Drag the pieces in the 2D view: platforms (brown bars), monsters (red dots), barriers (white walls), the door and the spawn (blue dot).
+4. Press **Save**.
+
+Scale is 1 px = 10 sub. x snaps to 50 sub, and platforms snap to the nearest tier.
+
+To add a piece, duplicate a handle node; to remove one, delete it. A platform's width and a monster's data are set in the handle's inspector. Save first runs `RoomLayout.validate` and refuses to write an invalid room, printing the problems.
+
+Evidence: `docs/evidence/room-editor.png` (dungeon_1 loaded).
+
+![Room editor](../evidence/room-editor.png)
+
 ## Open questions
 
 1. Rank letters: confirm Asty's memory (S+, S, A, B, D...) vs SS/S+ naming; do we show F?
