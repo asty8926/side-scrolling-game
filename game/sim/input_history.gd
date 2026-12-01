@@ -9,9 +9,9 @@ extends RefCounted
 
 ## Frames kept. Windows and buffers must stay below this.
 const CAPACITY: int = 64
-## Longest freeze (hit-stop or the Awakening freeze) the data may ask for.
-## A press made on the first frozen tick must still be stored when the
-## buffer window ends: MAX_FREEZE_TICKS + buffer_ticks stays below CAPACITY.
+## Longest single freeze (hit-stop or the Awakening freeze) the data may ask
+## for. Press-free frozen frames fold together (mark_frozen), so this is a
+## design bound, and MAX_FREEZE_TICKS + buffer_ticks stays below CAPACITY.
 const MAX_FREEZE_TICKS: int = 32
 ## High bit of a frame's `_consumed` word (never a button bit): the frame
 ## was recorded on a frozen (hit-stop) tick. Frozen frames do not count
@@ -103,10 +103,25 @@ func buffered_press_holding(button: int, held: int, buffer_ticks: int) -> bool:
 
 
 ## Marks the newest frame as recorded on a frozen (hit-stop) tick: it does
-## not age buffered presses (the Awakening freeze lasts 18 ticks).
+## not age buffered presses. A frozen frame with no presses folds into an
+## earlier press-free frozen frame (keeping the newest held buttons), so a
+## freeze of any length, or several in a row, uses one slot per frame that
+## has presses and never pushes an earlier press out of the history.
 func mark_frozen() -> void:
-	if _count > 0:
-		_consumed[_head] |= FROZEN
+	if _count == 0:
+		return
+	_consumed[_head] |= FROZEN
+	if _count < 2 or _pressed[_head] != 0:
+		return
+	var previous: int = (_head - 1 + CAPACITY) % CAPACITY
+	if (_consumed[previous] & FROZEN) == 0 or _pressed[previous] != 0:
+		return
+	_held[previous] = _held[_head]
+	_pressed[_head] = 0
+	_held[_head] = 0
+	_consumed[_head] = 0
+	_head = previous
+	_count -= 1
 
 
 ## Appends the state in a fixed order (oldest frame first) to `buf`.

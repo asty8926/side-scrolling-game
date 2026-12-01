@@ -363,3 +363,37 @@ func test_freezes_and_buffers_must_fit_the_input_history() -> void:
 	assert_string_contains("; ".join(settings.validate()), "buffer_ticks")
 	settings.buffer_ticks = InputHistory.CAPACITY - InputHistory.MAX_FREEZE_TICKS - 1
 	assert_eq(settings.validate().size(), 0)
+
+
+func test_a_frozen_press_survives_back_to_back_freezes() -> void:
+	# Like a second player awakening during the first freeze: the world stays
+	# frozen far longer than the history holds frames.
+	var world: SimWorld = _world()
+	var ranger: SimFighter = world.fighters[0]
+	ranger.awk_beads = 1
+	_awaken(world)
+	_step(world, InputFrame.Z)  # Z on an early frozen tick
+	var previous: int = InputFrame.Z
+	for _i: int in InputHistory.CAPACITY * 2:
+		ranger.hitstop = InputHistory.MAX_FREEZE_TICKS  # another freeze keeps it frozen
+		_step(world, 0, previous)
+		previous = 0
+	ranger.hitstop = 0
+	for _i: int in 10:
+		_step(world)
+		if ranger.move != SimFighter.NO_MOVE:
+			break
+	assert_ne(ranger.move, SimFighter.NO_MOVE, "the Z is still buffered after both freezes")
+
+
+func test_press_free_frozen_frames_fold_into_one() -> void:
+	var history: InputHistory = InputHistory.new()
+	history.push(InputFrame.from_held(0, 0, InputFrame.Z))
+	history.mark_frozen()
+	for _i: int in 200:
+		history.push(InputFrame.from_held(0, InputFrame.RIGHT, InputFrame.RIGHT))
+		history.mark_frozen()
+	assert_eq(history.size(), 2, "the press frame and one folded frozen frame")
+	assert_eq(history.held_now(), InputFrame.RIGHT, "the folded frame keeps the newest held buttons")
+	history.push(InputFrame.new(0))
+	assert_true(history.buffered_press(InputFrame.Z, 1), "the press is one live tick old")
