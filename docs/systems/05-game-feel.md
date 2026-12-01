@@ -40,6 +40,7 @@ All numbers below are **our starting proposals** (60 Hz simulation), to be tuned
 
 **Hit-stop**
 - [x] On hit, attacker and target pause for `hitstop_ticks` (per move, data; default **2 ticks** [ours]). This is a very short tick-based impact pause, not a long freeze. A long freeze in some Night Watcher footage is the Ice Eldrit weapon proc, which we do not copy. The pause is part of the deterministic simulation (counts as ticks, not `Engine.time_scale`).
+- [x] Inputs stay buffered through any freeze: frames recorded on frozen ticks do not age a buffered press (`InputHistory.mark_frozen`). A freeze is at most `InputHistory.MAX_FREEZE_TICKS` (32 ticks) and `buffer_ticks` at most 31, so a press from the first frozen tick is still stored (64 frames) when the buffer window ends [ours].
 - [x] During hit-stop, inputs are still read and buffered.
 - [ ] Target shakes (visual offset only) during hit-stop. Camera shake on heavy hits is already in (`CameraParams.shake_amplitude`, view only; set to 0 to disable).
 - [ ] Special skills: global time-stop + cut-in style flash (`skill_freeze_ticks`, proposal ~0.3 s like post-2021 Awakening) - can be disabled in options.
