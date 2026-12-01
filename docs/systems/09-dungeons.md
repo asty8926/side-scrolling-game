@@ -164,6 +164,26 @@ All three have Super Armor: hits deal damage but do not flinch it or stop the mo
 
 Evidence: `docs/evidence/dungeon-boss-room.png`, `docs/evidence/boss-super-armor.png` (the red outline during the slam).
 
+## Recovery drops (built)
+
+ElWiki (Power-ups, "Recovery Items"): food heals a share of HP and fruit restores MP. They only appear in dungeons and fields, and the player picks them up. Values from that page [doc]: Egg 10% HP, Seasoned Chicken 25% HP, Blueberry 50 MP, Pear 100 MP.
+
+| Monster | Drops | Chance [ours] |
+|---|---|---|
+| Phoru, Thief Phoru, Slinger Phoru | Egg or Blueberry | 35% |
+| Phoru Chief | Seasoned Chicken or Pear | 100% |
+
+How it works:
+
+- A monster's death rolls `drop_chance_pct` on the sim's seeded rng, then picks one of `CharacterData.drops`. The roll is deterministic and lives in the snapshot (v17 adds the pickup list).
+- A pickup lies where the monster died. The first living player within 500 sub (and one tier in height) takes it by walking over it, raising a `pickup` event. HP and MP never go past max.
+- It vanishes after 30 s [ours] and blinks in its last 3 s. At most 16 lie on the floor at once; more drops are skipped.
+- PickupView draws food as small egg shapes and fruit as spheres in the item's color, bobbing and spinning. The pickup has its own chime.
+
+Not found: Elsword's drop rates and how long dropped items stay. Those are [ours].
+
+Evidence: `docs/evidence/dungeon-drops.png`.
+
 ## Results and rank (built)
 
 After the boss room's DUNGEON CLEAR banner, a results screen shows four categories with a letter each, and the overall rank. Physical Z, Enter or Space goes back to the training room. Stats are counted from sim events by `DungeonRun` (view side, no snapshot change). A run starts on a fresh entry to any stage and lasts across the teleports. Leaving the dungeon ends it.

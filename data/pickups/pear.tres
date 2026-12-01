@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="PickupData" load_steps=2 format=3 uid="uid://bujdgho27jqvg"]
+
+[ext_resource type="Script" uid="uid://d1gkp8xcyjdr6" path="res://game/sim/pickup_data.gd" id="1_pickup"]
+
+[resource]
+script = ExtResource("1_pickup")
+id = &"pear"
+kind = 1
+amount = 100
+color = Color(0.75, 0.9, 0.3, 1)

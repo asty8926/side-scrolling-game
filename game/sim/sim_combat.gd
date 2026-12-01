@@ -221,6 +221,7 @@ static func _die(world: SimWorld, f: SimFighter, data: CharacterData) -> void:
 	world.emit_event(&"death", f.id)
 	if not world.is_monster(f) or world.room == null:
 		return
+	world.roll_drop(f)
 	# This death may open sub-room barriers (each once: it was the last
 	# monster left of them) and unlock the door.
 	for i: int in world.room.barriers.size():

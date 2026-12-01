@@ -7,7 +7,7 @@ extends RefCounted
 
 const RATE: int = 22050
 const NAMES: Array[StringName] = [
-	&"hit", &"thud", &"shot", &"sling", &"skill", &"denied", &"death", &"gate", &"clear",
+	&"hit", &"thud", &"shot", &"sling", &"skill", &"denied", &"death", &"gate", &"clear", &"pickup",
 ]
 
 
@@ -40,6 +40,8 @@ static func samples_for(sound: StringName) -> PackedFloat32Array:
 			return _concat([_tone(0.11, 660.0), _tone(0.11, 880.0), _tone(0.2, 1320.0)])
 		&"clear":
 			return _concat([_tone(0.12, 523.0), _tone(0.12, 659.0), _tone(0.12, 784.0), _tone(0.4, 1046.0)])
+		&"pickup":
+			return _concat([_tone(0.06, 988.0), _tone(0.1, 1319.0)])
 	push_error("SfxBank: unknown sound '%s'" % sound)
 	return PackedFloat32Array()
 
