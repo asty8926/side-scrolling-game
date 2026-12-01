@@ -20,15 +20,19 @@ const SNAP_SUB: int = 50
 
 ## Rebuilds the handles from `layout`.
 func load_layout() -> void:
+	if layout == null or movement == null:
+		return
+	if layout.platforms.has(null) or layout.monsters.has(null):
+		push_error("RoomEditor: %s has an empty platform or monster entry; fix it in the inspector first" % layout.resource_path)
+		return
 	for child: Node in get_children():
 		remove_child(child)
 		child.queue_free()
-	if layout == null or movement == null:
-		return
 	var tier: int = layout.tier_height(movement)
 	for platform: RoomPlatform in layout.platforms:
 		var handle: RoomEditorHandle = _add(RoomEditorHandle.Kind.PLATFORM, platform.x, layout.floor_y + platform.tier * tier)
 		handle.width_sub = platform.width
+		handle.thickness_sub = platform.thickness
 	for spawn: MonsterSpawn in layout.monsters:
 		var monster: RoomEditorHandle = _add(RoomEditorHandle.Kind.MONSTER, spawn.x, layout.floor_y)
 		monster.character = spawn.character
@@ -49,6 +53,7 @@ func apply_to_layout() -> Array[String]:
 	var platforms: Array[RoomPlatform] = []
 	var monsters: Array[MonsterSpawn] = []
 	var barriers: PackedInt32Array = PackedInt32Array()
+	var has_door: bool = false
 	for handle: RoomEditorHandle in _handles():
 		var x: int = snap_x(handle.position.x)
 		match handle.kind:
@@ -56,6 +61,7 @@ func apply_to_layout() -> Array[String]:
 				var platform: RoomPlatform = RoomPlatform.new()
 				platform.x = x
 				platform.width = handle.width_sub
+				platform.thickness = handle.thickness_sub
 				platform.tier = maxi(1, roundi((-handle.position.y / PX_PER_SUB - layout.floor_y) / float(tier)))
 				platforms.append(platform)
 			RoomEditorHandle.Kind.MONSTER:
@@ -66,10 +72,13 @@ func apply_to_layout() -> Array[String]:
 			RoomEditorHandle.Kind.BARRIER:
 				barriers.append(x)
 			RoomEditorHandle.Kind.DOOR:
+				has_door = true
 				layout.door_x = x
 			RoomEditorHandle.Kind.SPAWN:
 				layout.spawn_x = x
 	barriers.sort()
+	if not has_door:
+		layout.door = null
 	layout.platforms = platforms
 	layout.monsters = monsters
 	layout.barriers = barriers
