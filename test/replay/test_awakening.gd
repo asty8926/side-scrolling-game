@@ -338,3 +338,30 @@ func test_an_early_attack_survives_a_new_press_in_another_context_during_the_fre
 	var move: MoveData = SimCombat.current_move(world, ranger)
 	assert_not_null(move, "an attack starts after the freeze")
 	assert_eq(move.id if move != null else &"", &"ranger_z1", "the Z made before ↓ + X is not dropped")
+
+
+func test_a_press_on_the_first_tick_of_the_longest_freeze_still_starts() -> void:
+	var world: SimWorld = _world()
+	var ranger: SimFighter = world.fighters[0]
+	ranger.awk_beads = 1
+	_awaken(world)
+	ranger.hitstop = InputHistory.MAX_FREEZE_TICKS  # the longest freeze data may ask for
+	_step(world, InputFrame.Z)
+	var previous: int = InputFrame.Z
+	for _i: int in InputHistory.MAX_FREEZE_TICKS + 10:
+		_step(world, 0, previous)
+		previous = 0
+		if ranger.move != SimFighter.NO_MOVE:
+			break
+	assert_ne(ranger.move, SimFighter.NO_MOVE, "the press outlives the longest freeze")
+
+
+func test_freezes_and_buffers_must_fit_the_input_history() -> void:
+	var data: CharacterData = (load(SimSetup.RANGER) as CharacterData).duplicate() as CharacterData
+	data.awk_freeze_ticks = InputHistory.MAX_FREEZE_TICKS + 1
+	assert_string_contains("; ".join(data.validate()), "awk_freeze_ticks")
+	var settings: InputSettings = InputSettings.new()
+	settings.buffer_ticks = InputHistory.CAPACITY - InputHistory.MAX_FREEZE_TICKS
+	assert_string_contains("; ".join(settings.validate()), "buffer_ticks")
+	settings.buffer_ticks = InputHistory.CAPACITY - InputHistory.MAX_FREEZE_TICKS - 1
+	assert_eq(settings.validate().size(), 0)

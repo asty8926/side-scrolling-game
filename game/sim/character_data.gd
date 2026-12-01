@@ -77,7 +77,7 @@ extends Resource
 ## Attack bonus while awakened. ElWiki: +20%. # doc
 @export_range(0, 200, 1, "suffix:%") var awk_damage_pct: int = 20
 ## World freeze on activation. ElWiki: ~0.3 s since 2021. # doc
-@export_range(0, 120, 1, "suffix:ticks") var awk_freeze_ticks: int = 18
+@export_range(0, 32, 1, "suffix:ticks") var awk_freeze_ticks: int = 18
 ## Nature's Force: MP per NF over the max when awakening refills NF. ElWiki: 15. # doc
 @export_range(0, 100, 1, "suffix:MP") var nf_awaken_excess_mp: int = 15
 @export_group("Nature's Force (docs/systems/07-natures-force.md)")
@@ -209,6 +209,8 @@ func validate() -> Array[String]:
 		problems.append("awk_ticks_per_bead and awk_charge_per_bead must be >= 1")
 	if awk_charge_dealt < 0 or awk_charge_taken < 0 or awk_damage_pct < 0 or awk_freeze_ticks < 0:
 		problems.append("awk_charge_dealt, awk_charge_taken, awk_damage_pct and awk_freeze_ticks must be >= 0")
+	if awk_freeze_ticks > InputHistory.MAX_FREEZE_TICKS:
+		problems.append("awk_freeze_ticks must be <= %d (presses made during the freeze stay buffered)" % InputHistory.MAX_FREEZE_TICKS)
 	if nf_awaken_excess_mp < 0:
 		problems.append("nf_awaken_excess_mp must be >= 0 (awakening must not take MP)")
 
