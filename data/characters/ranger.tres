@@ -17,5 +17,6 @@ attack = 100
 respawn_ticks = 180
 max_mp = 300
 mana_break_rate = 4
+nf_max = 5
 hurtbox = SubResource("hurtbox")
 moveset = ExtResource("3_moves")

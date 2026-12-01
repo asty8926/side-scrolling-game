@@ -46,6 +46,10 @@ enum Start {
 
 @export var id: StringName = &""
 @export var button: AttackButton = AttackButton.Z
+## The last command of a string (ZZZZ, XXXX...): with Nature's Force it spends
+## 1 NF on its first hit for an extra explosion (ElWiki, not for one-command
+## combos, so only chain-only moves should set it).
+@export var nf_finisher: bool = false
 @export var start: Start = Start.CHAIN_ONLY
 
 @export_group("Skill")

@@ -3,7 +3,7 @@ title: Nature's Force (Rena's class system)
 system: natures-force
 priority: P1
 milestone: M4
-status: draft
+status: first version built
 issue: 28
 sources:
   - https://elwiki.net/w/Nature%27s_Force_System
@@ -35,13 +35,37 @@ Named explicitly as Rena's Awakening-related system he wants (https://elwiki.net
 
 ## What our version must do (acceptance criteria)
 
-- [ ] Class resource `nf: 0..=5` on the Rena-like character, shown under the MP bar with escalating orb VFX.
-- [ ] +1 NF per 3 **distinct commands** that land (multi-hit command = 1). Counter in data.
-- [ ] While NF ≥ 1: passive buffs from a per-NF table in data (start with arrow MP gain ↑, arrow MP cost ↓, move speed ↑; skip elemental/crit until those stats exist).
-- [ ] Last command of a string with ≥2 commands consumes 1 NF on hit and spawns a non-flinching AoE explosion that ignores defense (damage % in data). No consumption on whiff.
+- [x] Class resource `nf: 0..=5` on the Rena-like character, shown under the MP bar (orb text for now; escalating VFX later).
+- [x] +1 NF per 3 **distinct commands** that land (multi-hit command = 1). Counter in data.
+- [ ] (partly: arrow MP gain only) While NF ≥ 1: passive buffs from a per-NF table in data (start with arrow MP gain ↑, arrow MP cost ↓, move speed ↑; skip elemental/crit until those stats exist).
+- [x] Last command of a string with ≥2 commands consumes 1 NF on hit and spawns a non-flinching AoE explosion that ignores defense (damage % in data). No consumption on whiff.
 - [ ] Skills consume NF by tier (1/2/3) for a bonus blast.
 - [ ] Awakening hook: +5 NF, excess → MP; 3-bead awakening locks NF at 5 (no consumption) for the duration.
-- [ ] Unit tests for gain counting, consumption on hit only, awakening lock.
+- [ ] (gain counting and consumption on hit done; awakening lock waits for awakening) Unit tests for gain counting, consumption on hit only, awakening lock.
+
+## First version (built)
+
+| Value | Ours | Tag |
+|---|---|---|
+| Max NF | 5 (`CharacterData.nf_max`; 0 = no NF) | [doc] ElWiki |
+| Gain | 1 NF per 3 Z/X commands landed, a multi-hit command counts once (`nf_commands_per`) | [doc] ElWiki |
+| Explosion | 370% of attack on the first hit of a string's last command, spends 1 NF (`nf_burst_pct`) | [doc] ElWiki |
+| Arrow MP gain | +10% per NF on X commands (`nf_mp_gain_pct`) | [doc] ElWiki |
+| String finishers | `ranger_z4`, `ranger_x4`, `ranger_z_up`, `ranger_dash_zz`, `ranger_dash_air_x3` (`MoveData.nf_finisher`, all chain-only) | [ours] |
+
+How it works in the sim (`SimCombat._nature_force`, called for melee and arrow hits):
+- `SimFighter.nf`, `nf_commands` and `nf_last_key` (**snapshot v22**). `nf_last_key` is the start tick of the last command counted, so every hit and every arrow of one command count once.
+- A finisher with NF ≥ 1 spends 1 NF on its first hit and adds the explosion's damage to that hit (`nf_burst` event). Then the command counts toward the next NF (`nf_gain` event). So a plain `ZZZZ` from 0 NF earns the first NF on Z3 and spends it on Z4.
+- Skills (A/S/D/C) do not build NF. Doors give none.
+- The training HUD shows `NF  ●●○○○` at the right end of the MP line.
+
+Deviations, to revisit:
+- The explosion is folded into the finisher's hit instead of being a separate non-flinching area hit that ignores defense.
+- Not built yet: the arrow MP cost discount (our commands cost no MP), crit, elemental resistance and move speed buffs, skill NF tiers, and the awakening hook (awakening is not in the sim yet).
+
+Evidence: `docs/evidence/natures-force.png`.
+
+![Nature's Force orbs](../evidence/natures-force.png)
 
 ## Open questions
 

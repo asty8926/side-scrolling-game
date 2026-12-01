@@ -63,6 +63,16 @@ extends Resource
 ## Invulnerability after a Mana Break (ElWiki: it "ends as the player touches
 ## the solid ground"; ours is a fixed time that covers the fall). # est
 @export_range(0, 300, 1, "suffix:ticks") var mana_break_invuln_ticks: int = 40
+@export_group("Nature's Force (docs/systems/07-natures-force.md)")
+## Most NF orbs; 0 = no Nature's Force (everyone but elves). ElWiki: 5. # doc
+@export_range(0, 9, 1) var nf_max: int = 0
+## Commands landed per NF; a multi-hit command counts once. ElWiki: 3. # doc
+@export_range(1, 20, 1) var nf_commands_per: int = 3
+## Extra damage of the NF explosion on a string's last command, % of attack.
+## ElWiki: 370% (PvE). # doc
+@export_range(0, 2000, 1, "suffix:%") var nf_burst_pct: int = 370
+## Arrow (X) command MP gain bonus per NF held. ElWiki: +10% per NF. # doc
+@export_range(0, 100, 1, "suffix:%") var nf_mp_gain_pct: int = 10
 @export_group("Monster AI (SimAI)")
 ## NONE: no AI (the player, the training dummy). WALKER: walks up to the
 ## nearest player, then attacks with `ai_attack_move` when in range.

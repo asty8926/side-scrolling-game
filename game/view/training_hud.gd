@@ -10,6 +10,7 @@ var _hp_fill: ColorRect
 var _hp_label: Label
 var _mp_fill: ColorRect
 var _mana_break_fill: ColorRect
+var _nf_label: Label
 var _mp_label: Label
 var _ko_label: Label
 ## One label per skill key in use: "SkillLabel" (A), "SkillLabel2" (S), ...
@@ -124,6 +125,15 @@ func _build() -> void:
 	_mp_label.add_theme_font_size_override("font_size", 14)
 	_mp_label.add_theme_color_override("font_color", Color(0.75, 0.84, 1.0))
 	panel.add_child(_mp_label)
+	# Nature's Force orbs under the MP bar's right end (docs/systems/07).
+	_nf_label = Label.new()
+	_nf_label.name = "NfLabel"
+	_nf_label.position = Vector2(160, 46)
+	_nf_label.size = Vector2(150, 22)
+	_nf_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_nf_label.add_theme_font_size_override("font_size", 14)
+	_nf_label.add_theme_color_override("font_color", Color(0.55, 1.0, 0.55))
+	panel.add_child(_nf_label)
 	_skill_panel = panel
 	for slot: int in SimFighter.SKILL_SLOTS:
 		var label: Label = Label.new()
@@ -209,6 +219,7 @@ func _refresh() -> void:
 	var max_mp: int = _max_mp(driver.world, fighter)
 	_mp_fill.size = Vector2(300.0 * clampf(float(fighter.mp_points()) / float(maxi(max_mp, 1)), 0.0, 1.0), 10.0)
 	_mana_break_fill.size = Vector2(300.0 * clampf(float(fighter.mana_break) / float(maxi(max_mp * SimFighter.MP_UNIT, 1)), 0.0, 1.0), 10.0)
+	_nf_label.text = nf_text(fighter.nf, _nf_max(driver.world, fighter))
 	_mp_label.text = "MP  %d / %d" % [fighter.mp_points(), max_mp]
 	_refresh_skill(driver.world, fighter)
 	_ko_label.visible = fighter.is_dead()
@@ -222,6 +233,19 @@ func _refresh() -> void:
 		_combo_label.visible = true
 	else:
 		_combo_label.visible = false
+
+
+## "NF  ●●○○○" (filled orbs first); "" for characters without NF.
+static func nf_text(nf: int, nf_max: int) -> String:
+	if nf_max <= 0:
+		return ""
+	return "NF  " + "●".repeat(clampi(nf, 0, nf_max)) + "○".repeat(nf_max - clampi(nf, 0, nf_max))
+
+
+static func _nf_max(world: SimWorld, fighter: SimFighter) -> int:
+	if fighter.character >= 0 and fighter.character < world.characters.size():
+		return world.characters[fighter.character].nf_max
+	return 0
 
 
 static func _max_hp(world: SimWorld, fighter: SimFighter) -> int:
