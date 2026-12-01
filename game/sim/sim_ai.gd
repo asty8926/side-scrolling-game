@@ -10,7 +10,9 @@ extends RefCounted
 ## `ai_attack_range` on about the same height and the cooldown is over,
 ## press the attack move's button (its long startup is the telegraph).
 ## With `ai_far_move`, a player farther than the attack range but within
-## `ai_far_range` gets that move instead (a boss's charge).
+## `ai_far_range` gets that move instead (a boss's charge). With
+## `ai_anti_air_move`, a player in the air above it (more than a third of a
+## body higher) and within the attack range gets that move (an uppercut).
 
 
 ## Buttons `f` holds this tick (an InputFrame bitmask), and its cooldown tick.
@@ -34,6 +36,11 @@ static func think(world: SimWorld, f: SimFighter) -> int:
 		return 0
 	f.facing = dir
 	var height: int = world.movement.height if world.movement != null else 0
+	var above: int = target.y - f.y
+	if data.ai_anti_air_move != &"" and distance <= data.ai_attack_range and not target.is_grounded() and above > height / 3 and above < height * 3 and f.ai_ticks == 0:
+		var air_moves: MoveSet = data.moveset
+		f.ai_ticks = data.ai_cooldown_ticks
+		return SimCombat.button_of(air_moves.moves[air_moves.index_of(data.ai_anti_air_move)])
 	if distance <= data.ai_attack_range and absi(target.y - f.y) < height and f.ai_ticks == 0:
 		var moveset: MoveSet = data.moveset
 		f.ai_ticks = data.ai_cooldown_ticks

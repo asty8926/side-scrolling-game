@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="MoveSet" load_steps=5 format=3 uid="uid://dwoem0x37ulht"]
+[gd_resource type="Resource" script_class="MoveSet" load_steps=9 format=3 uid="uid://dwoem0x37ulht"]
 
 [ext_resource type="Script" uid="uid://du5h0ty03rudi" path="res://game/sim/move_data.gd" id="1_move"]
 [ext_resource type="Script" uid="uid://cnyj8ycuh8wsn" path="res://game/sim/hitbox_data.gd" id="2_hit"]
@@ -28,6 +28,60 @@ kd = 40
 pushback = 400
 camera_shake = true
 
+[sub_resource type="Resource" id="hit_leap"]
+script = ExtResource("2_hit")
+offset_x = 450
+offset_y = 0
+width = 1000
+height = 1200
+from_tick = 22
+to_tick = 39
+
+[sub_resource type="Resource" id="move_leap"]
+script = ExtResource("1_move")
+id = &"phoru_chief_leap"
+button = 1
+start = 1
+startup = 22
+active = 18
+recovery = 34
+hitboxes = Array[ExtResource("2_hit")]([SubResource("hit_leap")])
+damage_percent = 90
+hitstun_ticks = 30
+kd = 0
+hit_type = 1
+pushback = 500
+camera_shake = true
+root_motion = PackedInt32Array(0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110,110)
+
+[sub_resource type="Resource" id="hit_uppercut"]
+script = ExtResource("2_hit")
+offset_x = 350
+offset_y = 400
+width = 900
+height = 1900
+from_tick = 16
+to_tick = 21
+
+[sub_resource type="Resource" id="move_uppercut"]
+script = ExtResource("1_move")
+id = &"phoru_chief_uppercut"
+button = 2
+start = 6
+mp_cost = 0
+cooldown_ticks = 0
+startup = 16
+active = 6
+recovery = 30
+hitboxes = Array[ExtResource("2_hit")]([SubResource("hit_uppercut")])
+damage_percent = 80
+hitstun_ticks = 30
+kd = 0
+hit_type = 2
+launch_vy = 260
+launch_vx = 40
+pushback = 0
+
 [resource]
 script = ExtResource("3_set")
-moves = Array[ExtResource("1_move")]([SubResource("move_slam")])
+moves = Array[ExtResource("1_move")]([SubResource("move_slam"), SubResource("move_leap"), SubResource("move_uppercut")])

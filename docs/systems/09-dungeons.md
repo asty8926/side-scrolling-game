@@ -136,6 +136,10 @@ Evidence: `docs/evidence/dungeon-door-barrier.png` (a closed barrier), `dungeon-
 | Aggro / attack / stop | 9000 / 1300 / 900 |
 | Slam | startup 40 (long telegraph), active 7, recovery 36; 100%, kd 40, pushback 400, camera shake |
 | Hurtbox | 900 × 1300 (the view is drawn 1.45× bigger, dark red) |
+| Leap (`ai_far_move`, 1300–4500 away) | startup 22, then a 18-tick forward rush of 110 sub/tick; 90%, knocks down |
+| Uppercut (`ai_anti_air_move`) | against a player in the air above it, within 1300: startup 16, active 6; 80%, launches (vy 260) |
+
+The acceptance criteria call for a mini-boss with 3 moves, so the Chief has three: slam, leap and uppercut. `CharacterData.ai_anti_air_move` is new. The AI uses it when the nearest player is airborne more than a third of a body above the monster and inside the attack range, which punishes jump-ins and juggles. Z and X are taken by the slam and the leap, so the uppercut is a 0-MP SKILL on skill key 1. All values are [ours].
 
 ## The boss room (built)
 
