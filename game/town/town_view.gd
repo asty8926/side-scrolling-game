@@ -20,7 +20,11 @@ var _speaker: Label
 var _line: Label
 var _talking: NpcData = null
 var _line_index: int = 0
+## The gate started a transition that has not failed (no second attempt).
 var _gate_used: bool = false
+## After a failed transition, the player must step off the gate before it
+## tries again (no retry every tick while standing on it).
+var _gate_wait_exit: bool = false
 
 
 func _ready() -> void:
@@ -38,6 +42,7 @@ func _ready() -> void:
 		return
 	_build()
 	driver.ticked.connect(_on_ticked)
+	driver.setup_change_failed.connect(_on_setup_change_failed)
 	_on_ticked(driver.world.tick)
 
 
@@ -108,10 +113,24 @@ func _on_ticked(_tick: int) -> void:
 		_prompt.text = "[%s]  Talk to %s" % [KeyLabel.for_action(&"interact"), npc.display_name]
 	elif town.at_gate(x):
 		_prompt.text = "Dungeon gate: Forest Road"
-	if town.at_gate(x) and not _gate_used:
+	if not town.at_gate(x):
+		_gate_wait_exit = false
+	if town.at_gate(x) and not _gate_used and not _gate_wait_exit:
 		# Walking into the gate starts the dungeon (StageBanner starts the run).
 		_gate_used = true
 		driver.change_setup(&"dungeon")
+
+
+## A failed gate transition re-arms the gate once the player steps off it.
+func _on_setup_change_failed(_next: StringName) -> void:
+	if _gate_used:
+		_gate_used = false
+		_gate_wait_exit = true
+
+
+## True when walking into the gate starts the dungeon (public for tests).
+func gate_armed() -> bool:
+	return not _gate_used and not _gate_wait_exit
 
 
 func _build() -> void:
