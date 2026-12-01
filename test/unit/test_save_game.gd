@@ -123,6 +123,41 @@ func test_a_failed_write_after_a_recovery_keeps_the_recovered_save() -> void:
 	assert_eq(SaveGame.load_from(PATH).clears, 1, "the recovered progress survives")
 
 
+func test_ed_and_items_round_trip_and_clears_pay_ed() -> void:
+	var save: SaveGame = SaveGame.new()
+	var rules: RankRules = load("res://data/rank/dungeon_rank.tres") as RankRules
+	var payout: int = rules.clear_payout(2)
+	assert_gt(payout, 0, "an A clear pays ED")
+	save.record_clear(2, 600 * 60, payout)
+	assert_eq(save.ed, payout, "a clear pays ED by rank")
+	var apple: ItemData = ItemData.new()
+	apple.id = &"apple"
+	apple.display_name = "Apple"
+	apple.price = 50
+	assert_true(save.buy(apple))
+	assert_true(save.buy(apple))
+	assert_eq(save.save_to(PATH), OK)
+	var loaded: SaveGame = SaveGame.load_from(PATH)
+	assert_eq(loaded.ed, payout - 100)
+	assert_eq(loaded.items[&"apple"], 2)
+	loaded.ed = 10
+	assert_false(loaded.buy(apple), "not enough ED")
+	assert_eq(loaded.items[&"apple"], 2)
+
+
+func test_bad_wallet_values_are_dropped() -> void:
+	var config: ConfigFile = ConfigFile.new()
+	config.set_value("save", "version", SaveGame.VERSION)
+	config.set_value("wallet", "ed", -5)
+	config.set_value("items", "apple", 0)
+	config.set_value("items", "bread", 3)
+	config.save(PATH)
+	var save: SaveGame = SaveGame.load_from(PATH)
+	assert_eq(save.ed, 0)
+	assert_false(save.items.has(&"apple"))
+	assert_eq(save.items[&"bread"], 3)
+
+
 func test_a_save_from_another_version_is_backed_up_before_it_is_replaced() -> void:
 	var config: ConfigFile = ConfigFile.new()
 	config.set_value("save", "version", 99)
@@ -161,13 +196,38 @@ func test_a_save_with_bad_fields_is_backed_up_before_it_is_replaced() -> void:
 	assert_false(SaveGame.load_from(PATH).rejected)
 
 
-func test_the_results_screen_says_when_the_clear_was_not_saved() -> void:
+func test_the_results_screen_says_when_the_clear_and_ed_were_not_saved() -> void:
 	assert_eq(DirAccess.make_dir_absolute(ProjectSettings.globalize_path(PATH + ".new")), OK)
 	var screen: ResultsScreen = ResultsScreen.new()
 	screen.save_path = PATH
 	add_child_autofree(screen)
 	screen.show_run(DungeonRun.new())
 	assert_string_contains((screen.find_child("Best", true, false) as Label).text, "NOT SAVED")
+	assert_string_contains((screen.find_child("Earned", true, false) as Label).text, "NOT SAVED")
+
+
+func test_a_bad_wallet_value_marks_the_save_for_backup() -> void:
+	var config: ConfigFile = ConfigFile.new()
+	config.set_value("save", "version", SaveGame.VERSION)
+	config.set_value("wallet", "ed", "rich")
+	config.save(PATH)
+	assert_true(SaveGame.load_from(PATH).rejected)
+	assert_false(SaveGame.is_current_save(PATH))
+
+
+func test_a_purchase_that_cannot_be_saved_is_not_bought() -> void:
+	var save: SaveGame = SaveGame.new()
+	save.ed = 500
+	assert_eq(save.save_to(PATH), OK)
+	var shop: ShopView = ShopView.new()
+	shop.save_path = PATH
+	add_child_autofree(shop)
+	shop.open(ShopData.for_id(&"pell"))
+	assert_eq(DirAccess.make_dir_absolute(ProjectSettings.globalize_path(PATH + ".new")), OK)
+	assert_false(shop.confirm(), "the write failed")
+	assert_eq(shop.save.ed, 500, "the wallet is restored")
+	assert_false(shop.save.items.has(&"apple"))
+	assert_eq(SaveGame.load_from(PATH).ed, 500)
 
 
 func test_an_interrupted_first_write_is_not_shown_as_saved() -> void:

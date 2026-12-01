@@ -17,6 +17,12 @@ var clears: int = 0
 var best_rank: int = -1
 ## Fastest clear in sim ticks; 0 = none yet.
 var best_ticks: int = 0
+## ED (the currency) earned and not spent.
+var ed: int = 0
+## Items bought: item id -> count (>= 1).
+var items: Dictionary[StringName, int] = {}
+
+
 ## Set by load_from when a field was invalid and replaced by its default.
 var rejected: bool = false
 
@@ -57,6 +63,20 @@ static func load_from(path: String = PATH) -> SaveGame:
 	else:
 		save.rejected = true
 		push_warning("SaveGame: dungeon/best_ticks must be a whole number >= 0 in %s" % path)
+	var ed_value: Variant = config.get_value("wallet", "ed", 0)
+	if ed_value is int and ed_value >= 0:
+		save.ed = ed_value
+	else:
+		save.rejected = true
+		push_warning("SaveGame: wallet/ed must be a whole number >= 0 in %s" % path)
+	if config.has_section("items"):
+		for key: String in config.get_section_keys("items"):
+			var count: Variant = config.get_value("items", key)
+			if count is int and count >= 1:
+				save.items[StringName(key)] = count
+			else:
+				save.rejected = true
+				push_warning("SaveGame: items/%s must be a whole number >= 1 in %s" % [key, path])
 	return save
 
 
@@ -79,6 +99,9 @@ func save_to(path: String = PATH) -> Error:
 	config.set_value("dungeon", "clears", clears)
 	config.set_value("dungeon", "best_rank", best_rank)
 	config.set_value("dungeon", "best_ticks", best_ticks)
+	config.set_value("wallet", "ed", ed)
+	for id: StringName in items:
+		config.set_value("items", String(id), items[id])
 	# Staged writes go to <path>.new and only a verified save is ever kept as
 	# <path>.tmp, so load_from()'s .tmp fallback never shows an interrupted
 	# first write as saved.
@@ -94,7 +117,7 @@ func save_to(path: String = PATH) -> Error:
 	var error: Error = config.save(staged)
 	if error == OK:
 		var check: SaveGame = SaveGame.load_from(staged)
-		if check.clears != clears or check.best_rank != best_rank or check.best_ticks != best_ticks:
+		if check.clears != clears or check.best_rank != best_rank or check.best_ticks != best_ticks or check.ed != ed or check.items != items:
 			error = ERR_FILE_CORRUPT
 	if error != OK:
 		push_warning("SaveGame: could not save %s (error %d); the previous save is kept" % [path, error])
@@ -147,9 +170,11 @@ static func backup_path(path: String) -> String:
 	return candidate
 
 
-## Counts a finished run. Returns true when the rank or the time is a new best.
-func record_clear(rank: int, ticks: int) -> bool:
+## Counts a finished run and adds `payout` ED (RankRules.clear_payout).
+## Returns true when the rank or the time is a new best.
+func record_clear(rank: int, ticks: int, payout: int = 0) -> bool:
 	clears += 1
+	ed += maxi(0, payout)
 	var better: bool = false
 	if best_rank < 0 or rank < best_rank:
 		best_rank = rank
@@ -158,6 +183,15 @@ func record_clear(rank: int, ticks: int) -> bool:
 		best_ticks = ticks
 		better = true
 	return better
+
+
+## Buys one `item` if the ED cover it. Returns true when bought.
+func buy(item: ItemData) -> bool:
+	if item == null or item.price > ed:
+		return false
+	ed -= item.price
+	items[item.id] = items.get(item.id, 0) + 1
+	return true
 
 
 ## "A  1:23" for the results screen, or "-" before the first clear.

@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="DialogueGraph" load_steps=8 format=3 uid="uid://b4j63tycjut6i"]
+[gd_resource type="Resource" script_class="DialogueGraph" load_steps=10 format=3 uid="uid://b4j63tycjut6i"]
 
 [ext_resource type="Script" uid="uid://i2lbf6o0p4w1" path="res://game/town/dialogue_graph.gd" id="1_graph"]
 [ext_resource type="Script" uid="uid://coshmmmhwrix" path="res://game/town/dialogue_node.gd" id="2_node"]
@@ -30,14 +30,30 @@ script = ExtResource("2_node")
 id = &"potions"
 kind = 0
 text = "Mana potions? Not here, friend. Out there, your combos are your mana."
-next = &"end"
+next = &"offer"
 
 [sub_resource type="Resource" id="N_end"]
 script = ExtResource("2_node")
 id = &"end"
 kind = 4
 
+[sub_resource type="Resource" id="N_offer"]
+script = ExtResource("2_node")
+id = &"offer"
+kind = 1
+text = "Need anything for the road?"
+choices = PackedStringArray("Show me your wares", "Not now")
+choice_next = Array[StringName]([&"shop", &"end"])
+
+[sub_resource type="Resource" id="N_shop"]
+script = ExtResource("2_node")
+id = &"shop"
+kind = 2
+next = &"end"
+action = &"open_shop"
+arg = &"pell"
+
 [resource]
 script = ExtResource("1_graph")
 start = &"start"
-nodes = Array[ExtResource("2_node")]([SubResource("N_start"), SubResource("N_plain"), SubResource("N_heard"), SubResource("N_potions"), SubResource("N_end")])
+nodes = Array[ExtResource("2_node")]([SubResource("N_start"), SubResource("N_plain"), SubResource("N_heard"), SubResource("N_potions"), SubResource("N_offer"), SubResource("N_shop"), SubResource("N_end")])

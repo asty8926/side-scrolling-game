@@ -48,8 +48,42 @@ sources:
 - [ ] Localization-ready: lines referenced by key (FR/EN later; Asty is French-speaking).
 
 **Shops**
-- [ ] Shop = data (inventory list, prices, stock rules); buy/sell UI with keyboard navigation; currency counter.
-- [ ] Shops are Godot Resources (`.tres`) edited in the inspector (custom inspector if the item list gets clumsy), hot-reloadable.
+- [ ] (buy only; no stock rules or selling yet) Shop = data (inventory list, prices, stock rules); buy/sell UI with keyboard navigation; currency counter.
+- [x] (no custom inspector yet) Shops are Godot Resources (`.tres`) edited in the inspector (custom inspector if the item list gets clumsy), hot-reloadable.
+
+## First town (built)
+
+- Setup `town`: `data/rooms/town.tres` with the ranger alone. Its spawn is at the west end and it has one platform stack. It is reachable from the pause menu ("Town").
+- `data/town/town.tres` (`TownData`) holds the title "Hearth Village" [ours], four `NpcData` and the dungeon gate x. It is validated at load: 3-4 NPCs, each with a name and lines and standing inside the room; no monsters, door or barriers; the gate inside the room.
+  - Old Corrin, elder (story). He points to the Phoru King.
+  - Pell, merchant. "Mana potions? Not here, friend. Out there, your combos are your mana."
+  - Brann, blacksmith.
+  - Lisette, accessories.
+  - Names and lines are ours.
+- `TownView` (main.tscn) draws each NPC as a capsule with a name and role label, and the gate as a pale portal at the east end.
+  - Near an NPC (within 1.2 m), a prompt "[F]  Talk to …" appears. **Interact** is physical F, a new action listed in the pause menu.
+  - Interact or Z shows the next line. The sim waits while the box is open (`menu_paused`).
+  - Walking into the gate starts dungeon stage 1.
+- NPCs and dialogue are view and app data, never sim state: talking is single-player UI, and co-op towns are a later concern (doc 12).
+- Not built yet: selling, using items, the blacksmith and accessory shops, portraits and typewriter text, minimap icons, and a real town backdrop (it reuses the training hall).
+
+Evidence: `docs/evidence/town.png`.
+
+## Dialogue graphs (built)
+
+- `DialogueGraph` (`.tres`, text, diff-friendly) holds a `start` id and `DialogueNode`s [ours]. Node kinds:
+  - LINE: shows `text`, then goes to `next`.
+  - CHOICE: shows `text` and `choices`; choice i goes to `choice_next[i]`.
+  - ACTION: runs `set_flag` / `clear_flag` (arg = flag), or records `give_item` (arg = item) / `open_shop` as a request for the shop UI to come; then goes to `next`.
+  - CONDITION: goes to `next` when flag `arg` is set, else to `else_next`.
+  - END: closes the box.
+- Validated at load (an NPC with a broken graph fails `TownData.validate`): unique ids, start exists, every link exists, every node reachable, every node can reach an END, no ACTION/CONDITION loop without a line or choice in between (so the runner cannot hang), known actions, an arg where one is needed, one target per choice.
+- `DialogueRunner` walks a graph and stops on lines and choices. Flags live in `TownView.flags` for the session (not saved yet).
+- In the box, ↑/↓ (the movement keys) move the ▶ highlight, wrapping around; Interact or Z picks it.
+- `NpcData.dialogue` replaces `lines` when set. Old Corrin (`data/dialogue/elder.tres`) greets once, sets `met_elder`, then offers "The Phoru King / The doors / Goodbye"; Pell (`data/dialogue/pell.tres`) says something else once you have met Corrin.
+- Why not Dialogue Manager yet (ADR 0002 said re-check at M3 start): the addon adds its own runtime and syntax; this graph is ~200 lines, has no dependency, and its node kinds map 1:1 to a later `GraphEdit` editor. Switching stays possible because the node kinds match Dialogue Manager's (line, response, condition, mutation).
+
+![Town](../evidence/town.png)
 
 ## First town (built)
 
@@ -110,3 +144,12 @@ Evidence: `docs/evidence/town.png`.
 
 ![Elder Village](../images/town/2-Vnew2.png)
 ![Elder map](../images/town/Elder_Village_Map.png)
+
+## First shop (built)
+
+- Currency: **ED** (Elsword's currency name). The save keeps `wallet/ed` and an `items` section (id -> count), validated at load like the rest.
+- Until monsters drop ED, each clear pays ED by overall rank: SS 1500, S 1200, A 1000, B 800, C 600, D 400 [ours] (`clear_ed` in data/rank/dungeon_rank.tres). The results screen shows "+N ED (wallet M)".
+- `ItemData` (id, name, kind, price, description) and `ShopData` (title, items) are `.tres` in `data/shops/<id>.tres`. Validation: a title, at least one item, unique ids, prices >= 1, and no MP potions (`mana_potion` ids) unless the shop allows them.
+- Dialogue opens a shop with the action `open_shop` and the shop id as arg; the graph validator checks that the shop exists and is valid. The shop opens when the talk ends.
+- Pell's Provisions (`data/shops/pell.tres`) [ours]: Apple 50, Baked Bread 120, Roast Meat 300, Antidote 80. Items are only kept for now; using them comes with the inventory.
+- `ShopView`: ↑/↓ choose (wraps over the items and a Leave row), Interact/Z buys, X or Leave closes; the sim waits while it is open. Each purchase is saved at once; not enough ED shows a message and spends nothing.

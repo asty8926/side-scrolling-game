@@ -20,6 +20,10 @@ const LETTERS: Array[String] = ["SS", "S", "A", "B", "C", "D"]
 ## The overall letter is at most this many letters better than the worst
 ## category (one bad category caps the rank). # proposal, tune
 @export_range(0, 5) var worst_cap: int = 2
+## ED paid for a clear, by overall letter SS, S, A, B, C, D (one value per
+## letter, D included). Until monsters drop ED, the results screen pays
+## this. # proposal, tune
+@export var clear_ed: PackedInt32Array = PackedInt32Array([1500, 1200, 1000, 800, 600, 400])
 
 
 func validate() -> Array[String]:
@@ -28,7 +32,20 @@ func validate() -> Array[String]:
 	_check_bars(problems, "technique", technique, false)
 	_check_bars(problems, "hits_taken", hits_taken, true)
 	_check_bars(problems, "seconds", seconds, true)
+	if clear_ed.size() != LETTERS.size():
+		problems.append("clear_ed needs %d values (SS..D)" % LETTERS.size())
+	for value: int in clear_ed:
+		if value < 0:
+			problems.append("clear_ed values must be >= 0")
+			break
 	return problems
+
+
+## ED paid for a clear with overall letter index `letter` (0 when unset).
+func clear_payout(letter: int) -> int:
+	if clear_ed.is_empty():
+		return 0
+	return maxi(0, clear_ed[clampi(letter, 0, clear_ed.size() - 1)])
 
 
 ## Adds a problem when `bars` has the wrong size or does not get easier from

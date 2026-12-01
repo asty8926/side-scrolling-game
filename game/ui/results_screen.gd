@@ -43,7 +43,8 @@ func show_run(run: DungeonRun) -> void:
 	_rows.add_child(rank)
 	if save_path != "":
 		var save: SaveGame = SaveGame.load_from(save_path)
-		new_best = save.record_clear(overall, run.ticks)
+		var payout: int = rules.clear_payout(overall)
+		new_best = save.record_clear(overall, run.ticks, payout)
 		var saved: bool = save.save_to(save_path) == OK
 		if not saved:
 			push_warning("ResultsScreen: cannot write %s" % save_path)
@@ -53,6 +54,10 @@ func show_run(run: DungeonRun) -> void:
 		var best: Label = _label(best_text, 22, (Color(1.0, 0.86, 0.38) if new_best else Color(0.85, 0.85, 0.9)) if saved else Color(1.0, 0.45, 0.4))
 		best.name = "Best"
 		_rows.add_child(best)
+		var earned_text: String = "+%d ED   (wallet %d)" % [payout, save.ed] if saved else "+%d ED  -  NOT SAVED (could not write the save file)" % payout
+		var earned: Label = _label(earned_text, 20, Color(0.95, 0.9, 0.6) if saved else Color(1.0, 0.45, 0.4))
+		earned.name = "Earned"
+		_rows.add_child(earned)
 	var hint: Label = _label("Z  -  continue", 20, Color(0.85, 0.85, 0.9))
 	hint.name = "Hint"
 	_rows.add_child(hint)
