@@ -121,7 +121,7 @@ func test_a_storm_is_deterministic_and_survives_a_snapshot() -> void:
 func test_the_hud_lists_the_third_skill() -> void:
 	var world: SimWorld = _training()
 	var skills: Array[MoveData] = TrainingHud.skills_of(world, world.fighters[0])
-	assert_eq(skills.size(), 3)
+	assert_eq(skills.size(), 4, "A, S, D and C (Crescent Kick)")
 	assert_eq(TrainingHud.skill_text(skills[2], world.fighters[0]), "[D]  Perfect Storm  200 MP")
 
 

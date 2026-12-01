@@ -264,9 +264,11 @@ static func _awakening_charge(world: SimWorld, f: SimFighter, amount_of: int) ->
 
 
 ## Damage with the attacker's awakening bonus.
-static func _awakened_damage(world: SimWorld, attacker: SimFighter, damage: int) -> int:
+static func _awakened_damage(world: SimWorld, attacker: SimFighter, damage: int, move: MoveData) -> int:
 	if attacker == null or not attacker.is_awakened() or attacker.character >= world.characters.size():
 		return damage
+	if move.awakened_damage_percent > 0 and move.damage_percent > 0:
+		damage = damage * move.awakened_damage_percent / move.damage_percent
 	return damage * (100 + world.characters[attacker.character].awk_damage_pct) / 100
 
 
@@ -812,7 +814,7 @@ static func apply_hits(world: SimWorld) -> void:
 		var raw: int = world.characters[hit.attacker.character].attack * hit.move.damage_percent / 100
 		raw += _nature_force(world, hit.attacker, hit.target, hit.move, world.tick - hit.attacker.move_tick)
 		var damage: int = down_scaled(world, hit.target, raw)
-		damage = _awakened_damage(world, hit.attacker, damage)
+		damage = _awakened_damage(world, hit.attacker, damage, hit.move)
 		if not world.is_door(hit.target):
 			_awakening_charge(world, hit.attacker, 0)
 			_awakening_charge(world, hit.target, 1)
@@ -982,7 +984,7 @@ static func _projectile_strike(world: SimWorld, projectile: SimProjectile, best:
 			_awakening_charge(world, attacker, 0)
 	damage = down_scaled(world, best, damage)
 	if attacker != null:
-		damage = _awakened_damage(world, attacker, damage)
+		damage = _awakened_damage(world, attacker, damage, move)
 	if not world.is_door(best):
 		_awakening_charge(world, best, 1)
 	var was_down: bool = best.is_down()

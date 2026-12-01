@@ -50,6 +50,10 @@ enum Start {
 ## 1 NF on its first hit for an extra explosion (ElWiki, not for one-command
 ## combos, so only chain-only moves should set it).
 @export var nf_finisher: bool = false
+## Damage % while the user is awakened, instead of damage_percent (ElWiki
+## lists an "Awakening" column for some skills); 0 = same as normal. The
+## general awakening attack bonus applies on top.
+@export_range(0, 100000, 1, "suffix:%") var awakened_damage_percent: int = 0
 @export var start: Start = Start.CHAIN_ONLY
 
 @export_group("Skill")

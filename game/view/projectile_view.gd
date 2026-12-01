@@ -45,12 +45,18 @@ func drawn_count() -> int:
 	return _meshes.size()
 
 
+## Multi-hit projectiles at least this fast are drawn as wind crescents.
+const CRESCENT_MIN_SPEED: int = 20
+
+
 ## Look of a projectile in flight (public for tests): a monster's stone, a
 ## multi-hit tornado (Perfect Storm), a skill's big arrow, or a plain arrow.
 static func style_of(world: SimWorld, projectile: SimProjectile) -> StringName:
 	var shot: ProjectileData = SimCombat.projectile_data(world, projectile)
 	if shot != null and shot.is_multi_hit():
-		return &"storm"
+		# A fast multi-hit wave is a wind crescent (Crescent Kick); a slow one
+		# is a lingering tornado (Perfect Storm).
+		return &"crescent" if shot.speed >= CRESCENT_MIN_SPEED else &"storm"
 	for f: SimFighter in world.fighters:
 		if f.id == projectile.owner and f.player == SimFighter.NO_PLAYER:
 			return &"stone"
@@ -102,6 +108,30 @@ func _on_ticked(_tick: int) -> void:
 			_styles.erase(id)
 
 
+## An open half-ring in the camera plane (XY), bulging toward `dir`: the
+## crescent is thickest in front and tapers to points at the top and bottom.
+static func crescent_mesh(reach: float, half_height: float, dir: int) -> ArrayMesh:
+	var segments: int = 16
+	var vertices: PackedVector3Array = PackedVector3Array()
+	for i: int in segments + 1:
+		var angle: float = -PI * 0.5 + PI * float(i) / float(segments)
+		var taper: float = cos(angle)
+		var outer: Vector3 = Vector3(cos(angle) * reach * float(dir), sin(angle) * half_height, 0.0)
+		vertices.append(outer)
+		vertices.append(outer * (1.0 - 0.35 * taper))
+	var indices: PackedInt32Array = PackedInt32Array()
+	for i: int in segments:
+		var a: int = i * 2
+		indices.append_array([a, a + 1, a + 2, a + 1, a + 3, a + 2])
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var arc: ArrayMesh = ArrayMesh.new()
+	arc.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return arc
+
+
 func _make_mesh(style: StringName, shot: ProjectileData, dir: int) -> MeshInstance3D:
 	var mesh: MeshInstance3D = MeshInstance3D.new()
 	var width: float = SimUnits.to_meters(shot.width)
@@ -115,6 +145,16 @@ func _make_mesh(style: StringName, shot: ProjectileData, dir: int) -> MeshInstan
 			ball.rings = 4
 			mesh.mesh = ball
 			mesh.material_override = _stone_material
+		&"crescent":
+			# A cutting wind crescent: a thin translucent arc standing upright,
+			# facing the camera.
+			mesh.mesh = crescent_mesh(width * 0.5, height * 0.5, dir)
+			var cut: StandardMaterial3D = StandardMaterial3D.new()
+			cut.albedo_color = Color(0.85, 1.0, 0.9, 0.6)
+			cut.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			cut.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			cut.cull_mode = BaseMaterial3D.CULL_DISABLED
+			mesh.material_override = cut
 		&"storm":
 			# A spinning funnel of wind: a translucent green cone, wide at the
 			# top, with two brighter rings.

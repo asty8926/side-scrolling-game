@@ -89,10 +89,12 @@ func test_cannot_awaken_while_being_hit() -> void:
 func test_awakening_adds_twenty_percent_damage() -> void:
 	var world: SimWorld = _world()
 	var ranger: SimFighter = world.fighters[0]
-	assert_eq(SimCombat._awakened_damage(world, ranger, 1000), 1000)
+	var moves: MoveSet = world.characters[0].moveset
+	var z1: MoveData = moves.moves[moves.index_of(&"ranger_z1")]
+	assert_eq(SimCombat._awakened_damage(world, ranger, 1000, z1), 1000)
 	ranger.awk_ticks = 100
 	ranger.awk_stacks = 1
-	assert_eq(SimCombat._awakened_damage(world, ranger, 1000), 1200)
+	assert_eq(SimCombat._awakened_damage(world, ranger, 1000, z1), 1200)
 
 
 func test_reawakening_adds_time_and_stacks() -> void:
