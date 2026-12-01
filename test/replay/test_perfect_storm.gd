@@ -129,3 +129,25 @@ func _cast_idle_collect(world: SimWorld, ticks: int, events: Array[SimEvent]) ->
 	for _i: int in ticks:
 		world.step([InputFrame.from_held(0, 0, 0)] as Array[InputFrame])
 		events.append_array(world.events)
+
+
+func test_pulses_are_exactly_the_rehit_gap_apart() -> void:
+	var world: SimWorld = _training()
+	var shot: ProjectileData = _storm(world).projectiles[0]
+	world.fighters[0].mp = 300 * SimFighter.MP_UNIT
+	var previous: int = 0
+	var pulses: int = 0
+	for i: int in 240:
+		var now: int = InputFrame.SKILL_3 if i == 0 else 0
+		var before: int = world.projectiles[0].rehit_left if world.projectiles.size() == 1 else -1
+		world.step([InputFrame.from_held(0, previous, now)] as Array[InputFrame])
+		previous = now
+		var hit: bool = false
+		for event: SimEvent in world.events:
+			hit = hit or (event.type == &"hit" and event.move_id == &"ranger_perfect_storm")
+		if hit:
+			pulses += 1
+			assert_eq(before, 0, "a pulse only when the timer has run out")
+			if world.projectiles.size() == 1:
+				assert_eq(world.projectiles[0].rehit_left, shot.rehit_ticks - 1, "this step plus rehit_ticks - 1 waiting steps = rehit_ticks")
+	assert_eq(pulses, shot.max_hits)

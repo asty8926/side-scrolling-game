@@ -1,3 +1,4 @@
+@tool
 class_name RoomLayout
 extends Resource
 ## Room bounds, floor and one-way platforms, all integer fixed-point.
