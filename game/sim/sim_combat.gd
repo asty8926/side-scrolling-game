@@ -52,7 +52,13 @@ static func begin_tick(world: SimWorld, f: SimFighter, history: InputHistory) ->
 	if move != null and move.land_move != &"" and not f.is_grounded():
 		# A dive (land_move) stays on its last active tick until it lands, so a
 		# long fall still ends in the landing move (`↑↑Z` shockwave).
-		f.move_tick = mini(f.move_tick, move.startup + move.active - 1)
+		var held: int = mini(f.move_tick, move.startup + move.active - 1)
+		# The command key is `tick - move_tick`: holding move_tick back shifts
+		# it, so carry an already counted key along (the landing shockwave
+		# must stay the same Nature's Force command after a long fall).
+		if f.nf_last_key >= 0 and held != f.move_tick and f.nf_last_key == world.tick - f.move_tick:
+			f.nf_last_key = world.tick - held
+		f.move_tick = held
 	if move != null and f.move_tick >= move.length():
 		# A late hit can leave a gap after the last root-motion tick; finish
 		# the pass (clamped at walls and edges) before turning or recovering.
@@ -207,12 +213,51 @@ static func add_mp(f: SimFighter, data: CharacterData, amount: int) -> void:
 	f.mp = clampi(f.mp + amount, 0, data.max_mp * SimFighter.MP_UNIT)
 
 
+## Nature's Force (ElWiki): the first hit of each Z/X command counts toward
+## the next NF (every nf_commands_per); a string's last command spends 1 NF
+## for an explosion. Returns the explosion's extra damage (0 = none).
+static func _nature_force(world: SimWorld, attacker: SimFighter, target: SimFighter, move: MoveData, start_tick: int) -> int:
+	if attacker.character >= world.characters.size() or world.is_door(target):
+		return 0
+	var data: CharacterData = world.characters[attacker.character]
+	if data.nf_max <= 0 or move.button > MoveData.AttackButton.X or start_tick == attacker.nf_last_key:
+		return 0
+	if _is_skill_followup(data.moveset, move):
+		return 0  # a skill's later stages (Assault Kick) are not commands
+	attacker.nf_last_key = maxi(start_tick, -1)
+	var bonus: int = 0
+	if move.nf_finisher and attacker.nf > 0:
+		attacker.nf -= 1
+		bonus = data.attack * data.nf_burst_pct / 100
+		world.emit_event(&"nf_burst", attacker.id, target.id, move.id)
+	attacker.nf_commands += 1
+	if attacker.nf_commands >= data.nf_commands_per:
+		attacker.nf_commands = 0
+		if attacker.nf < data.nf_max:
+			attacker.nf += 1
+			world.emit_event(&"nf_gain", attacker.id)
+	return bonus
+
+
+## True for a move reached only through a skill's next_move chain.
+static func _is_skill_followup(moveset: MoveSet, move: MoveData) -> bool:
+	if move.start != MoveData.Start.CHAIN_ONLY:
+		return false
+	for other: MoveData in moveset.moves:
+		if other != null and other.next_move == move.id:
+			return other.start == MoveData.Start.SKILL or _is_skill_followup(moveset, other)
+	return false
+
+
 ## MP for a landed hit: the attacker per move, the target for being hit.
 static func _hit_mp(world: SimWorld, attacker_id: int, target: SimFighter, move: MoveData) -> void:
 	for f: SimFighter in world.fighters:
 		if f.id == attacker_id and f.character < world.characters.size():
 			var data: CharacterData = world.characters[f.character]
-			add_mp(f, data, (move.mp_gain if move.mp_gain >= 0 else data.mp_on_hit) * SimFighter.MP_UNIT)
+			var gain: int = (move.mp_gain if move.mp_gain >= 0 else data.mp_on_hit) * SimFighter.MP_UNIT
+			if move.button == MoveData.AttackButton.X:
+				gain = gain * (100 + data.nf_mp_gain_pct * f.nf) / 100  # NF passive
+			add_mp(f, data, gain)
 			break
 	if target.character < world.characters.size():
 		var target_data: CharacterData = world.characters[target.character]
@@ -296,9 +341,14 @@ static func can_be_hit(target: SimFighter) -> bool:
 ## Damage of `move` from `attacker_character` on `target`: reduced while the
 ## target is knocked down (falling or lying).
 static func hit_damage(world: SimWorld, attacker_character: int, target: SimFighter, move: MoveData) -> int:
-	var damage: int = world.characters[attacker_character].attack * move.damage_percent / 100
+	return down_scaled(world, target, world.characters[attacker_character].attack * move.damage_percent / 100)
+
+
+## `damage` after the knockdown reduction of `target` (applied once, to the
+## whole hit: ordinary damage plus any Nature's Force burst).
+static func down_scaled(world: SimWorld, target: SimFighter, damage: int) -> int:
 	if target.is_down() and target.character < world.characters.size():
-		damage = damage * world.characters[target.character].down_damage_pct / 100
+		return damage * world.characters[target.character].down_damage_pct / 100
 	return damage
 
 
@@ -386,7 +436,12 @@ static func on_land(world: SimWorld, f: SimFighter) -> void:
 	var moveset: MoveSet = world.characters[f.character].moveset
 	var land: int = moveset.index_of(move.land_move) if move.land_move != &"" else -1
 	if land >= 0:
+		# The land move is the same command: if the dive already counted for
+		# Nature's Force, its shockwave must not count again.
+		var counted: bool = f.nf_last_key >= 0 and f.nf_last_key == world.tick - f.move_tick
 		_start(world, f, land)
+		if counted:
+			f.nf_last_key = world.tick - f.move_tick
 		return
 	cancel_move(f)
 
@@ -696,7 +751,9 @@ static func resolve_hits(world: SimWorld, f: SimFighter) -> void:
 ## first one knocked down already takes the down reduction.
 static func apply_hits(world: SimWorld) -> void:
 	for hit: PendingHit in world.pending_hits:
-		var damage: int = hit_damage(world, hit.attacker.character, hit.target, hit.move)
+		var raw: int = world.characters[hit.attacker.character].attack * hit.move.damage_percent / 100
+		raw += _nature_force(world, hit.attacker, hit.target, hit.move, world.tick - hit.attacker.move_tick)
+		var damage: int = down_scaled(world, hit.target, raw)
 		world.emit_hit(hit.attacker.id, hit.target.id, hit.move, damage, hit.target.is_down())
 		_take_hit(world, hit.dir, hit.target, hit.move, damage)
 		_hit_mp(world, hit.attacker.id, hit.target, hit.move)
@@ -849,16 +906,21 @@ static func _projectile_hit_in_order(world: SimWorld, projectile: SimProjectile,
 
 static func _projectile_strike(world: SimWorld, projectile: SimProjectile, best: SimFighter) -> void:
 	var move: MoveData = _move(world, projectile)
-	var damage: int = hit_damage(world, projectile.character, best, move)
-	var was_down: bool = best.is_down()
-	_take_hit(world, projectile.dir, best, move, damage)
-	world.emit_hit(projectile.owner, best.id, move, damage, was_down)
-	_hit_mp(world, projectile.owner, best, move)
 	var attacker: SimFighter = null
 	for fighter: SimFighter in world.fighters:
 		if fighter.id == projectile.owner:
 			attacker = fighter
 			break
+	var damage: int = world.characters[projectile.character].attack * move.damage_percent / 100
+	if attacker != null:
+		# The command's start tick: every arrow of one command shares it.
+		var shot: ProjectileData = projectile_data(world, projectile)
+		damage += _nature_force(world, attacker, best, move, world.tick - (shot.lifetime_ticks - projectile.ticks_left) - shot.spawn_tick)
+	damage = down_scaled(world, best, damage)
+	var was_down: bool = best.is_down()
+	_take_hit(world, projectile.dir, best, move, damage)
+	world.emit_hit(projectile.owner, best.id, move, damage, was_down)
+	_hit_mp(world, projectile.owner, best, move)
 	_apply_hitstop(attacker, best, move)
 
 

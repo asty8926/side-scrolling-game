@@ -30,8 +30,10 @@ func test_zzzz_on_the_dummy_counts_four_and_the_fourth_knocks_down() -> void:
 	assert_eq(events_of(result, "knockdown").size(), 1, "the 4th kick knocks down")
 	assert_true(dummy.is_down(), "lying down (or getting up) after ZZZZ")
 	assert_eq(dummy.kd, 0, "a knockdown resets the gauge")
-	assert_eq(dummy.hp, (load(SimSetup.DUMMY) as CharacterData).max_hp - damage_sum)
-	assert_eq(dummy.last_damage, 339)
+	# Z1-Z3 earn 1 NF; the Z4 finisher spends it on a 370% explosion (ElWiki).
+	var burst: int = (load(SimSetup.RANGER) as CharacterData).nf_burst_pct
+	assert_eq(dummy.hp, (load(SimSetup.DUMMY) as CharacterData).max_hp - damage_sum - burst)
+	assert_eq(dummy.last_damage, 339 + burst)
 
 
 func test_kd_and_combo_wear_off_after_hitstun() -> void:

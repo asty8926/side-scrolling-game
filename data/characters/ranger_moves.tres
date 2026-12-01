@@ -193,6 +193,7 @@ carry_to = -1
 [sub_resource type="Resource" id="move_3"]
 script = ExtResource("1_move")
 id = &"ranger_z4"
+nf_finisher = true
 button = 0
 start = 0
 startup = 8
@@ -292,6 +293,7 @@ carry_to = -1
 [sub_resource type="Resource" id="move_7"]
 script = ExtResource("1_move")
 id = &"ranger_x4"
+nf_finisher = true
 button = 1
 start = 0
 startup = 8
@@ -367,6 +369,7 @@ carry_to = -1
 [sub_resource type="Resource" id="move_10"]
 script = ExtResource("1_move")
 id = &"ranger_dash_zz"
+nf_finisher = true
 button = 0
 start = 0
 startup = 5
@@ -499,6 +502,7 @@ height = 120
 [sub_resource type="Resource" id="move_11"]
 script = ExtResource("1_move")
 id = &"ranger_z_up"
+nf_finisher = true
 button = 0
 start = 0
 startup = 7
@@ -620,6 +624,7 @@ cancel_to = 18
 [sub_resource type="Resource" id="move_17"]
 script = ExtResource("1_move")
 id = &"ranger_dash_air_x3"
+nf_finisher = true
 button = 1
 start = 0
 startup = 6
