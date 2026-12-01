@@ -223,6 +223,24 @@ func test_a_long_dash_attack_cannot_cross_a_closed_barrier() -> void:
 	assert_eq(ranger.x, bx - world.movement.half_width, "back on the side it started")
 
 
+func test_a_respawn_goes_home_even_from_beyond_a_closed_barrier() -> void:
+	var world: SimWorld = _dungeon()
+	var ranger: SimFighter = world.fighters[0]
+	var bx: int = world.room.barriers[0]
+	var data: CharacterData = world.characters[ranger.character]
+	assert_gt(data.respawn_ticks, 0, "players respawn")
+	assert_lt(ranger.home_x, bx)
+	ranger.x = bx + 2000  # died beyond the barrier
+	ranger.hp = 0
+	ranger.down_state = SimFighter.DEAD
+	ranger.down_ticks = 1
+	assert_true(world.barrier_closed(0))
+	_idle(world, 1)
+	assert_eq(ranger.hp, data.max_hp, "respawned this tick")
+	assert_true(world.barrier_closed(0))
+	assert_eq(ranger.x, ranger.home_x, "home, not the barrier's far face")
+
+
 func test_carry_moves_do_not_drag_the_door() -> void:
 	var world: SimWorld = _dungeon()
 	var door: SimFighter = _door(world)
