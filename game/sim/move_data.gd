@@ -50,6 +50,10 @@ enum Start {
 ## 1 NF on its first hit for an extra explosion (ElWiki, not for one-command
 ## combos, so only chain-only moves should set it).
 @export var nf_finisher: bool = false
+## Nature's Force a Special Active spends on its first hit for a bonus blast
+## (ElWiki: Tenacity 1, Strength 2, Bravery 3); 0 = none. Multi-part skills
+## set it on the first part only.
+@export_range(0, 3, 1) var nf_skill_cost: int = 0
 ## Damage % while the user is awakened, instead of damage_percent (ElWiki
 ## lists an "Awakening" column for some skills); 0 = same as normal. The
 ## general awakening attack bonus applies on top.

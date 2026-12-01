@@ -39,7 +39,7 @@ Named explicitly as Rena's Awakening-related system he wants (https://elwiki.net
 - [x] +1 NF per 3 **distinct commands** that land (multi-hit command = 1). Counter in data.
 - [ ] (partly: arrow MP gain only) While NF ≥ 1: passive buffs from a per-NF table in data (start with arrow MP gain ↑, arrow MP cost ↓, move speed ↑; skip elemental/crit until those stats exist).
 - [x] Last command of a string with ≥2 commands consumes 1 NF on hit and spawns a non-flinching AoE explosion that ignores defense (damage % in data). No consumption on whiff.
-- [ ] Skills consume NF by tier (1/2/3) for a bonus blast.
+- [x] Skills consume NF by tier (1/2/3) for a bonus blast.
 - [x] Awakening hook: +5 NF, excess → MP; 3-bead awakening locks NF at 5 (no consumption) for the duration.
 - [ ] (gain counting and consumption on hit done; awakening lock waits for awakening) Unit tests for gain counting, consumption on hit only, awakening lock.
 
@@ -61,7 +61,9 @@ How it works in the sim (`SimCombat._nature_force`, called for melee and arrow h
 
 Deviations, to revisit:
 - The explosion is folded into the finisher's hit instead of being a separate non-flinching area hit that ignores defense.
-- Not built yet: the arrow MP cost discount (our commands cost no MP), crit, elemental resistance and move speed buffs, and skill NF tiers. The awakening hook is built (doc 06).
+- Not built yet: the arrow MP cost discount (our commands cost no MP), crit, elemental resistance and move speed buffs. The awakening hook is built (doc 06).
+
+**Skill tiers (built).** `MoveData.nf_skill_cost` sets the NF a Special Active spends on its first hit: Rail Stinger and Assault Kick 1 (Tenacity), Perfect Storm and Crescent Kick 2 (Strength). If the fighter has fewer NF, it uses what is left. The blast adds 370% × 1.2 × NF used to that hit (`nf_burst`) [doc]. At 3 awakening stacks it spends nothing. Skills never build NF. Multi-part skills set the cost on their first part only.
 
 Evidence: `docs/evidence/natures-force.png`.
 

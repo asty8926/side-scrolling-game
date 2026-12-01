@@ -697,6 +697,7 @@ pierce = 1
 [sub_resource type="Resource" id="move_rail"]
 script = ExtResource("1_move")
 id = &"ranger_rail_stinger"
+nf_skill_cost = 1
 button = 2
 start = 6
 mp_cost = 100
@@ -746,6 +747,7 @@ to_tick = 6
 [sub_resource type="Resource" id="move_ak"]
 script = ExtResource("1_move")
 id = &"ranger_assault_kick"
+nf_skill_cost = 1
 button = 3
 start = 6
 mp_cost = 70
@@ -828,6 +830,7 @@ aura_mp_pct = 5
 [sub_resource type="Resource" id="move_storm"]
 script = ExtResource("1_move")
 id = &"ranger_perfect_storm"
+nf_skill_cost = 2
 button = 4
 start = 6
 mp_cost = 200
@@ -862,6 +865,7 @@ rehit_ticks = 6
 [sub_resource type="Resource" id="move_crescent_1"]
 script = ExtResource("1_move")
 id = &"ranger_crescent_kick"
+nf_skill_cost = 2
 button = 5
 start = 6
 mp_cost = 180

@@ -244,6 +244,25 @@ static func _tick_awakening(world: SimWorld, f: SimFighter, data: CharacterData,
 	world.emit_event(&"awaken", f.id, f.awk_stacks)
 
 
+## A Special Active's first hit spends up to nf_skill_cost NF (none at 3
+## awakening stacks) for a blast of 370% × 1.2 per NF (ElWiki). Skills never
+## build NF. `first_hit` is false for a projectile's later hits (a Perfect
+## Storm pulse), which never spend, whatever was hit in between.
+static func _nature_force_skill(world: SimWorld, attacker: SimFighter, target: SimFighter, move: MoveData, data: CharacterData, start_tick: int, first_hit: bool) -> int:
+	if move.nf_skill_cost <= 0 or not first_hit:
+		return 0
+	# The first hit is past even with no NF to spend: an NF refill (awakening)
+	# before a later hit must not give that hit a blast.
+	attacker.nf_last_key = maxi(start_tick, -1)
+	if attacker.nf <= 0:
+		return 0
+	var used: int = mini(attacker.nf, move.nf_skill_cost)
+	if attacker.awk_stacks < SimFighter.MAX_BEADS:
+		attacker.nf -= used
+	world.emit_event(&"nf_burst", attacker.id, target.id, move.id)
+	return data.attack * data.nf_burst_pct * 12 / 10 * used / 100
+
+
 ## Awakening charge for a landed hit: the attacker for dealing, the target
 ## for taking it; a full gauge becomes a bead.
 static func _awakening_charge(world: SimWorld, f: SimFighter, amount_of: int) -> void:
@@ -275,12 +294,16 @@ static func _awakened_damage(world: SimWorld, attacker: SimFighter, damage: int,
 ## Nature's Force (ElWiki): the first hit of each Z/X command counts toward
 ## the next NF (every nf_commands_per); a string's last command spends 1 NF
 ## for an explosion. Returns the explosion's extra damage (0 = none).
-static func _nature_force(world: SimWorld, attacker: SimFighter, target: SimFighter, move: MoveData, start_tick: int) -> int:
+static func _nature_force(world: SimWorld, attacker: SimFighter, target: SimFighter, move: MoveData, start_tick: int, first_hit: bool = true) -> int:
 	if attacker.character >= world.characters.size() or world.is_door(target):
 		return 0
 	var data: CharacterData = world.characters[attacker.character]
-	if data.nf_max <= 0 or move.button > MoveData.AttackButton.X or start_tick == attacker.nf_last_key:
+	if data.nf_max <= 0 or start_tick == attacker.nf_last_key:
 		return 0
+	if move.button > MoveData.AttackButton.X:
+		return _nature_force_skill(world, attacker, target, move, data, start_tick, first_hit)
+
+
 	if _is_skill_followup(data.moveset, move):
 		return 0  # a skill's later stages (Assault Kick) are not commands
 	attacker.nf_last_key = maxi(start_tick, -1)
@@ -979,7 +1002,7 @@ static func _projectile_strike(world: SimWorld, projectile: SimProjectile, best:
 	if attacker != null:
 		# The command's start tick: every arrow of one command shares it.
 		var shot: ProjectileData = projectile_data(world, projectile)
-		damage += _nature_force(world, attacker, best, move, world.tick - (shot.lifetime_ticks - projectile.ticks_left) - shot.spawn_tick)
+		damage += _nature_force(world, attacker, best, move, world.tick - (shot.lifetime_ticks - projectile.ticks_left) - shot.spawn_tick, projectile.hits == 0)
 		if not world.is_door(best):
 			_awakening_charge(world, attacker, 0)
 	damage = down_scaled(world, best, damage)
