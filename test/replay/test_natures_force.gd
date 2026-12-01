@@ -245,3 +245,29 @@ func test_the_burst_takes_the_down_reduction_too() -> void:
 			damage = event.damage
 	assert_eq(ranger.nf, 0, "the burst fired")
 	assert_eq(damage, whole * world.characters[dummy.character].down_damage_pct / 100)
+
+
+func test_a_long_dive_still_counts_its_shockwave_once() -> void:
+	var world: SimWorld = _world()
+	var ranger: SimFighter = world.fighters[0]
+	var moves: MoveSet = world.characters[0].moveset
+	var dive: MoveData = _move(world, &"ranger_double_z")
+	world.tick = 100  # keys are only kept when >= 0
+	ranger.ground = SimFighter.IN_AIR
+	ranger.move = moves.index_of(&"ranger_double_z")
+	ranger.move_tick = dive.startup + dive.active - 1
+	ranger.nf_last_key = world.tick - ranger.move_tick  # the dive's hit counted
+	var history: InputHistory = InputHistory.new()
+	history.push(InputFrame.from_held(0, 0, 0))
+	for _i: int in 8:
+		# A long fall: the clamp holds move_tick while the world tick runs.
+		world.tick += 1
+		ranger.move_tick += 1
+		SimCombat.begin_tick(world, ranger, history)
+		assert_eq(SimCombat.current_move(world, ranger).id, &"ranger_double_z", "still diving")
+	assert_eq(ranger.nf_last_key, world.tick - ranger.move_tick, "the counted key follows the clamp")
+	ranger.ground = SimFighter.ON_FLOOR
+	SimCombat.on_land(world, ranger)
+	var before: int = ranger.nf_commands
+	SimCombat._nature_force(world, ranger, world.fighters[1], SimCombat.current_move(world, ranger), world.tick - ranger.move_tick)
+	assert_eq(ranger.nf_commands, before, "the shockwave after a long fall does not count again")
