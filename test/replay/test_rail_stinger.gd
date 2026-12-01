@@ -211,3 +211,36 @@ func test_a_piercing_arrow_survives_a_snapshot() -> void:
 		world.step([InputFrame.from_held(0, 0, 0)] as Array[InputFrame])
 		copy.step([InputFrame.from_held(0, 0, 0)] as Array[InputFrame])
 	assert_eq(copy.state_hash(), world.state_hash())
+
+
+## Same inputs from two fresh worlds: the pierce hits land as expected and both
+## runs end on the same state hash (replay determinism).
+class PierceRun:
+	var hits: Array[int] = []
+	var hash: String = ""
+
+
+func _pierce_run() -> PierceRun:
+	var run: PierceRun = PierceRun.new()
+	var world: SimWorld = _world_with_mp(200)
+	var first: SimFighter = world.fighters[1]
+	SimSetup.add_dummy_at(world, first.x + 1500)
+	SimSetup.add_dummy_at(world, first.x + 3000)
+	var previous: int = 0
+	for i: int in 60:
+		var held: int = A if i == 0 else 0
+		world.step([InputFrame.from_held(0, previous, held)] as Array[InputFrame])
+		previous = held
+		for event: SimEvent in world.events:
+			if event.type == &"hit" and event.move_id == &"ranger_rail_stinger":
+				run.hits.append(event.target)
+	run.hash = world.state_hash()
+	return run
+
+
+func test_a_piercing_shot_replays_identically_from_a_fresh_start() -> void:
+	var run_a: PierceRun = _pierce_run()
+	var run_b: PierceRun = _pierce_run()
+	assert_eq(run_a.hits, [2, 3] as Array[int], "the first dummy, then the one behind it; the third is spared")
+	assert_eq(run_b.hits, run_a.hits)
+	assert_eq(run_b.hash, run_a.hash)
