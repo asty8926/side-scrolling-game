@@ -247,6 +247,17 @@ It is view-only (it reads the sim every tick) and hidden in the training rooms. 
 
 Evidence: `docs/evidence/dungeon-minimap.png`.
 
+## Boss HP gauge (built)
+
+`game/ui/boss_bar.gd` shows a wide HP gauge under the stage banner while a boss is alive (a monster with a Stoic threshold, so the Phoru King for now). As in Elsword, a boss's HP is split into stacked layers ("Bosses can have lots of health bars in Elsword", TV Tropes, Multiple Life Bars). Each layer has its own color, the next layer shows behind the top one, and an "x N" counter gives the layers left.
+
+| Value | Ours | Tag |
+|---|---|---|
+| HP per layer | 3000 (the King's 30000 HP = 10 layers) | [ours] |
+| Colors | red, orange, yellow, green, blue, purple, cycling | [ours] |
+
+View-only. It hides once the boss is down. Evidence: `docs/evidence/boss-hp-bar.png`.
+
 ## Open questions
 
 1. Rank letters: confirm Asty's memory (S+, S, A, B, D...) vs SS/S+ naming; do we show F?
@@ -265,6 +276,8 @@ Evidence: `docs/evidence/dungeon-minimap.png`.
 - https://elwiki.net/w/Resurrection
 - https://elwiki.net/w/Stoic_Thresholds
 - Rank (community, unverified): https://www.reddit.com/r/elsword/comments/50sp6v/how_do_i_get_a_s_rank_in_dungeon/ , https://www.reddit.com/r/elsword/comments/pr5x7o/what_the_hell_is_technique_score/ , https://www.reddit.com/r/elsword/comments/f62dob/getting_s_ss/ , https://elsword.publog.jp/archives/32643581.html , https://www.elitepvpers.com/forum/elsword/3151826-need-help-ss-ranks.html
+
+- https://tvtropes.org/pmwiki/pmwiki.php/Main/MultipleLifeBars (Elsword bosses have many stacked HP bars)
 
 ## Images
 
