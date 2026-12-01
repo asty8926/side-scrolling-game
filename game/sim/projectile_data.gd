@@ -26,6 +26,9 @@ extends Resource
 ## every target it overlaps, then waits `rehit_ticks` before hitting again.
 @export_range(1, 50, 1, "suffix:hits") var max_hits: int = 1
 @export_range(0, 120, 1, "suffix:ticks") var rehit_ticks: int = 0
+## Single-hit arrows only: how many targets it flies through after the first
+## (Rail Stinger pierces 1). It never hits the same fighter twice in a row. [doc]
+@export_range(0, 8, 1, "suffix:targets") var pierce: int = 0
 
 
 func is_multi_hit() -> bool:
@@ -36,6 +39,8 @@ func validate(first_active: int, last_active: int) -> Array[String]:
 	var problems: Array[String] = []
 	if max_hits < 1 or rehit_ticks < 0 or (max_hits > 1 and rehit_ticks < 1):
 		problems.append("max_hits must be >= 1, and a multi-hit projectile needs rehit_ticks >= 1")
+	if pierce < 0 or (pierce > 0 and is_multi_hit()):
+		problems.append("pierce must be >= 0 and only on a single-hit projectile")
 	if speed <= 0 or lifetime_ticks < 1 or width <= 0 or height <= 0:
 		problems.append("speed, lifetime_ticks, width and height must be > 0")
 	if spawn_tick < first_active or spawn_tick > last_active:

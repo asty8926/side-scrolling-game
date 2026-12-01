@@ -56,7 +56,7 @@ The economy must make **comboing the way you earn skills**.
 
 ## First skill: Rail Stinger (built)
 
-Rena's first skill sits on skill key 1 (physical **A**, Q on AZERTY). It fires one big, fast arrow that hits hard and pushes the target away.
+Rena's first skill sits on skill key 1 (physical **A**, Q on AZERTY). It fires one big, fast arrow that hits hard, pushes the target away and pierces one enemy. Each fighter is hit at most once in a row; the arrow remembers the last fighter it hit (`SimProjectile.last_hit`, snapshot v19).
 
 | Value | Ours | Tag |
 |---|---|---|
@@ -67,7 +67,7 @@ Rena's first skill sits on skill key 1 (physical **A**, Q on AZERTY). It fires o
 | Startup / active / recovery | 12 / 3 / 24 ticks | [ours] |
 | Arrow speed, life, size | 700 sub/tick, 30 ticks, 800 x 320 sub | [ours] |
 | KD, hitstun, pushback | 30, 40 ticks, 900 sub | [ours] |
-| Piercing | not built yet (the arrow stops on its first hit) | deviation |
+| Piercing | flies through 1 enemy and stops on the second (`ProjectileData.pierce = 1`); "indefinite" while Awakened comes with Awakening (M4) | [doc] ElWiki |
 
 How it works:
 

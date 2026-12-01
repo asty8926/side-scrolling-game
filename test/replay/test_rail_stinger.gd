@@ -131,3 +131,57 @@ func test_the_skill_slot_shows_the_bound_key() -> void:
 	var world: SimWorld = _world_with_mp(0)
 	assert_eq(TrainingHud.skill_key(_rail(world)), KeyLabel.for_action(&"skill_1"))
 	assert_string_starts_with(TrainingHud.skill_text(_rail(world), world.fighters[0]), "[%s]" % KeyLabel.for_action(&"skill_1"))
+
+
+func _hits_on(world: SimWorld, id: int, move_id: StringName) -> int:
+	var n: int = 0
+	for event: SimEvent in _events:
+		if event.type == &"hit" and event.target == id and event.move_id == move_id:
+			n += 1
+	return n
+
+
+func test_the_arrow_pierces_one_enemy_and_stops_on_the_second() -> void:
+	var world: SimWorld = _world_with_mp(200)
+	var first: SimFighter = world.fighters[1]
+	var second: SimFighter = SimSetup.add_dummy_at(world, first.x + 1500)
+	var third: SimFighter = SimSetup.add_dummy_at(world, first.x + 3000)
+	_step(world, A)
+	_step(world, 0, 40)
+	assert_eq(_rail(world).projectiles[0].pierce, 1, "[doc] ElWiki: pierces 1 enemy")
+	assert_eq(_hits_on(world, first.id, &"ranger_rail_stinger"), 1, "the first enemy is hit once")
+	assert_eq(_hits_on(world, second.id, &"ranger_rail_stinger"), 1, "it flies on and hits the second")
+	assert_eq(_hits_on(world, third.id, &"ranger_rail_stinger"), 0, "then it is spent")
+	assert_true(world.projectiles.is_empty())
+
+
+func test_a_plain_arrow_still_stops_on_the_first_enemy() -> void:
+	var world: SimWorld = _world_with_mp(0)
+	var first: SimFighter = world.fighters[1]
+	var second: SimFighter = SimSetup.add_dummy_at(world, first.x + 1500)
+	_step(world, InputFrame.X)
+	_step(world, 0, 40)
+	assert_gte(_hits_on(world, first.id, &"ranger_x1"), 1)
+	assert_eq(_hits_on(world, second.id, &"ranger_x1"), 0)
+
+
+func test_pierce_is_refused_on_a_multi_hit_projectile() -> void:
+	var shot: ProjectileData = ProjectileData.new()
+	shot.max_hits = 3
+	shot.rehit_ticks = 10
+	shot.pierce = 1
+	assert_string_contains("; ".join(shot.validate(0, 0)), "pierce")
+
+
+func test_a_piercing_arrow_survives_a_snapshot() -> void:
+	var world: SimWorld = _world_with_mp(200)
+	SimSetup.add_dummy_at(world, world.fighters[1].x + 1500)
+	_step(world, A)
+	_step(world, 0, 14)
+	var copy: SimWorld = SimSetup.create(&"training", 1)
+	SimSetup.add_dummy_at(copy, copy.fighters[1].x + 1500)
+	assert_eq(copy.restore(world.snapshot()), OK)
+	for _i: int in 30:
+		world.step([InputFrame.from_held(0, 0, 0)] as Array[InputFrame])
+		copy.step([InputFrame.from_held(0, 0, 0)] as Array[InputFrame])
+	assert_eq(copy.state_hash(), world.state_hash())

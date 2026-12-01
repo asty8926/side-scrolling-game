@@ -690,7 +690,9 @@ static func apply_hits(world: SimWorld) -> void:
 
 
 ## Step 3: projectiles already in flight move, then hit the first hurtbox they
-## overlap (fighters in id order) or vanish at a wall / end of lifetime.
+## overlap (fighters in id order) or vanish at a wall / end of lifetime. A
+## piercing arrow flies on after a hit, `pierce` times; a multi-hit one
+## re-hits everything it overlaps every `rehit_ticks`.
 static func step_projectiles(world: SimWorld) -> void:
 	var alive: Array[SimProjectile] = []
 	for projectile: SimProjectile in world.projectiles:
@@ -707,7 +709,11 @@ static func step_projectiles(world: SimWorld) -> void:
 				projectile.rehit_left = shot.rehit_ticks
 				spent = projectile.hits >= shot.max_hits
 		else:
-			spent = _projectile_hit(world, projectile, shot, from_x)
+			var hit_id: int = _projectile_hit(world, projectile, shot, from_x, projectile.last_hit)
+			if hit_id > 0:
+				projectile.hits += 1
+				projectile.last_hit = hit_id
+				spent = projectile.hits > shot.pierce
 		var inside: bool = projectile.x >= world.room.left and projectile.x <= world.room.right
 		if not spent and inside and projectile.ticks_left > 0:
 			alive.append(projectile)
@@ -805,19 +811,23 @@ static func _projectile_hit_all(world: SimWorld, projectile: SimProjectile, shot
 ## overlaps: the one it touches first along its direction, then the lowest
 ## fighter id (boxes it already overlaps at its start all count as touched first). A fast
 ## arrow therefore never passes through a target between two ticks.
-static func _projectile_hit(world: SimWorld, projectile: SimProjectile, shot: ProjectileData, from_x: int) -> bool:
+## Skips fighter id `skip` (a piercing arrow's last target). Returns the id of
+## the fighter hit, or 0.
+static func _projectile_hit(world: SimWorld, projectile: SimProjectile, shot: ProjectileData, from_x: int, skip: int) -> int:
 	var best: SimFighter = null
 	var best_distance: int = 0
 	var distances: Array[int] = []
 	var targets: Array[SimFighter] = _projectile_targets(world, projectile, shot, from_x, distances)
 	for i: int in targets.size():
+		if targets[i].id == skip:
+			continue
 		if best == null or distances[i] < best_distance:
 			best = targets[i]
 			best_distance = distances[i]
 	if best == null:
-		return false
+		return 0
 	_projectile_strike(world, projectile, best)
-	return true
+	return best.id
 
 
 static func _projectile_strike(world: SimWorld, projectile: SimProjectile, best: SimFighter) -> void:
