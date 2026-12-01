@@ -6,6 +6,8 @@ extends Node2D
 ## press "Load", drag the platforms, monsters, barriers, door and spawn in the
 ## 2D view, then press "Save". 1 px = 10 sub; platforms snap to tiers.
 ## Adding or removing pieces: duplicate or delete a handle node, then Save.
+## A new door handle needs its Door (a DoorData, e.g. data/doors/*.tres) set
+## in the inspector; Save reports a problem until it has one.
 
 ## Editor pixels per sub-unit.
 const PX_PER_SUB: float = 0.1
@@ -27,6 +29,10 @@ func load_layout() -> void:
 	_loaded = null
 	if layout == null or movement == null:
 		return
+	var movement_problems: Array[String] = movement.validate()
+	if not movement_problems.is_empty():
+		push_error("RoomEditor: the movement params are invalid: %s" % "; ".join(movement_problems))
+		return
 	if layout.platforms.has(null) or layout.monsters.has(null):
 		push_error("RoomEditor: %s has an empty platform or monster entry; fix it in the inspector first" % layout.resource_path)
 		return
@@ -44,7 +50,7 @@ func load_layout() -> void:
 	for x: int in layout.barriers:
 		_add(RoomEditorHandle.Kind.BARRIER, x, layout.floor_y)
 	if layout.door != null:
-		_add(RoomEditorHandle.Kind.DOOR, layout.door_x, layout.floor_y)
+		_add(RoomEditorHandle.Kind.DOOR, layout.door_x, layout.floor_y).door = layout.door
 	_add(RoomEditorHandle.Kind.SPAWN, layout.spawn_x, layout.floor_y)
 	_loaded = layout
 	queue_redraw()
@@ -57,11 +63,15 @@ func apply_to_layout() -> Array[String]:
 		return ["no layout or movement"] as Array[String]
 	if _loaded != layout:
 		return ["press Load for this layout first"] as Array[String]
+	var movement_problems: Array[String] = movement.validate()
+	if not movement_problems.is_empty():
+		return movement_problems
 	var tier: int = layout.tier_height(movement)
 	var platforms: Array[RoomPlatform] = []
 	var monsters: Array[MonsterSpawn] = []
 	var barriers: PackedInt32Array = PackedInt32Array()
-	var has_door: bool = false
+	var door: DoorData = null
+	var door_problems: Array[String] = []
 	for handle: RoomEditorHandle in _handles():
 		var x: int = snap_x(handle.position.x)
 		match handle.kind:
@@ -80,13 +90,16 @@ func apply_to_layout() -> Array[String]:
 			RoomEditorHandle.Kind.BARRIER:
 				barriers.append(x)
 			RoomEditorHandle.Kind.DOOR:
-				has_door = true
+				if handle.door == null:
+					door_problems.append("the door handle needs a DoorData (set its Door in the inspector)")
+				door = handle.door
 				layout.door_x = x
 			RoomEditorHandle.Kind.SPAWN:
 				layout.spawn_x = x
 	barriers.sort()
-	if not has_door:
-		layout.door = null
+	if not door_problems.is_empty():
+		return door_problems
+	layout.door = door
 	layout.platforms = platforms
 	layout.monsters = monsters
 	layout.barriers = barriers
