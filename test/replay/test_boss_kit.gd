@@ -91,6 +91,22 @@ func test_super_armor_is_not_carried_by_a_dash_kick() -> void:
 	assert_eq(king.x, x, "armored: not dragged along")
 
 
+func test_rail_stinger_pushes_the_king_through_super_armor() -> void:
+	var setup: Array = _arena(0)
+	var world: SimWorld = setup[0]
+	var king: SimFighter = setup[1]
+	world.fighters[0].x = king.x - 1000
+	_idle(world, 2)
+	var moves: MoveSet = world.characters[0].moveset
+	var rail: MoveData = moves.moves[moves.index_of(&"ranger_rail_stinger")]
+	assert_true(rail.pushes_super_armor, "[doc] ElWiki")
+	var x: int = king.x
+	SimCombat._take_hit(world, SimFighter.RIGHT, king, rail, 500)
+	assert_eq(_move_id(world, king), &"phoru_king_slam", "the slam still goes on")
+	assert_eq(king.hitstun, 0)
+	assert_eq(king.x, x + rail.pushback, "pushed back anyway")
+
+
 func test_out_of_its_attacks_the_king_flinches() -> void:
 	var setup: Array = _arena(0)
 	var world: SimWorld = setup[0]

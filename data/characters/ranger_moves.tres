@@ -687,6 +687,7 @@ speed = 700
 lifetime_ticks = 30
 width = 800
 height = 320
+pierce = 1
 
 [sub_resource type="Resource" id="move_rail"]
 script = ExtResource("1_move")
@@ -707,6 +708,7 @@ pushback = 900
 hitstop_ticks = 4
 camera_shake = true
 mp_gain = 5
+pushes_super_armor = true
 cancel_into = Array[StringName]([])
 
 [sub_resource type="Resource" id="hit_ak_stomp"]

@@ -131,3 +131,128 @@ func test_the_skill_slot_shows_the_bound_key() -> void:
 	var world: SimWorld = _world_with_mp(0)
 	assert_eq(TrainingHud.skill_key(_rail(world)), KeyLabel.for_action(&"skill_1"))
 	assert_string_starts_with(TrainingHud.skill_text(_rail(world), world.fighters[0]), "[%s]" % KeyLabel.for_action(&"skill_1"))
+
+
+func _hits_on(world: SimWorld, id: int, move_id: StringName) -> int:
+	var n: int = 0
+	for event: SimEvent in _events:
+		if event.type == &"hit" and event.target == id and event.move_id == move_id:
+			n += 1
+	return n
+
+
+func test_the_arrow_pierces_one_enemy_and_stops_on_the_second() -> void:
+	var world: SimWorld = _world_with_mp(200)
+	var first: SimFighter = world.fighters[1]
+	var second: SimFighter = SimSetup.add_dummy_at(world, first.x + 1500)
+	var third: SimFighter = SimSetup.add_dummy_at(world, first.x + 3000)
+	_step(world, A)
+	_step(world, 0, 40)
+	assert_eq(_rail(world).projectiles[0].pierce, 1, "[doc] ElWiki: pierces 1 enemy")
+	assert_eq(_hits_on(world, first.id, &"ranger_rail_stinger"), 1, "the first enemy is hit once")
+	assert_eq(_hits_on(world, second.id, &"ranger_rail_stinger"), 1, "it flies on and hits the second")
+	assert_eq(_hits_on(world, third.id, &"ranger_rail_stinger"), 0, "then it is spent")
+	assert_true(world.projectiles.is_empty())
+
+
+func test_two_enemies_in_one_sweep_are_both_hit() -> void:
+	# Both boxes end at the arrow's start: inside its first sweep (which
+	# reaches back half the arrow's width), outside the second. The lower id
+	# is hit first; the other must take the pierce in the same sweep.
+	var world: SimWorld = _world_with_mp(200)
+	var first: SimFighter = world.fighters[1]
+	var second: SimFighter = SimSetup.add_dummy_at(world, first.x)
+	_step(world, A)
+	for _i: int in 30:
+		if not world.projectiles.is_empty():
+			break
+		_step(world)
+	assert_false(world.projectiles.is_empty(), "Rail Stinger fires within 30 ticks")
+	if world.projectiles.is_empty():
+		return
+	var arrow: SimProjectile = world.projectiles[0]
+	var shot_x: int = arrow.x
+	for f: SimFighter in [first, second] as Array[SimFighter]:
+		var hurt: HurtboxData = world.characters[f.character].hurtbox
+		f.x = shot_x - arrow.dir * (hurt.width / 2) - hurt.offset_x * f.facing
+	world.events.clear()
+	for _i: int in 2:
+		SimCombat.step_projectiles(world)  # sweeps only, no separation in between
+	var hit: Array[int] = []
+	for event: SimEvent in world.events:
+		if event.type == &"hit":
+			hit.append(event.target)
+	assert_eq(hit, [first.id, second.id] as Array[int])
+	assert_true(world.projectiles.is_empty(), "pierce 1: spent after two")
+
+
+func test_a_plain_arrow_still_stops_on_the_first_enemy() -> void:
+	var world: SimWorld = _world_with_mp(0)
+	var first: SimFighter = world.fighters[1]
+	var second: SimFighter = SimSetup.add_dummy_at(world, first.x + 1500)
+	_step(world, InputFrame.X)
+	_step(world, 0, 40)
+	assert_gte(_hits_on(world, first.id, &"ranger_x1"), 1)
+	assert_eq(_hits_on(world, second.id, &"ranger_x1"), 0)
+
+
+func test_pierce_is_refused_on_a_multi_hit_projectile() -> void:
+	var shot: ProjectileData = ProjectileData.new()
+	shot.max_hits = 3
+	shot.rehit_ticks = 10
+	shot.pierce = 1
+	assert_string_contains("; ".join(shot.validate(0, 0)), "pierce")
+
+
+func test_a_piercing_arrow_survives_a_snapshot() -> void:
+	var world: SimWorld = _world_with_mp(200)
+	var first: SimFighter = world.fighters[1]
+	SimSetup.add_dummy_at(world, first.x + 1500)
+	_step(world, A)
+	for _i: int in 60:
+		if not world.projectiles.is_empty() and world.projectiles[0].hits == 1:
+			break
+		_step(world)
+	assert_eq(world.projectiles.size(), 1, "snapshot mid-pierce: the arrow hit once and flies on")
+	var copy: SimWorld = SimSetup.create(&"training", 1)
+	SimSetup.add_dummy_at(copy, copy.fighters[1].x + 1500)
+	assert_eq(copy.restore(world.snapshot()), OK)
+	assert_eq(copy.projectiles[0].hits, 1, "hits restored")
+	assert_eq(copy.projectiles[0].last_hit, first.id, "last_hit restored")
+	for _i: int in 30:
+		world.step([InputFrame.from_held(0, 0, 0)] as Array[InputFrame])
+		copy.step([InputFrame.from_held(0, 0, 0)] as Array[InputFrame])
+	assert_eq(copy.state_hash(), world.state_hash())
+
+
+## Same inputs from two fresh worlds: the pierce hits land as expected and both
+## runs end on the same state hash (replay determinism).
+class PierceRun:
+	var hits: Array[int] = []
+	var hash: String = ""
+
+
+func _pierce_run() -> PierceRun:
+	var run: PierceRun = PierceRun.new()
+	var world: SimWorld = _world_with_mp(200)
+	var first: SimFighter = world.fighters[1]
+	SimSetup.add_dummy_at(world, first.x + 1500)
+	SimSetup.add_dummy_at(world, first.x + 3000)
+	var previous: int = 0
+	for i: int in 60:
+		var held: int = A if i == 0 else 0
+		world.step([InputFrame.from_held(0, previous, held)] as Array[InputFrame])
+		previous = held
+		for event: SimEvent in world.events:
+			if event.type == &"hit" and event.move_id == &"ranger_rail_stinger":
+				run.hits.append(event.target)
+	run.hash = world.state_hash()
+	return run
+
+
+func test_a_piercing_shot_replays_identically_from_a_fresh_start() -> void:
+	var run_a: PierceRun = _pierce_run()
+	var run_b: PierceRun = _pierce_run()
+	assert_eq(run_a.hits, [2, 3] as Array[int], "the first dummy, then the one behind it; the third is spared")
+	assert_eq(run_b.hits, run_a.hits)
+	assert_eq(run_b.hash, run_a.hash)

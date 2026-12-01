@@ -101,6 +101,9 @@ enum Start {
 ## and knockdown"): hits still deal damage, but cause no hitstun, KD,
 ## knockdown or pushback, and do not stop the move. Bosses' attacks. # ours
 @export var super_armor: bool = false
+## This move's pushback still moves a Super Armor target (no hitstun or KD).
+## Rail Stinger "also pushes enemies with Super Armor status" (ElWiki). [doc]
+@export var pushes_super_armor: bool = false
 ## Invincible from the move's start through this move tick (-1 = never):
 ## Perfect Storm is "invincible until the skill finishes casting" (ElWiki).
 @export_range(-1, 300, 1, "suffix:tick") var invincible_to: int = -1

@@ -695,7 +695,9 @@ static func apply_hits(world: SimWorld) -> void:
 
 
 ## Step 3: projectiles already in flight move, then hit the first hurtbox they
-## overlap (fighters in id order) or vanish at a wall / end of lifetime.
+## overlap (fighters in id order) or vanish at a wall / end of lifetime. A
+## piercing arrow flies on after a hit, `pierce` times; a multi-hit one
+## re-hits everything it overlaps every `rehit_ticks`.
 static func step_projectiles(world: SimWorld) -> void:
 	var alive: Array[SimProjectile] = []
 	for projectile: SimProjectile in world.projectiles:
@@ -713,7 +715,7 @@ static func step_projectiles(world: SimWorld) -> void:
 				projectile.rehit_left = shot.rehit_ticks - 1
 				spent = projectile.hits >= shot.max_hits
 		else:
-			spent = _projectile_hit(world, projectile, shot, from_x)
+			spent = _projectile_hit_in_order(world, projectile, shot, from_x)
 		var inside: bool = projectile.x >= world.room.left and projectile.x <= world.room.right
 		if not spent and inside and projectile.ticks_left > 0:
 			alive.append(projectile)
@@ -811,19 +813,27 @@ static func _projectile_hit_all(world: SimWorld, projectile: SimProjectile, shot
 ## overlaps: the one it touches first along its direction, then the lowest
 ## fighter id (boxes it already overlaps at its start all count as touched first). A fast
 ## arrow therefore never passes through a target between two ticks.
-static func _projectile_hit(world: SimWorld, projectile: SimProjectile, shot: ProjectileData, from_x: int) -> bool:
-	var best: SimFighter = null
-	var best_distance: int = 0
+## Skips fighter id `skip` (a piercing arrow's last target). Returns the id of
+## the fighter hit, or 0.
+## A single-hit (or piercing) projectile strikes every contact of this sweep in
+## hit order (distance, then fighter id), skipping the fighter it hit last,
+## until it is spent (`hits > pierce`). Returns whether it is spent.
+static func _projectile_hit_in_order(world: SimWorld, projectile: SimProjectile, shot: ProjectileData, from_x: int) -> bool:
 	var distances: Array[int] = []
 	var targets: Array[SimFighter] = _projectile_targets(world, projectile, shot, from_x, distances)
+	var order: Array[int] = []
 	for i: int in targets.size():
-		if best == null or distances[i] < best_distance:
-			best = targets[i]
-			best_distance = distances[i]
-	if best == null:
-		return false
-	_projectile_strike(world, projectile, best)
-	return true
+		if targets[i].id != projectile.last_hit:
+			order.append(i)
+	order.sort_custom(func(a: int, b: int) -> bool:
+		return distances[a] < distances[b] or (distances[a] == distances[b] and targets[a].id < targets[b].id))
+	for i: int in order:
+		_projectile_strike(world, projectile, targets[i])
+		projectile.hits += 1
+		projectile.last_hit = targets[i].id
+		if projectile.hits > shot.pierce:
+			return true
+	return false
 
 
 static func _projectile_strike(world: SimWorld, projectile: SimProjectile, best: SimFighter) -> void:
@@ -874,7 +884,11 @@ static func _take_hit(world: SimWorld, dir: int, target: SimFighter, move: MoveD
 	var playing: MoveData = current_move(world, target)
 	if target.hp > 0 and playing != null and playing.super_armor:
 		# Super Armor: damage only; the move goes on and the hit is not a combo.
+		# Some skills still push.
 		target.combo = combo_before
+		if move.pushes_super_armor:
+			var armored: MovementParams = world.movement
+			target.x = clampi(target.x + move.pushback * dir, world.room.left + armored.half_width, world.room.right - armored.half_width)
 		return
 	if target.hp > 0 and data.stoic_hits > 0 and target.combo >= data.stoic_hits and target.is_grounded():
 		_stoic_break(world, target, data)
