@@ -10,6 +10,8 @@ extends Node
 signal ticked(tick: int)
 ## Emitted after each sim tick with the input frames that tick consumed.
 signal stepped(frames: Array[InputFrame])
+## change_setup(next) could not switch; the current setup keeps running.
+signal setup_change_failed(next: StringName)
 
 ## Seed of the world created when this node enters the tree.
 @export var world_seed: int = 1
@@ -120,6 +122,7 @@ func _reload_scene() -> void:
 	if err != OK:
 		carry = PackedInt64Array()  # the current room keeps running; drop the abandoned HP/MP
 		push_error("SimDriver.change_setup: could not reload the scene for '%s' (%s)" % [setup_override, error_string(err)])
+		setup_change_failed.emit(setup_override)
 
 
 ## Switches to another SimSetup (pause menu: training arena or the dungeon,
@@ -128,6 +131,7 @@ func change_setup(next: StringName) -> void:
 	if not SimSetup.has_setup(next):
 		carry = PackedInt64Array()
 		push_error("SimDriver.change_setup: unknown setup '%s'" % next)
+		setup_change_failed.emit(next)
 		return
 	setup_override = next
 	if reload_on_change and is_inside_tree():
@@ -136,6 +140,7 @@ func change_setup(next: StringName) -> void:
 	var created: SimWorld = SimSetup.create(next, world_seed)
 	if created == null:
 		carry = PackedInt64Array()
+		setup_change_failed.emit(next)
 		return
 	setup = next
 	world = created

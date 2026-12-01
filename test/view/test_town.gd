@@ -119,6 +119,27 @@ func test_the_gate_leads_to_the_dungeon() -> void:
 	assert_eq(driver.setup, &"dungeon")
 
 
+func test_a_failed_gate_transition_can_be_retried_after_stepping_off() -> void:
+	var driver: SimDriver = _driver()
+	var view: TownView = _town_view(driver)
+	await get_tree().process_frame
+	var gate: int = view.town.gate_x
+	driver.world.fighters[0].x = gate
+	driver.step_once()
+	assert_false(view.gate_armed(), "the gate is used while the transition is pending")
+	driver.change_setup(&"town")  # back in town, as after a failed reload
+	driver.setup_change_failed.emit(&"dungeon")
+	driver.world.fighters[0].x = gate
+	driver.step_once()
+	assert_eq(driver.setup, &"town", "no retry while still standing on the gate")
+	driver.world.fighters[0].x = view.town.npcs[0].x
+	driver.step_once()
+	assert_true(view.gate_armed(), "stepping off re-arms the gate")
+	driver.world.fighters[0].x = gate
+	driver.step_once()
+	assert_eq(driver.setup, &"dungeon", "the second attempt goes through")
+
+
 func test_the_view_is_off_outside_the_town() -> void:
 	var driver: SimDriver = _driver(&"training")
 	var view: TownView = _town_view(driver)
