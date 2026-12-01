@@ -466,8 +466,12 @@ static func _carry(world: SimWorld, f: SimFighter, delta: int) -> void:
 	var low: int = world.room.left + m.half_width
 	var high: int = world.room.right - m.half_width
 	for target: SimFighter in world.fighters:
-		if target.id != f.id and not world.is_door(target) and _already_hit(f, target.id):
-			target.x = clampi(target.x + delta, low, high)
+		if target.id == f.id or world.is_door(target) or not _already_hit(f, target.id):
+			continue
+		var playing: MoveData = current_move(world, target)
+		if playing != null and playing.super_armor:
+			continue  # Super Armor: no displacement during the move
+		target.x = clampi(target.x + delta, low, high)
 
 
 ## Whether this move activation has already recorded a hit on `target_id`.
@@ -861,6 +865,7 @@ static func advance(f: SimFighter) -> void:
 static func _take_hit(world: SimWorld, dir: int, target: SimFighter, move: MoveData, damage: int) -> void:
 	# A hit on the last blocked tick, or on a knocked-down target, still
 	# continues the combo.
+	var combo_before: int = target.combo
 	target.combo = target.combo + 1 if target.hitstun > 0 or target.stunned_this_tick or target.is_down() else 1
 	target.hp = maxi(0, target.hp - damage)
 	target.last_damage = damage
@@ -877,7 +882,9 @@ static func _take_hit(world: SimWorld, dir: int, target: SimFighter, move: MoveD
 	var data: CharacterData = world.characters[target.character]
 	var playing: MoveData = current_move(world, target)
 	if target.hp > 0 and playing != null and playing.super_armor:
-		# Super Armor: damage only; the move goes on. Some skills still push.
+		# Super Armor: damage only; the move goes on and the hit is not a combo.
+		# Some skills still push.
+		target.combo = combo_before
 		if move.pushes_super_armor:
 			var armored: MovementParams = world.movement
 			target.x = clampi(target.x + move.pushback * dir, world.room.left + armored.half_width, world.room.right - armored.half_width)
