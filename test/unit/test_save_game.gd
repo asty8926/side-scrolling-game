@@ -192,3 +192,15 @@ func test_backups_never_replace_an_earlier_one() -> void:
 	var a: int = first.get_value("dungeon", "clears", 0)
 	var b: int = second.get_value("dungeon", "clears", 0)
 	assert_eq([a, b], [11, 22])
+
+
+func test_a_failed_replace_with_no_primary_left_is_still_saved() -> void:
+	# What a crash or failed move can leave once the old save.cfg is gone: a
+	# directory in the way makes the final move fail with no primary file.
+	assert_eq(DirAccess.make_dir_absolute(ProjectSettings.globalize_path(PATH)), OK)
+	var save: SaveGame = SaveGame.new()
+	save.record_clear(1, 300 * 60)
+	assert_eq(save.save_to(PATH), OK, "the verified .tmp is the save, so the write counts")
+	assert_true(FileAccess.file_exists(PATH + ".tmp"), "the verified save stays readable")
+	assert_false(FileAccess.file_exists(PATH + ".new"))
+	assert_eq(SaveGame.load_from(PATH).clears, 1, "load_from reads the kept .tmp")

@@ -115,12 +115,23 @@ func save_to(path: String = PATH) -> Error:
 			push_warning("SaveGame: cannot back up %s (error %d); nothing written" % [path, backup])
 			DirAccess.remove_absolute(staged)
 			return backup
-	error = DirAccess.rename_absolute(staged, path)
+	# Make the verified save readable as <path>.tmp before the primary is
+	# touched: some platforms remove the destination before moving, and a
+	# crash in between must still leave a copy load_from() reads.
+	error = DirAccess.rename_absolute(staged, temp)
 	if error != OK:
-		# Keep the verified save as <path>.tmp: if the rename removed the old
-		# save first, load_from() reads this one instead, so nothing is lost.
-		var kept: Error = DirAccess.rename_absolute(staged, temp)
-		push_warning("SaveGame: could not replace %s (error %d); the new save %s" % [path, error, "stays in " + temp if kept == OK else "is lost, the previous one is kept"])
+		push_warning("SaveGame: could not stage %s (error %d); the previous save is kept" % [temp, error])
+		DirAccess.remove_absolute(staged)
+		return error
+	error = DirAccess.rename_absolute(temp, path)
+	if error != OK:
+		if not FileAccess.file_exists(path) and FileAccess.file_exists(temp):
+			# The old save is gone and the verified one is <path>.tmp, which
+			# load_from() reads (and the next save_to() promotes): saved.
+			push_warning("SaveGame: could not replace %s (error %d); the new save stays in %s" % [path, error, temp])
+			return OK
+		push_warning("SaveGame: could not replace %s (error %d); the previous save is kept" % [path, error])
+		DirAccess.remove_absolute(temp)
 	return error
 
 
