@@ -108,6 +108,30 @@ func _on_ticked(_tick: int) -> void:
 			_styles.erase(id)
 
 
+## An open half-ring in the camera plane (XY), bulging toward `dir`: the
+## crescent is thickest in front and tapers to points at the top and bottom.
+static func crescent_mesh(reach: float, half_height: float, dir: int) -> ArrayMesh:
+	var segments: int = 16
+	var vertices: PackedVector3Array = PackedVector3Array()
+	for i: int in segments + 1:
+		var angle: float = -PI * 0.5 + PI * float(i) / float(segments)
+		var taper: float = cos(angle)
+		var outer: Vector3 = Vector3(cos(angle) * reach * float(dir), sin(angle) * half_height, 0.0)
+		vertices.append(outer)
+		vertices.append(outer * (1.0 - 0.35 * taper))
+	var indices: PackedInt32Array = PackedInt32Array()
+	for i: int in segments:
+		var a: int = i * 2
+		indices.append_array([a, a + 1, a + 2, a + 1, a + 3, a + 2])
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var arc: ArrayMesh = ArrayMesh.new()
+	arc.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return arc
+
+
 func _make_mesh(style: StringName, shot: ProjectileData, dir: int) -> MeshInstance3D:
 	var mesh: MeshInstance3D = MeshInstance3D.new()
 	var width: float = SimUnits.to_meters(shot.width)
@@ -124,14 +148,7 @@ func _make_mesh(style: StringName, shot: ProjectileData, dir: int) -> MeshInstan
 		&"crescent":
 			# A cutting wind crescent: a thin translucent arc standing upright,
 			# facing the camera.
-			var arc: TorusMesh = TorusMesh.new()
-			arc.outer_radius = height * 0.5
-			arc.inner_radius = height * 0.42
-			arc.rings = 16
-			arc.ring_segments = 6
-			mesh.mesh = arc
-			mesh.rotation.x = PI * 0.5
-			mesh.scale = Vector3(width / maxf(height, 0.001), 1.0, 1.0)
+			mesh.mesh = crescent_mesh(width * 0.5, height * 0.5, dir)
 			var cut: StandardMaterial3D = StandardMaterial3D.new()
 			cut.albedo_color = Color(0.85, 1.0, 0.9, 0.6)
 			cut.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
