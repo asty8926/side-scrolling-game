@@ -335,6 +335,10 @@ func step(inputs: Array[InputFrame]) -> void:
 			frozen = true
 			break
 	if frozen:
+		# Attack and skill presses made during the pause stay fresh until it
+		# ends (the buffer counts only live ticks).
+		for history: InputHistory in histories:
+			history.carry_presses(InputFrame.ALL_BUTTONS & ~(InputFrame.LEFT | InputFrame.RIGHT | InputFrame.UP | InputFrame.DOWN))
 		# Record dash / reverse / recovery-cancel input during the pause so a
 		# `>` or `<<` pressed on a frozen tick still takes effect. Position
 		# and move ticks stay frozen.

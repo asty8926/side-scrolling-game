@@ -207,3 +207,41 @@ func test_a_reload_with_a_smaller_nf_max_clamps_nf() -> void:
 	smaller.nf_max = 2
 	assert_eq(world.replace_character(0, smaller), [] as Array[String])
 	assert_eq(ranger.nf, 2)
+
+
+func test_the_tuning_must_be_usable() -> void:
+	var data: CharacterData = (load(SimSetup.RANGER) as CharacterData).duplicate() as CharacterData
+	data.nf_commands_per = 0
+	assert_string_contains("; ".join(data.validate()), "nf_commands_per")
+	data.nf_commands_per = 3
+	data.nf_burst_pct = -1
+	assert_string_contains("; ".join(data.validate()), "nf_burst_pct")
+	data.nf_burst_pct = 370
+	data.nf_mp_gain_pct = -1
+	assert_string_contains("; ".join(data.validate()), "nf_mp_gain_pct")
+
+
+func test_the_burst_takes_the_down_reduction_too() -> void:
+	var world: SimWorld = _world()
+	var ranger: SimFighter = world.fighters[0]
+	var dummy: SimFighter = world.fighters[1]
+	var z4: MoveData = _move(world, &"ranger_z4")
+	ranger.nf = 1
+	ranger.move = world.characters[0].moveset.index_of(&"ranger_z4")
+	ranger.move_tick = 3
+	dummy.down_state = SimFighter.DOWN_LYING
+	var hit: SimCombat.PendingHit = SimCombat.PendingHit.new()
+	hit.attacker = ranger
+	hit.target = dummy
+	hit.move = z4
+	hit.dir = 1
+	world.pending_hits.append(hit)
+	SimCombat.apply_hits(world)
+	var attack: int = world.characters[0].attack
+	var whole: int = attack * z4.damage_percent / 100 + attack * 370 / 100
+	var damage: int = -1
+	for event: SimEvent in world.events:
+		if event.type == &"hit":
+			damage = event.damage
+	assert_eq(ranger.nf, 0, "the burst fired")
+	assert_eq(damage, whole * world.characters[dummy.character].down_damage_pct / 100)
