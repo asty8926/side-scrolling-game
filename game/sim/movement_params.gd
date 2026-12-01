@@ -1,3 +1,4 @@
+@tool
 class_name MovementParams
 extends Resource
 ## Integer fixed-point movement tuning, in sub-units (1 m = 1000) and ticks

@@ -1,3 +1,4 @@
+@tool
 class_name RoomPlatform
 extends Resource
 ## An axis-aligned one-way platform (sub-units, center X, top Y). Its AABB
