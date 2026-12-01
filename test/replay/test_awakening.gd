@@ -250,3 +250,24 @@ func test_an_attack_pressed_early_in_the_awakening_freeze_still_starts() -> void
 		if ranger.move != SimFighter.NO_MOVE:
 			break
 	assert_ne(ranger.move, SimFighter.NO_MOVE, "the Z kept its place in the buffer")
+
+
+func test_an_early_attack_survives_walking_input_during_the_freeze() -> void:
+	var world: SimWorld = _world()
+	var ranger: SimFighter = world.fighters[0]
+	ranger.awk_beads = 1
+	_awaken(world)
+	_step(world, InputFrame.Z)  # early in the freeze
+	_step(world, InputFrame.RIGHT, InputFrame.Z)  # then hold → for the rest
+	for _i: int in 30:
+		_step(world, InputFrame.RIGHT, InputFrame.RIGHT)
+		if ranger.move != SimFighter.NO_MOVE:
+			break
+	assert_ne(ranger.move, SimFighter.NO_MOVE, "holding → does not drop the buffered Z")
+
+
+func test_negative_awakening_rates_are_refused() -> void:
+	for field: String in ["awk_charge_dealt", "awk_charge_taken", "awk_damage_pct", "awk_freeze_ticks"]:
+		var data: CharacterData = (load(SimSetup.RANGER) as CharacterData).duplicate() as CharacterData
+		data.set(field, -1)
+		assert_string_contains("; ".join(data.validate()), field)
