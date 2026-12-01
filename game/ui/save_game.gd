@@ -75,6 +75,15 @@ static func load_from(path: String = PATH) -> SaveGame:
 	return save
 
 
+## Whether `path` is a readable save of this VERSION.
+static func is_current_save(path: String) -> bool:
+	var config: ConfigFile = ConfigFile.new()
+	if config.load(path) != OK or not config.has_section_key("save", "version"):
+		return false
+	var version: Variant = config.get_value("save", "version")
+	return version is int and version == VERSION
+
+
 ## Writes the progress to `path` (default PATH). Returns the error code. The
 ## new file is written next to it, read back and checked, then renamed over
 ## the old one, so a failed write never loses the previous save.
@@ -105,6 +114,14 @@ func save_to(path: String = PATH) -> Error:
 		if FileAccess.file_exists(temp):
 			DirAccess.remove_absolute(temp)
 		return error
+	if FileAccess.file_exists(path) and not is_current_save(path):
+		# An unreadable or other-version save (e.g. from a newer build) is
+		# never overwritten without a copy: keep it as <path>.bak.
+		var backup: Error = DirAccess.copy_absolute(path, path + ".bak")
+		if backup != OK:
+			push_warning("SaveGame: cannot back up %s (error %d); nothing written" % [path, backup])
+			DirAccess.remove_absolute(temp)
+			return backup
 	error = DirAccess.rename_absolute(temp, path)
 	if error != OK:
 		# Keep the verified temporary file: if the rename removed the old save

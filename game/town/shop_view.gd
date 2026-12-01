@@ -76,11 +76,20 @@ func confirm() -> bool:
 		close()
 		return false
 	var item: ItemData = shop.items[_selected]
+	var ed_before: int = save.ed
+	var items_before: Dictionary[StringName, int] = save.items.duplicate()
 	if not save.buy(item):
 		_info.text = "Not enough ED for %s." % item.display_name
 		return false
-	if save.save_to(save_path) != OK:
-		push_warning("ShopView: cannot write %s" % save_path)
+	var error: Error = save.save_to(save_path)
+	if error != OK:
+		# Not saved, not bought: undo it so the window matches the save.
+		save.ed = ed_before
+		save.items = items_before
+		push_warning("ShopView: cannot write %s (error %d)" % [save_path, error])
+		_refresh()
+		_info.text = "Could not save - %s was not bought." % item.display_name
+		return false
 	_refresh()
 	_info.text = "Bought %s.  (you have %d)" % [item.display_name, save.items[item.id]]
 	return true

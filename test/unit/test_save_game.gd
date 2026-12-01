@@ -8,6 +8,7 @@ const PATH: String = "user://test_save_game.cfg"
 func after_each() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH + ".tmp"))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH + ".bak"))
 
 
 func test_a_missing_file_is_a_fresh_save() -> void:
@@ -149,3 +150,48 @@ func test_bad_wallet_values_are_dropped() -> void:
 	assert_eq(save.ed, 0)
 	assert_false(save.items.has(&"apple"))
 	assert_eq(save.items[&"bread"], 3)
+
+
+func test_a_save_from_another_version_is_backed_up_before_it_is_replaced() -> void:
+	var config: ConfigFile = ConfigFile.new()
+	config.set_value("save", "version", 99)
+	config.set_value("dungeon", "clears", 42)
+	config.save(PATH)
+	var save: SaveGame = SaveGame.load_from(PATH)
+	save.record_clear(1, 300 * 60)
+	assert_eq(save.save_to(PATH), OK)
+	var kept: ConfigFile = ConfigFile.new()
+	assert_eq(kept.load(PATH + ".bak"), OK, "the other-version file is kept")
+	var clears: int = kept.get_value("dungeon", "clears", 0)
+	assert_eq(clears, 42)
+	assert_eq(SaveGame.load_from(PATH).clears, 1)
+	save.record_clear(1, 300 * 60)
+	assert_eq(save.save_to(PATH), OK)
+	assert_eq(kept.load(PATH + ".bak"), OK)
+	clears = kept.get_value("dungeon", "clears", 0)
+	assert_eq(clears, 42, "a current save does not overwrite the backup")
+
+
+func test_the_results_screen_says_when_the_ed_was_not_saved() -> void:
+	assert_eq(DirAccess.make_dir_absolute(ProjectSettings.globalize_path(PATH + ".tmp")), OK)
+	var screen: ResultsScreen = ResultsScreen.new()
+	screen.save_path = PATH
+	add_child_autofree(screen)
+	screen.show_run(DungeonRun.new())
+	var earned: Label = screen.find_child("Earned", true, false) as Label
+	assert_string_contains(earned.text, "NOT SAVED")
+
+
+func test_a_purchase_that_cannot_be_saved_is_not_bought() -> void:
+	var save: SaveGame = SaveGame.new()
+	save.ed = 500
+	assert_eq(save.save_to(PATH), OK)
+	var shop: ShopView = ShopView.new()
+	shop.save_path = PATH
+	add_child_autofree(shop)
+	shop.open(ShopData.for_id(&"pell"))
+	assert_eq(DirAccess.make_dir_absolute(ProjectSettings.globalize_path(PATH + ".tmp")), OK)
+	assert_false(shop.confirm(), "the write failed")
+	assert_eq(shop.save.ed, 500, "the wallet is restored")
+	assert_false(shop.save.items.has(&"apple"))
+	assert_eq(SaveGame.load_from(PATH).ed, 500)

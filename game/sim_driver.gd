@@ -33,6 +33,9 @@ var menu_paused: bool = false:
 		menu_paused = value
 		if value:
 			_hold_view = true
+## Why the UI holds the sim (e.g. &"menu", &"talk"); menu_paused is true
+## while any reason is set, so one UI closing never resumes under another.
+var _pause_reasons: Dictionary[StringName, bool] = {}
 ## True from a pause until the next sim tick: views keep showing the last
 ## tick, so resuming between two ticks never drags them backward.
 var _hold_view: bool = false
@@ -146,6 +149,16 @@ static func view_fraction(driver: SimDriver) -> float:
 	if driver != null and (driver.menu_paused or driver.paused or driver._hold_view):
 		return 1.0
 	return Engine.get_physics_interpolation_fraction()
+
+
+## Sets or clears one UI pause reason; the sim runs again only when no reason
+## is left.
+func hold_pause(reason: StringName, on: bool) -> void:
+	if on:
+		_pause_reasons[reason] = true
+	else:
+		_pause_reasons.erase(reason)
+	menu_paused = not _pause_reasons.is_empty()
 
 
 ## Drops input pressed while paused (see InputSampler.discard_latches).

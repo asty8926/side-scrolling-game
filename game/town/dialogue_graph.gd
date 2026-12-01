@@ -55,8 +55,11 @@ func validate() -> Array[String]:
 	for each: DialogueNode in nodes:
 		if not ending.has(each.id):
 			problems.append("dialogue node %s can never reach an END" % each.id)
+	# Node id -> true while on the current path, false once fully explored
+	# (memoized, so a chain of two-way conditions stays linear).
+	var visits: Dictionary[StringName, bool] = {}
 	for each: DialogueNode in nodes:
-		if each.is_automatic() and _automatic_loop(each.id, ids, {}):
+		if each.is_automatic() and _automatic_loop(each.id, ids, visits):
 			problems.append("actions and conditions loop at %s without a line or choice" % each.id)
 			break
 	return problems
@@ -125,15 +128,15 @@ static func _can_end(ids: Dictionary[StringName, DialogueNode]) -> Dictionary[St
 	return ending
 
 
-static func _automatic_loop(id: StringName, ids: Dictionary[StringName, DialogueNode], path: Dictionary) -> bool:
-	if path.has(id):
-		return true
+static func _automatic_loop(id: StringName, ids: Dictionary[StringName, DialogueNode], visits: Dictionary[StringName, bool]) -> bool:
+	if visits.has(id):
+		return visits[id]  # true: back on the active path, a loop
 	var each: DialogueNode = ids[id]
 	if not each.is_automatic():
 		return false
-	path[id] = true
+	visits[id] = true
 	for target: StringName in each.targets():
-		if _automatic_loop(target, ids, path):
+		if _automatic_loop(target, ids, visits):
 			return true
-	path.erase(id)
+	visits[id] = false
 	return false

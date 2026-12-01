@@ -103,3 +103,16 @@ func test_open_shop_needs_a_real_shop() -> void:
 	shop.action = &"open_shop"
 	shop.arg = &"no_such_shop"
 	assert_true(_has(_graph([shop, _node(&"b", K.END)]).validate(), "missing shop"))
+
+
+func test_a_long_chain_of_two_way_conditions_validates_quickly() -> void:
+	var nodes: Array[DialogueNode] = []
+	for i: int in 40:
+		var test: DialogueNode = _node(StringName("c%d" % i), K.CONDITION, StringName("c%d" % (i + 1)))
+		test.arg = &"x"
+		test.else_next = test.next
+		nodes.append(test)
+	nodes.append(_node(&"c40", K.END))
+	var started: int = Time.get_ticks_msec()
+	assert_eq(_graph(nodes, &"c0").validate(), [] as Array[String])
+	assert_lt(Time.get_ticks_msec() - started, 1000, "memoized, not 2^40 paths")

@@ -124,7 +124,7 @@ func interact() -> void:
 		_line.text = npc.lines[0]
 	_box.visible = true
 	_prompt.visible = false
-	driver.menu_paused = true
+	driver.hold_pause(&"talk", true)
 
 
 ## The shop window (public for tests).
@@ -141,7 +141,7 @@ func open_shop(id: StringName) -> void:
 	_shop.save_path = save_path
 	_shop.open(stock)
 	_prompt.visible = false
-	driver.menu_paused = true
+	driver.hold_pause(&"talk", true)
 
 
 func _show_node() -> void:
@@ -157,7 +157,9 @@ func _close() -> void:
 	_talking = null
 	_runner = null
 	_box.visible = false
-	driver.menu_paused = false
+	driver.hold_pause(&"talk", false)
+	# The press that closed the box must not kick on the next tick.
+	driver.discard_buffered_input()
 
 
 func _unhandled_input(event: InputEvent) -> void:
