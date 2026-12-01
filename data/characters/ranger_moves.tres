@@ -813,6 +813,12 @@ width = 1400
 height = 2600
 max_hits = 7
 rehit_ticks = 18
+aura_ticks = 180
+aura_width = 2400
+aura_height = 2000
+aura_period = 55
+aura_hp_pct = 5
+aura_mp_pct = 5
 
 [sub_resource type="Resource" id="move_storm"]
 script = ExtResource("1_move")

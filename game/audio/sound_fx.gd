@@ -87,7 +87,7 @@ static func sound_for(world: SimWorld, event: SimEvent) -> StringName:
 			return &"death"
 		&"barrier_open", &"door_unlock":
 			return &"gate"
-		&"pickup":
+		&"pickup", &"aura_heal":
 			return &"pickup"
 		&"stoic":
 			return &"skill"

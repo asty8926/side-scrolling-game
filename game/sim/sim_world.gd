@@ -13,7 +13,7 @@ extends RefCounted
 
 ## Snapshot header. Bump SNAPSHOT_VERSION whenever the field list changes.
 const SNAPSHOT_MAGIC: int = 0x57534D53  # "SMSW"
-const SNAPSHOT_VERSION: int = 19
+const SNAPSHOT_VERSION: int = 20
 ## Players a world accepts input from (party of up to 4).
 const MAX_PLAYERS: int = 4
 ## Most fighters (players + dummies/mobs) a world and its snapshot hold.
@@ -57,6 +57,10 @@ const MAX_PROJECTILES: int = 64
 var pickups: Array[SimPickup] = []
 ## Most pickups at once (a snapshot limit; more drops are skipped). # ours
 const MAX_PICKUPS: int = 16
+## Healing areas on the floor (Aura of Nature).
+var auras: Array[SimAura] = []
+## Most auras at once (a snapshot limit; more are skipped). # ours
+const MAX_AURAS: int = 8
 ## A pickup vanishes after this long. # ours
 const PICKUP_LIFETIME_TICKS: int = 1800
 ## A living player this close (center to center, sub) picks it up. # ours
@@ -214,6 +218,14 @@ func replace_character(index: int, data: CharacterData) -> Array[String]:
 		if pickup_data(pickup) != null:
 			kept.append(pickup)
 	pickups = kept
+	# Auras follow their move like arrows, and vanish without data.
+	var kept_auras: Array[SimAura] = []
+	for aura: SimAura in auras:
+		if aura.character == index:
+			aura.move = _same_move(old_moves, new_moves, aura.move)
+		if aura.move != SimFighter.NO_MOVE and aura_data(aura) != null:
+			kept_auras.append(aura)
+	auras = kept_auras
 	return problems
 
 
@@ -373,6 +385,7 @@ func step(inputs: Array[InputFrame]) -> void:
 		SimCombat.advance(fighter)
 	clamp_to_barriers(tick_start_x)
 	_tick_pickups()
+	_tick_auras()
 
 	for entity: SimEntity in entities:
 		entity.x += entity.vx
@@ -558,6 +571,62 @@ func _tick_pickups() -> void:
 	pickups = kept
 
 
+## Leaves the aura of projectile `shot` (of `owner`'s move) at (x, y).
+func add_aura(owner: SimFighter, index: int, shot: ProjectileData, x: int, y: int) -> void:
+	if not shot.has_aura() or auras.size() >= MAX_AURAS:
+		return
+	var aura: SimAura = SimAura.new()
+	aura.id = take_id()
+	aura.owner = owner.id
+	aura.character = owner.character
+	aura.move = owner.move
+	aura.index = index
+	aura.x = x
+	aura.y = y
+	aura.ticks_left = shot.aura_ticks
+	auras.append(aura)
+	emit_event(&"aura", owner.id, aura.id)
+
+
+## The projectile data that left an aura, or null.
+func aura_data(aura: SimAura) -> ProjectileData:
+	if aura.character < 0 or aura.character >= characters.size():
+		return null
+	var moveset: MoveSet = characters[aura.character].moveset
+	if moveset == null or aura.move >= moveset.moves.size():
+		return null
+	var shots: Array[ProjectileData] = moveset.moves[aura.move].projectiles
+	if aura.index >= shots.size() or not shots[aura.index].has_aura():
+		return null
+	return shots[aura.index]
+
+
+## Auras age; every `aura_period` ticks each living player inside recovers a
+## share of max HP and MP (`aura_heal` event).
+func _tick_auras() -> void:
+	if auras.is_empty():
+		return
+	var kept: Array[SimAura] = []
+	for aura: SimAura in auras:
+		var shot: ProjectileData = aura_data(aura)
+		if shot == null:
+			continue
+		aura.ticks_left -= 1
+		if (shot.aura_ticks - aura.ticks_left) % shot.aura_period == 0:
+			for f: SimFighter in fighters:
+				if f.player == SimFighter.NO_PLAYER or f.is_dead() or f.hp <= 0:
+					continue  # only living players (0 HP and still lying down counts as dying)
+				if absi(f.x - aura.x) > shot.aura_width / 2 or f.y < aura.y or f.y > aura.y + shot.aura_height:
+					continue
+				var stats: CharacterData = characters[f.character]
+				f.hp = mini(stats.max_hp, f.hp + stats.max_hp * shot.aura_hp_pct / 100)
+				f.mp = mini(stats.max_mp * SimFighter.MP_UNIT, f.mp + stats.max_mp * shot.aura_mp_pct * SimFighter.MP_UNIT / 100)
+				emit_event(&"aura_heal", f.id, aura.id)
+		if aura.ticks_left > 0:
+			kept.append(aura)
+	auras = kept
+
+
 func _apply_pickup(f: SimFighter, data: PickupData) -> void:
 	var stats: CharacterData = characters[f.character]
 	match data.kind:
@@ -614,6 +683,9 @@ func snapshot() -> PackedByteArray:
 	buf.put_32(pickups.size())
 	for pickup: SimPickup in pickups:
 		pickup.write_to(buf)
+	buf.put_32(auras.size())
+	for aura: SimAura in auras:
+		aura.write_to(buf)
 	buf.put_32(entities.size())
 	for entity: SimEntity in entities:
 		buf.put_64(entity.id)
@@ -717,6 +789,20 @@ func restore(data: PackedByteArray) -> Error:
 			return ERR_INVALID_DATA
 		new_pickups.append(pickup)
 	if buf.get_available_bytes() < 4:
+		push_error("SimWorld.restore: snapshot truncated before the aura list")
+		return ERR_INVALID_DATA
+	var aura_count: int = buf.get_32()
+	if aura_count < 0 or aura_count > MAX_AURAS:
+		push_error("SimWorld.restore: invalid aura count %d" % aura_count)
+		return ERR_INVALID_DATA
+	var new_auras: Array[SimAura] = []
+	for i: int in aura_count:
+		var aura: SimAura = SimAura.read_from(buf)
+		if aura == null or aura_data(aura) == null:
+			push_error("SimWorld.restore: invalid aura %d" % i)
+			return ERR_INVALID_DATA
+		new_auras.append(aura)
+	if buf.get_available_bytes() < 4:
 		push_error("SimWorld.restore: snapshot truncated before the entity list")
 		return ERR_INVALID_DATA
 	var count: int = buf.get_32()
@@ -758,6 +844,13 @@ func restore(data: PackedByteArray) -> Error:
 		last_id = pickup.id
 	last_fighter_id = maxi(last_fighter_id, last_id)
 	last_id = 0
+	for aura: SimAura in new_auras:
+		if aura.id <= last_id:
+			push_error("SimWorld.restore: aura ids must be positive and increasing")
+			return ERR_INVALID_DATA
+		last_id = aura.id
+	last_fighter_id = maxi(last_fighter_id, last_id)
+	last_id = 0
 	for entity: SimEntity in new_entities:
 		if entity.id <= last_id:
 			push_error("SimWorld.restore: entity ids must be positive and increasing (got %d after %d)" % [entity.id, last_id])
@@ -780,6 +873,7 @@ func restore(data: PackedByteArray) -> Error:
 	fighters = new_fighters
 	projectiles = new_projectiles
 	pickups = new_pickups
+	auras = new_auras
 	entities = new_entities
 	return OK
 
