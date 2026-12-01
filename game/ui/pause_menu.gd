@@ -21,10 +21,12 @@ const CONTROLS: Array[Array] = [
 	[&"skill_3", "skill 3: Perfect Storm (200 MP)"],
 	[&"skill_4", "skill 4: Crescent Kick (180 MP)"],
 	[&"awaken", "awaken"],
+	[&"interact", "talk (town)"],
 ]
 ## Rooms the menu can jump to: [setup, button text].
 const ROOMS: Array[Array] = [
 	[&"arena", "Training room"],
+	[&"town", "Town"],
 	[&"dungeon", "Dungeon: stage 1"],
 	[&"dungeon_3", "Dungeon: boss room"],
 ]

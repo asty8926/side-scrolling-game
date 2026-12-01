@@ -1,0 +1,201 @@
+class_name TownView
+extends Node3D
+## The town's view side (docs/systems/11): NPC placeholders with name and role
+## labels, a "talk" prompt near an NPC, a dialogue box (one line per press;
+## the sim pauses while it is open), and the dungeon gate at the east end.
+## Only active in the town setup; never writes to the sim.
+
+@export var driver: SimDriver
+## Town data (NPCs, gate); tests may swap it.
+@export var town: TownData
+
+const TOWN_PATH: String = SimSetup.TOWN
+
+var _npc_root: Node3D
+var _gate: MeshInstance3D
+var _ui: CanvasLayer
+var _prompt: Label
+var _box: PanelContainer
+var _speaker: Label
+var _line: Label
+var _talking: NpcData = null
+var _line_index: int = 0
+var _gate_used: bool = false
+
+
+func _ready() -> void:
+	if driver == null:
+		return
+	if not driver.is_node_ready():
+		await driver.ready
+	if driver.setup != &"town":
+		return
+	if town == null:
+		town = load(TOWN_PATH) as TownData
+	if town == null or not town.validate().is_empty():
+		push_error("TownView: invalid town data %s: %s" % [TOWN_PATH, "; ".join(town.validate() if town != null else ["missing"])])
+		town = null
+		return
+	_build()
+	driver.ticked.connect(_on_ticked)
+	_on_ticked(driver.world.tick)
+
+
+## The NPC being talked to, or null (public for tests).
+func talking_to() -> NpcData:
+	return _talking
+
+
+## The dialogue line on screen ("" when closed).
+func shown_line() -> String:
+	return _line.text if _talking != null else ""
+
+
+## The prompt under the player ("" when hidden).
+func prompt_text() -> String:
+	return _prompt.text if _prompt.visible else ""
+
+
+## Talks to the nearby NPC, or shows the next line, or closes the box.
+func interact() -> void:
+	if town == null:
+		return
+	if _talking != null:
+		_line_index += 1
+		if _line_index >= _talking.lines.size():
+			_close()
+		else:
+			_line.text = _talking.lines[_line_index]
+		return
+	var npc: NpcData = town.npc_near(_player_x())
+	if npc == null:
+		return
+	_talking = npc
+	_line_index = 0
+	_speaker.text = "%s  -  %s" % [npc.display_name, NpcData.role_name(npc.role)]
+	_line.text = npc.lines[0]
+	_box.visible = true
+	_prompt.visible = false
+	driver.menu_paused = true
+
+
+func _close() -> void:
+	_talking = null
+	_box.visible = false
+	driver.menu_paused = false
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if town == null or event.is_echo():
+		return
+	if event.is_action_pressed(&"interact") or (_talking != null and (event.is_action_pressed(&"attack_z") or event.is_action_pressed(&"ui_accept"))):
+		interact()
+		get_viewport().set_input_as_handled()
+
+
+func _player_x() -> int:
+	var fighters: Array[SimFighter] = driver.world.fighters
+	return fighters[0].x if not fighters.is_empty() else 0
+
+
+func _on_ticked(_tick: int) -> void:
+	var x: int = _player_x()
+	var npc: NpcData = town.npc_near(x)
+	_prompt.visible = _talking == null and (npc != null or town.at_gate(x))
+	if npc != null:
+		_prompt.text = "[%s]  Talk to %s" % [KeyLabel.for_action(&"interact"), npc.display_name]
+	elif town.at_gate(x):
+		_prompt.text = "Dungeon gate: Forest Road"
+	if town.at_gate(x) and not _gate_used:
+		# Walking into the gate starts the dungeon (StageBanner starts the run).
+		_gate_used = true
+		driver.change_setup(&"dungeon")
+
+
+func _build() -> void:
+	_npc_root = Node3D.new()
+	_npc_root.name = "Npcs"
+	add_child(_npc_root)
+	for npc: NpcData in town.npcs:
+		var body: MeshInstance3D = MeshInstance3D.new()
+		body.name = "Npc_%s" % npc.display_name.replace(" ", "_")
+		var capsule: CapsuleMesh = CapsuleMesh.new()
+		capsule.radius = 0.32
+		capsule.height = 1.6
+		body.mesh = capsule
+		var material: StandardMaterial3D = StandardMaterial3D.new()
+		material.albedo_color = npc.color
+		body.material_override = material
+		body.position = Vector3(SimUnits.to_meters(npc.x), SimUnits.to_meters(town.room.floor_y) + 0.8, -0.8)
+		_npc_root.add_child(body)
+		var label: Label3D = Label3D.new()
+		label.name = "Label"
+		label.text = "%s\n%s" % [npc.display_name, NpcData.role_name(npc.role)]
+		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		label.font_size = 40
+		label.outline_size = 10
+		label.position = Vector3(0, 1.3, 0)
+		body.add_child(label)
+	_gate = MeshInstance3D.new()
+	_gate.name = "Gate"
+	var portal: BoxMesh = BoxMesh.new()
+	portal.size = Vector3(1.2, 3.0, 0.2)
+	_gate.mesh = portal
+	var glow: StandardMaterial3D = StandardMaterial3D.new()
+	glow.albedo_color = Color(0.75, 1.0, 0.8, 0.55)
+	glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_gate.material_override = glow
+	_gate.position = Vector3(SimUnits.to_meters(town.gate_x), SimUnits.to_meters(town.room.floor_y) + 1.5, -0.6)
+	add_child(_gate)
+	_ui = CanvasLayer.new()
+	_ui.name = "TownUi"
+	_ui.layer = 5
+	add_child(_ui)
+	_prompt = Label.new()
+	_prompt.name = "Prompt"
+	_prompt.anchor_left = 0.5
+	_prompt.anchor_right = 0.5
+	_prompt.anchor_top = 1.0
+	_prompt.anchor_bottom = 1.0
+	_prompt.offset_left = -300.0
+	_prompt.offset_right = 300.0
+	_prompt.offset_top = -150.0
+	_prompt.offset_bottom = -120.0
+	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_prompt.add_theme_font_size_override("font_size", 22)
+	_prompt.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	_prompt.add_theme_constant_override("outline_size", 6)
+	_prompt.visible = false
+	_ui.add_child(_prompt)
+	_box = PanelContainer.new()
+	_box.name = "Dialogue"
+	_box.anchor_left = 0.5
+	_box.anchor_right = 0.5
+	_box.anchor_top = 1.0
+	_box.anchor_bottom = 1.0
+	_box.offset_left = -480.0
+	_box.offset_right = 480.0
+	_box.offset_top = -260.0
+	_box.offset_bottom = -110.0
+	_box.visible = false
+	_ui.add_child(_box)
+	var rows: VBoxContainer = VBoxContainer.new()
+	_box.add_child(rows)
+	_speaker = Label.new()
+	_speaker.name = "Speaker"
+	_speaker.add_theme_font_size_override("font_size", 22)
+	_speaker.add_theme_color_override("font_color", Color(1.0, 0.86, 0.45))
+	rows.add_child(_speaker)
+	_line = Label.new()
+	_line.name = "Line"
+	_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_line.custom_minimum_size = Vector2(920, 60)
+	_line.add_theme_font_size_override("font_size", 22)
+	rows.add_child(_line)
+	var hint: Label = Label.new()
+	hint.name = "Hint"
+	hint.text = "%s / Z  -  next" % KeyLabel.for_action(&"interact")
+	hint.add_theme_font_size_override("font_size", 16)
+	hint.add_theme_color_override("font_color", Color(0.75, 0.75, 0.8))
+	rows.add_child(hint)

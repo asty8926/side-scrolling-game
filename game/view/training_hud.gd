@@ -372,6 +372,9 @@ static func skill_text(skill: MoveData, fighter: SimFighter) -> String:
 
 ## Top-left room name for a SimSetup.
 static func room_title(setup: StringName) -> String:
+	if setup == &"town":
+		var town: TownData = load(SimSetup.TOWN) as TownData
+		return town.title if town != null else "Town"
 	var stage: int = SimSetup.STAGES.find(setup)
 	if stage < 0:
 		return "Training Room"
