@@ -9,14 +9,12 @@ extends RefCounted
 
 ## Frames kept. Windows and buffers must stay below this.
 const CAPACITY: int = 64
-## High bits of a frame's `_consumed` word (never button bits): the frame's
-## presses were carried in from a frame with other ↑ / ↓ held, and CTX_UP /
-## CTX_DOWN are the ↑ / ↓ held when they were made. Stored in the existing
-## word, so the snapshot format does not change.
-const CTX_SET: int = 1 << 62
-const CTX_UP: int = 1 << 61
-const CTX_DOWN: int = 1 << 60
-const _VERTICAL: int = InputFrame.UP | InputFrame.DOWN
+## High bit of a frame's `_consumed` word (never a button bit): the frame
+## was recorded on a frozen (hit-stop) tick. Frozen frames do not count
+## toward a buffer's age, so a press made during a pause stays buffered with
+## the ↑ / ↓ it was made with. Stored in the existing word, so the snapshot
+## format does not change.
+const FROZEN: int = 1 << 62
 
 var _held: PackedInt64Array = PackedInt64Array()
 var _pressed: PackedInt64Array = PackedInt64Array()
@@ -78,63 +76,33 @@ func double_tap(button: int, window_ticks: int) -> bool:
 
 
 ## True once if `button` was pressed within the last `buffer_ticks` ticks
-## (0 = this tick only) and that press was not consumed yet. Consumes it.
+## (0 = this tick only; frozen ticks do not count) and that press was not
+## consumed yet. Consumes it.
 func buffered_press(button: int, buffer_ticks: int) -> bool:
-	var ago: int = 0
-	while ago <= buffer_ticks and ago < _count:
-		var index: int = (_head - ago + CAPACITY) % CAPACITY
-		if (_pressed[index] & button) != 0 and (_consumed[index] & button) == 0:
-			_consumed[index] |= button
-			return true
-		ago += 1
-	return false
+	return buffered_press_holding(button, 0, buffer_ticks)
 
 
 ## Like buffered_press, but only a press made while `held` was also held
 ## counts (↑ + Z for ZZZ↑Z). Consumes it.
 func buffered_press_holding(button: int, held: int, buffer_ticks: int) -> bool:
 	var ago: int = 0
-	while ago <= buffer_ticks and ago < _count:
+	var age: int = 0  # live (not frozen) frames newer than the one looked at
+	while age <= buffer_ticks and ago < _count:
 		var index: int = (_head - ago + CAPACITY) % CAPACITY
-		if (_pressed[index] & button) != 0 and (_consumed[index] & button) == 0 and (_press_held(index) & held) == held:
+		if (_pressed[index] & button) != 0 and (_consumed[index] & button) == 0 and (_held[index] & held) == held:
 			_consumed[index] |= button
 			return true
+		if (_consumed[index] & FROZEN) == 0:
+			age += 1
 		ago += 1
 	return false
 
 
-## On a frozen (hit-stop) tick: moves the previous frame's unconsumed presses
-## of `buttons` into the newest frame, so a press made during a pause does not
-## age out of the buffer before play resumes (the Awakening freeze lasts 18
-## ticks). A press is moved, never copied, so it is still consumed once; a
-## button the newest frame already pressed stays where it is. A press keeps
-## the ↑ / ↓ held when it was made (↑ + Z stays ↑ + Z, Z stays Z): when that
-## differs from the newest frame, the frame records it (CTX_*). Only when the
-## newest frame has presses of its own in another context does nothing move.
-func carry_presses(buttons: int) -> void:
-	if _count < 2:
-		return
-	var previous: int = (_head - 1 + CAPACITY) % CAPACITY
-	var carry: int = _pressed[previous] & ~_consumed[previous] & buttons & ~_pressed[_head]
-	if carry == 0:
-		return
-	var context: int = _press_held(previous) & _VERTICAL
-	if context != (_press_held(_head) & _VERTICAL):
-		if (_pressed[_head] & buttons) != 0 or (_consumed[_head] & CTX_SET) != 0:
-			return  # one frame holds one ↑ / ↓ context for its presses
-		_consumed[_head] |= CTX_SET | (CTX_UP if (context & InputFrame.UP) != 0 else 0) | (CTX_DOWN if (context & InputFrame.DOWN) != 0 else 0)
-	_pressed[previous] &= ~carry
-	_pressed[_head] |= carry
-
-
-## What was held for the presses of frame `index`: its held buttons, with ↑ / ↓
-## replaced by the carried context when there is one.
-func _press_held(index: int) -> int:
-	var flags: int = _consumed[index]
-	if (flags & CTX_SET) == 0:
-		return _held[index]
-	var vertical: int = (InputFrame.UP if (flags & CTX_UP) != 0 else 0) | (InputFrame.DOWN if (flags & CTX_DOWN) != 0 else 0)
-	return (_held[index] & ~_VERTICAL) | vertical
+## Marks the newest frame as recorded on a frozen (hit-stop) tick: it does
+## not age buffered presses (the Awakening freeze lasts 18 ticks).
+func mark_frozen() -> void:
+	if _count > 0:
+		_consumed[_head] |= FROZEN
 
 
 ## Appends the state in a fixed order (oldest frame first) to `buf`.

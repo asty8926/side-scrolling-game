@@ -292,16 +292,49 @@ func test_an_early_attack_survives_an_up_down_change_during_the_freeze_and_start
 	assert_eq(starts, 1, "the buffered Z starts one attack after the freeze")
 
 
-func test_a_carried_press_keeps_its_up_context() -> void:
+func test_a_press_in_a_frozen_frame_keeps_its_up_context() -> void:
 	var up_z: InputHistory = InputHistory.new()
 	up_z.push(InputFrame.from_held(0, 0, InputFrame.UP | InputFrame.Z))
+	up_z.mark_frozen()
 	up_z.push(InputFrame.from_held(0, InputFrame.UP | InputFrame.Z, 0))  # ↑ let go while frozen
-	up_z.carry_presses(InputFrame.Z)
-	assert_true(up_z.buffered_press_holding(InputFrame.Z, InputFrame.UP, 0), "↑ + Z stays ↑ + Z")
+	up_z.mark_frozen()
+	up_z.push(InputFrame.new(0))
+	assert_true(up_z.buffered_press_holding(InputFrame.Z, InputFrame.UP, 1), "↑ + Z stays ↑ + Z")
 	var plain_z: InputHistory = InputHistory.new()
 	plain_z.push(InputFrame.from_held(0, 0, InputFrame.Z))
+	plain_z.mark_frozen()
 	plain_z.push(InputFrame.from_held(0, InputFrame.Z, InputFrame.UP))  # ↑ pressed while frozen
-	plain_z.carry_presses(InputFrame.Z)
-	assert_false(plain_z.buffered_press_holding(InputFrame.Z, InputFrame.UP, 0), "Z does not become ↑ + Z")
-	assert_true(plain_z.buffered_press(InputFrame.Z, 0), "but it is still fresh")
+	plain_z.mark_frozen()
+	plain_z.push(InputFrame.new(0))
+	assert_false(plain_z.buffered_press_holding(InputFrame.Z, InputFrame.UP, 1), "Z does not become ↑ + Z")
+	assert_true(plain_z.buffered_press(InputFrame.Z, 1), "but it is still fresh (one live tick old)")
 	assert_false(plain_z.buffered_press(InputFrame.Z, 8), "and consumed once")
+
+
+func test_frozen_frames_do_not_age_a_press() -> void:
+	var history: InputHistory = InputHistory.new()
+	history.push(InputFrame.from_held(0, 0, InputFrame.Z))
+	for _i: int in 20:
+		history.mark_frozen()
+		history.push(InputFrame.new(0))
+	history.push(InputFrame.new(0))
+	# 21 frozen frames (the press's own included), then two live ones: the
+	# press is two live ticks old.
+	assert_false(history.buffered_press(InputFrame.Z, 1), "frozen frames are skipped, live ones count")
+	assert_true(history.buffered_press(InputFrame.Z, 2))
+
+
+func test_an_early_attack_survives_a_new_press_in_another_context_during_the_freeze() -> void:
+	var world: SimWorld = _world()
+	var ranger: SimFighter = world.fighters[0]
+	ranger.awk_beads = 1
+	_awaken(world)
+	_step(world, InputFrame.Z)  # Z early in the freeze
+	_step(world, InputFrame.DOWN | InputFrame.X, InputFrame.Z)  # then ↓ + X
+	for _i: int in 40:
+		_step(world, InputFrame.DOWN, InputFrame.DOWN | InputFrame.X)
+		if ranger.move != SimFighter.NO_MOVE:
+			break
+	var move: MoveData = SimCombat.current_move(world, ranger)
+	assert_not_null(move, "an attack starts after the freeze")
+	assert_eq(move.id if move != null else &"", &"ranger_z1", "the Z made before ↓ + X is not dropped")
