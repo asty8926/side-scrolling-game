@@ -180,6 +180,7 @@ func replace_character(index: int, data: CharacterData) -> Array[String]:
 	# move set, so a move shifting into a removed move's slot never takes over.
 	var old_moves: MoveSet = characters[index].moveset
 	var new_moves: MoveSet = data.moveset
+	var old_drops: Array[PickupData] = characters[index].drops
 	characters[index] = data
 	for fighter: SimFighter in fighters:
 		if fighter.character != index:
@@ -204,13 +205,26 @@ func replace_character(index: int, data: CharacterData) -> Array[String]:
 		if projectile.move != SimFighter.NO_MOVE and SimCombat.projectile_data(self, projectile) != null:
 			alive.append(projectile)
 	projectiles = alive
-	# Pickups vanish when their drop slot no longer exists.
+	# Pickups follow their item by id into the new drop table, and vanish
+	# when it no longer has that item.
 	var kept: Array[SimPickup] = []
 	for pickup: SimPickup in pickups:
+		if pickup.character == index:
+			pickup.index = _same_drop(old_drops, data.drops, pickup.index)
 		if pickup_data(pickup) != null:
 			kept.append(pickup)
 	pickups = kept
 	return problems
+
+
+## Index in `new_drops` of the item at `index` in `old_drops`, by id, or -1.
+static func _same_drop(old_drops: Array[PickupData], new_drops: Array[PickupData], index: int) -> int:
+	if index < 0 or index >= old_drops.size() or old_drops[index] == null:
+		return -1
+	for i: int in new_drops.size():
+		if new_drops[i] != null and new_drops[i].id == old_drops[index].id:
+			return i
+	return -1
 
 
 ## Index in `new_moves` of the move at `move` in `old_moves`, by id, or NO_MOVE.
@@ -522,7 +536,7 @@ func pickup_data(pickup: SimPickup) -> PickupData:
 	return drops[pickup.index] if pickup.index >= 0 and pickup.index < drops.size() else null
 
 
-## Pickups age; the first living player (in fighter order) within reach
+## Pickups age; the first living player (HP above 0, in fighter order) within reach
 ## takes one and recovers HP or MP (`pickup` event).
 func _tick_pickups() -> void:
 	if pickups.is_empty():
@@ -532,7 +546,7 @@ func _tick_pickups() -> void:
 		pickup.ticks_left -= 1
 		var taker: SimFighter = null
 		for f: SimFighter in fighters:
-			if f.player != SimFighter.NO_PLAYER and not f.is_dead() and absi(f.x - pickup.x) <= PICKUP_REACH and absi(f.y - pickup.y) <= maxi(tier_height, 1000):
+			if f.player != SimFighter.NO_PLAYER and f.hp > 0 and not f.is_dead() and absi(f.x - pickup.x) <= PICKUP_REACH and absi(f.y - pickup.y) <= maxi(tier_height, 1000):
 				taker = f
 				break
 		var data: PickupData = pickup_data(pickup)
