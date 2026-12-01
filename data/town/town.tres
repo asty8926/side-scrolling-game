@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="TownData" load_steps=8 format=3 uid="uid://bqqc06q32jfas"]
+
+[ext_resource type="Script" uid="uid://dtcwwa7cl4bcs" path="res://game/town/town_data.gd" id="1_town"]
+[ext_resource type="Script" uid="uid://bg5x115tqxq8e" path="res://game/town/npc_data.gd" id="2_npc"]
+[ext_resource type="Resource" uid="uid://thuqvat1ug3h" path="res://data/rooms/town.tres" id="3_room"]
+
+[sub_resource type="Resource" id="Npc_elder"]
+script = ExtResource("2_npc")
+display_name = "Old Corrin"
+role = 3
+x = -7000
+color = Color(0.85, 0.8, 0.6, 1)
+lines = PackedStringArray("Ah, a ranger! The Phorus have been raiding the forest road again.", "Their King hides at the end of the path. Break the doors, clear each glade, and bring him down.", "The gate is east of the village. Come back any time.")
+
+[sub_resource type="Resource" id="Npc_merchant"]
+script = ExtResource("2_npc")
+display_name = "Pell"
+role = 0
+x = -2000
+color = Color(0.95, 0.65, 0.3, 1)
+lines = PackedStringArray("Food for the road? My stall opens soon.", "Mana potions? Not here, friend. Out there, your combos are your mana.")
+
+[sub_resource type="Resource" id="Npc_smith"]
+script = ExtResource("2_npc")
+display_name = "Brann"
+role = 1
+x = 2500
+color = Color(0.55, 0.55, 0.62, 1)
+lines = PackedStringArray("Hm. Good boots. A ranger kicks as much as she shoots, eh?", "Bring me Phoru claws and I'll have weapons for you once the forge is lit.")
+
+[sub_resource type="Resource" id="Npc_jeweler"]
+script = ExtResource("2_npc")
+display_name = "Lisette"
+role = 2
+x = 6500
+color = Color(0.75, 0.5, 0.9, 1)
+lines = PackedStringArray("Rings, charms, earrings... my cases are still empty, sadly.", "Come back after the dungeon. Rare stones turn up where Phorus nest.")
+
+[resource]
+script = ExtResource("1_town")
+title = "Hearth Village"
+room = ExtResource("3_room")
+npcs = Array[ExtResource("2_npc")]([SubResource("Npc_elder"), SubResource("Npc_merchant"), SubResource("Npc_smith"), SubResource("Npc_jeweler")])
+gate_x = 12000
+talk_range = 1200

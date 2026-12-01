@@ -37,9 +37,9 @@ sources:
 ## What our version must do (acceptance criteria)
 
 **Town**
-- [ ] One walkable town map (side-scrolling, platforms allowed), no combat, exits to the dungeon select / dungeon entrance.
-- [ ] 3-4 NPCs: merchant (consumables, but **no MP potions**), blacksmith (weapon/equipment shop), accessory shop, quest/story NPC.
-- [ ] Interact key (physical-position binding) opens dialogue when near an NPC; NPC name + role label above head; minimap icons by role.
+- [x] One walkable town map (side-scrolling, platforms allowed), no combat, exits to the dungeon select / dungeon entrance. (First version: no monsters; attacks still work.)
+- [ ] (placed and talking; shops not built) 3-4 NPCs: merchant (consumables, but **no MP potions**), blacksmith (weapon/equipment shop), accessory shop, quest/story NPC.
+- [ ] (all but minimap icons) Interact key (physical-position binding) opens dialogue when near an NPC; NPC name + role label above head; minimap icons by role.
 
 **Dialogue**
 - [ ] Dialogue = **node graph data** (nodes: line, choice, condition, action like `open_shop`, `give_item`, `set_flag`); stored as text so agents and diffs can read it; validated at load; hot-reloadable. Planned tool: [Dialogue Manager](https://github.com/nathanhoad/godot_dialogue_manager) (`.dialogue` text files + editor tab), see [ADR 0002](../decisions/0002-addons-and-tooling.md); re-check at M3 start.
@@ -50,6 +50,26 @@ sources:
 **Shops**
 - [ ] Shop = data (inventory list, prices, stock rules); buy/sell UI with keyboard navigation; currency counter.
 - [ ] Shops are Godot Resources (`.tres`) edited in the inspector (custom inspector if the item list gets clumsy), hot-reloadable.
+
+## First town (built)
+
+- Setup `town`: `data/rooms/town.tres` with the ranger alone. Its spawn is at the west end and it has one platform stack. It is reachable from the pause menu ("Town").
+- `data/town/town.tres` (`TownData`) holds the title "Hearth Village" [ours], four `NpcData` and the dungeon gate x. It is validated at load: 3-4 NPCs, each with a name and lines and standing inside the room; no monsters, door or barriers; the gate inside the room.
+  - Old Corrin, elder (story). He points to the Phoru King.
+  - Pell, merchant. "Mana potions? Not here, friend. Out there, your combos are your mana."
+  - Brann, blacksmith.
+  - Lisette, accessories.
+  - Names and lines are ours.
+- `TownView` (main.tscn) draws each NPC as a capsule with a name and role label, and the gate as a pale portal at the east end.
+  - Near an NPC (within 1.2 m), a prompt "[F]  Talk to …" appears. **Interact** is physical F, a new action listed in the pause menu.
+  - Interact or Z shows the next line. The sim waits while the box is open (`menu_paused`).
+  - Walking into the gate starts dungeon stage 1.
+- NPCs and dialogue are view and app data, never sim state: talking is single-player UI, and co-op towns are a later concern (doc 12).
+- Not built yet: shops and currency, the dialogue graph format (choices, conditions, actions), portraits and typewriter text, minimap icons, and a real town backdrop (it reuses the training hall).
+
+Evidence: `docs/evidence/town.png`.
+
+![Town](../evidence/town.png)
 
 ## Open questions
 

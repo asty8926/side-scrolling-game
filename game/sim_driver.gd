@@ -10,6 +10,8 @@ extends Node
 signal ticked(tick: int)
 ## Emitted after each sim tick with the input frames that tick consumed.
 signal stepped(frames: Array[InputFrame])
+## change_setup(next) could not switch; the current setup keeps running.
+signal setup_change_failed(next: StringName)
 
 ## Seed of the world created when this node enters the tree.
 @export var world_seed: int = 1
@@ -33,6 +35,9 @@ var menu_paused: bool = false:
 		menu_paused = value
 		if value:
 			_hold_view = true
+## Why the UI holds the sim (e.g. &"menu", &"talk"); menu_paused is true
+## while any reason is set, so one UI closing never resumes under another.
+var _pause_reasons: Dictionary[StringName, bool] = {}
 ## True from a pause until the next sim tick: views keep showing the last
 ## tick, so resuming between two ticks never drags them backward.
 var _hold_view: bool = false
@@ -117,6 +122,7 @@ func _reload_scene() -> void:
 	if err != OK:
 		carry = PackedInt64Array()  # the current room keeps running; drop the abandoned HP/MP
 		push_error("SimDriver.change_setup: could not reload the scene for '%s' (%s)" % [setup_override, error_string(err)])
+		setup_change_failed.emit(setup_override)
 
 
 ## Switches to another SimSetup (pause menu: training arena or the dungeon,
@@ -125,6 +131,7 @@ func change_setup(next: StringName) -> void:
 	if not SimSetup.has_setup(next):
 		carry = PackedInt64Array()
 		push_error("SimDriver.change_setup: unknown setup '%s'" % next)
+		setup_change_failed.emit(next)
 		return
 	setup_override = next
 	if reload_on_change and is_inside_tree():
@@ -133,6 +140,7 @@ func change_setup(next: StringName) -> void:
 	var created: SimWorld = SimSetup.create(next, world_seed)
 	if created == null:
 		carry = PackedInt64Array()
+		setup_change_failed.emit(next)
 		return
 	setup = next
 	world = created
@@ -146,6 +154,21 @@ static func view_fraction(driver: SimDriver) -> float:
 	if driver != null and (driver.menu_paused or driver.paused or driver._hold_view):
 		return 1.0
 	return Engine.get_physics_interpolation_fraction()
+
+
+## Sets or clears one UI pause reason; the sim runs again only when no reason
+## is left.
+func hold_pause(reason: StringName, on: bool) -> void:
+	if on:
+		_pause_reasons[reason] = true
+	else:
+		_pause_reasons.erase(reason)
+	menu_paused = not _pause_reasons.is_empty()
+
+
+## True while `reason` holds the sim paused (e.g. &"menu", &"talk").
+func is_paused_by(reason: StringName) -> bool:
+	return _pause_reasons.has(reason)
 
 
 ## Drops input pressed while paused (see InputSampler.discard_latches).

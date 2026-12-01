@@ -20,11 +20,15 @@ extends RefCounted
 ## - dungeon_3: data/rooms/dungeon_3.tres, the boss room: no barriers and no
 ##   door; the Phoru King (a placeholder boss) and two Phorus. Beating them
 ##   ends the dungeon.
-
-const SETUPS: Array[StringName] = [&"empty", &"test_room", &"training", &"arena", &"dungeon", &"dungeon_2", &"dungeon_3"]
+## - town: data/rooms/town.tres with the ranger only; NPCs, dialogue and the
+##   dungeon gate come from data/town/town.tres on the view side (TownView).
+const SETUPS: Array[StringName] = [&"empty", &"test_room", &"training", &"arena", &"dungeon", &"dungeon_2", &"dungeon_3", &"town"]
 ## Dungeon stages in order; clearing one loads the next (the last returns to the arena).
 const STAGES: Array[StringName] = [&"dungeon", &"dungeon_2", &"dungeon_3"]
 const TEST_ROOM: String = "res://data/rooms/test_room.tres"
+## The town (docs/systems/11): its room alone is the sim; NPCs and the gate are view data.
+const TOWN: String = "res://data/town/town.tres"
+const TOWN_ROOM: String = "res://data/rooms/town.tres"
 const DUNGEON_ROOM: String = "res://data/rooms/dungeon_1.tres"
 const DUNGEON_ROOM_2: String = "res://data/rooms/dungeon_2.tres"
 const PHORU_CHIEF: String = "res://data/characters/phoru_chief.tres"
@@ -64,6 +68,8 @@ static func create(setup: StringName, world_seed: int) -> SimWorld:
 			return _dungeon(world_seed, DUNGEON_ROOM_2)
 		&"dungeon_3":
 			return _dungeon(world_seed, DUNGEON_ROOM_3)
+		&"town":
+			return _test_room(world_seed, TOWN_ROOM)
 	push_error("SimSetup: unknown setup '%s'" % setup)
 	return null
 

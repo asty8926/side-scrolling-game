@@ -1,0 +1,211 @@
+extends GutTest
+## The first town (docs/systems/11): 4 NPCs with names and roles, talk with
+## the interact key (the sim pauses while talking), a dungeon gate at the
+## east end. NPCs and dialogue are view data.
+
+
+func after_each() -> void:
+	SimDriver.setup_override = &""  # the gate test changes setup
+	for action: StringName in [&"interact", &"attack_z", &"attack_x", &"up", &"down"]:
+		Input.action_release(action)  # parse_input_event presses stay held
+
+
+func _driver(setup: StringName = &"town") -> SimDriver:
+	var driver: SimDriver = SimDriver.new()
+	driver.setup = setup
+	driver.paused = true
+	driver.reload_on_change = false
+	add_child_autofree(driver)
+	return driver
+
+
+func _town_view(driver: SimDriver) -> TownView:
+	var view: TownView = TownView.new()
+	view.driver = driver
+	add_child_autofree(view)
+	return view
+
+
+func _press(action: StringName) -> void:
+	var event: InputEventAction = InputEventAction.new()
+	event.action = action
+	event.pressed = true
+	Input.parse_input_event(event)
+
+
+func test_the_town_data_is_valid() -> void:
+	var town: TownData = load(SimSetup.TOWN) as TownData
+	assert_eq(town.validate(), [] as Array[String])
+	assert_eq(town.npcs.size(), 4)
+	var roles: Array[int] = []
+	for npc: NpcData in town.npcs:
+		roles.append(npc.role)
+	assert_true(roles.has(NpcData.Role.MERCHANT) and roles.has(NpcData.Role.BLACKSMITH) and roles.has(NpcData.Role.ACCESSORIES) and roles.has(NpcData.Role.STORY))
+
+
+func test_bad_town_data_is_refused() -> void:
+	var town: TownData = (load(SimSetup.TOWN) as TownData).duplicate() as TownData
+	town.npcs = town.npcs.slice(0, 2)
+	assert_false(town.validate().is_empty(), "fewer than 3 NPCs")
+	town = (load(SimSetup.TOWN) as TownData).duplicate() as TownData
+	town.gate_x = town.room.right + 100
+	assert_false(town.validate().is_empty(), "gate outside")
+	var mute: NpcData = NpcData.new()
+	mute.display_name = "Mute"
+	assert_false(mute.validate().is_empty(), "no lines")
+
+
+func test_the_town_setup_is_peaceful() -> void:
+	var world: SimWorld = SimSetup.create(&"town", 1)
+	assert_not_null(world)
+	assert_eq(world.fighters.size(), 1, "just the ranger")
+	assert_eq(world.door_fighter(), null)
+	assert_eq(TrainingHud.room_title(&"town"), "Hearth Village")
+
+
+func test_talking_to_an_npc_pauses_and_walks_through_the_lines() -> void:
+	var driver: SimDriver = _driver()
+	var view: TownView = _town_view(driver)
+	await get_tree().process_frame
+	var town: TownData = view.town
+	var elder: NpcData = town.npcs[0]
+	driver.world.fighters[0].x = elder.x - 500
+	driver.step_once()
+	assert_string_contains(view.prompt_text(), elder.display_name)
+	view.interact()
+	assert_eq(view.talking_to(), elder)
+	assert_eq(view.shown_line(), elder.lines[0])
+	assert_true(driver.menu_paused, "the sim waits while talking")
+	for i: int in range(1, elder.lines.size()):
+		view.interact()
+		assert_eq(view.shown_line(), elder.lines[i])
+	view.interact()
+	assert_null(view.talking_to(), "closed after the last line")
+	assert_false(driver.menu_paused)
+
+
+func test_the_interact_key_opens_the_dialogue() -> void:
+	var driver: SimDriver = _driver()
+	var view: TownView = _town_view(driver)
+	await get_tree().process_frame
+	driver.world.fighters[0].x = view.town.npcs[1].x
+	driver.step_once()
+	_press(&"interact")
+	await get_tree().process_frame
+	assert_eq(view.talking_to(), view.town.npcs[1])
+
+
+func test_nobody_near_means_no_dialogue() -> void:
+	var driver: SimDriver = _driver()
+	var view: TownView = _town_view(driver)
+	await get_tree().process_frame
+	driver.world.fighters[0].x = view.town.room.spawn_x
+	driver.step_once()
+	view.interact()
+	assert_null(view.talking_to())
+	assert_eq(view.prompt_text(), "")
+
+
+func test_the_gate_leads_to_the_dungeon() -> void:
+	var driver: SimDriver = _driver()
+	var view: TownView = _town_view(driver)
+	await get_tree().process_frame
+	driver.world.fighters[0].x = view.town.gate_x
+	driver.step_once()
+	assert_eq(driver.setup, &"dungeon")
+
+
+func test_a_failed_gate_transition_can_be_retried_after_stepping_off() -> void:
+	var driver: SimDriver = _driver()
+	var view: TownView = _town_view(driver)
+	await get_tree().process_frame
+	var gate: int = view.town.gate_x
+	driver.world.fighters[0].x = gate
+	driver.step_once()
+	assert_false(view.gate_armed(), "the gate is used while the transition is pending")
+	driver.change_setup(&"town")  # back in town, as after a failed reload
+	driver.setup_change_failed.emit(&"dungeon")
+	driver.world.fighters[0].x = gate
+	driver.step_once()
+	assert_eq(driver.setup, &"town", "no retry while still standing on the gate")
+	driver.world.fighters[0].x = view.town.npcs[0].x
+	driver.step_once()
+	assert_true(view.gate_armed(), "stepping off re-arms the gate")
+	driver.world.fighters[0].x = gate
+	driver.step_once()
+	assert_eq(driver.setup, &"dungeon", "the second attempt goes through")
+
+
+func test_the_view_is_off_outside_the_town() -> void:
+	var driver: SimDriver = _driver(&"training")
+	var view: TownView = _town_view(driver)
+	await get_tree().process_frame
+	assert_null(view.town)
+	assert_eq(view.get_child_count(), 0)
+
+
+func test_the_pause_menu_and_a_talk_keep_their_own_pause() -> void:
+	var driver: SimDriver = _driver()
+	var view: TownView = _town_view(driver)
+	await get_tree().process_frame
+	var smith: NpcData = view.town.npcs[2]
+	driver.world.fighters[0].x = smith.x
+	driver.step_once()
+	view.interact()
+	driver.hold_pause(&"menu", true)
+	driver.hold_pause(&"menu", false)  # the menu opened and closed mid-talk
+	assert_true(driver.menu_paused, "the talk still holds the sim")
+	driver.hold_pause(&"menu", true)
+	for _i: int in smith.lines.size():
+		view.interact()
+	assert_null(view.talking_to())
+	assert_true(driver.menu_paused, "the open menu still holds the sim")
+	driver.hold_pause(&"menu", false)
+	assert_false(driver.menu_paused)
+
+
+func test_the_z_that_closes_a_talk_does_not_kick() -> void:
+	var driver: SimDriver = _driver()
+	var view: TownView = _town_view(driver)
+	await get_tree().process_frame
+	var smith: NpcData = view.town.npcs[2]
+	driver.world.fighters[0].x = smith.x
+	driver.step_once()
+	view.interact()
+	for _i: int in smith.lines.size():
+		_press(&"attack_z")
+		await get_tree().process_frame
+	assert_null(view.talking_to())
+	driver.step_once()
+	assert_eq(driver.world.fighters[0].move, SimFighter.NO_MOVE, "no kick on resume")
+
+
+func test_the_hint_names_the_bound_keys() -> void:
+	var driver: SimDriver = _driver()
+	var view: TownView = _town_view(driver)
+	await get_tree().process_frame
+	var hint: Label = view.find_child("Hint", true, false) as Label
+	assert_string_contains(hint.text, KeyLabel.for_action(&"attack_z"))
+	assert_string_contains(hint.text, KeyLabel.for_action(&"interact"))
+
+
+func test_the_interact_key_does_nothing_under_the_pause_menu() -> void:
+	var driver: SimDriver = _driver()
+	var view: TownView = _town_view(driver)
+	await get_tree().process_frame
+	var smith: NpcData = view.town.npcs[2]
+	driver.world.fighters[0].x = smith.x
+	driver.step_once()
+	view.interact()
+	var line: String = view.shown_line()
+	driver.hold_pause(&"menu", true)
+	for _i: int in smith.lines.size() + 1:
+		_press(&"interact")
+		await get_tree().process_frame
+		Input.action_release(&"interact")
+	assert_eq(view.talking_to(), smith, "the talk stays open under the menu")
+	assert_eq(view.shown_line(), line, "and does not advance")
+	driver.hold_pause(&"menu", false)
+	_press(&"interact")
+	await get_tree().process_frame
+	assert_ne(view.shown_line(), line, "with the menu closed the key advances the talk again")
