@@ -173,6 +173,25 @@ func test_a_save_from_another_version_is_backed_up_before_it_is_replaced() -> vo
 
 
 func test_the_results_screen_says_when_the_ed_was_not_saved() -> void:
+
+
+func test_a_save_with_bad_fields_is_backed_up_before_it_is_replaced() -> void:
+	var config: ConfigFile = ConfigFile.new()
+	config.set_value("save", "version", SaveGame.VERSION)
+	config.set_value("dungeon", "clears", "lots")
+	config.save(PATH)
+	var save: SaveGame = SaveGame.load_from(PATH)
+	assert_true(save.rejected)
+	save.record_clear(1, 300 * 60)
+	assert_eq(save.save_to(PATH), OK)
+	var kept: ConfigFile = ConfigFile.new()
+	assert_eq(kept.load(PATH + ".bak"), OK, "the original values stay available for repair")
+	var clears: String = kept.get_value("dungeon", "clears", "")
+	assert_eq(clears, "lots")
+	assert_false(SaveGame.load_from(PATH).rejected)
+
+
+func test_the_results_screen_says_when_the_clear_was_not_saved() -> void:
 	assert_eq(DirAccess.make_dir_absolute(ProjectSettings.globalize_path(PATH + ".tmp")), OK)
 	var screen: ResultsScreen = ResultsScreen.new()
 	screen.save_path = PATH
@@ -195,3 +214,6 @@ func test_a_purchase_that_cannot_be_saved_is_not_bought() -> void:
 	assert_eq(shop.save.ed, 500, "the wallet is restored")
 	assert_false(shop.save.items.has(&"apple"))
 	assert_eq(SaveGame.load_from(PATH).ed, 500)
+
+
+	assert_string_contains((screen.find_child("Best", true, false) as Label).text, "NOT SAVED")

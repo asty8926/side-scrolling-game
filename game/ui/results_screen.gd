@@ -47,7 +47,10 @@ func show_run(run: DungeonRun) -> void:
 		var saved: bool = save.save_to(save_path) == OK
 		if not saved:
 			push_warning("ResultsScreen: cannot write %s" % save_path)
-		var best: Label = _label(("NEW BEST!  " if new_best else "Best  ") + save.best_text() + "   (clears: %d)" % save.clears, 22, Color(1.0, 0.86, 0.38) if new_best else Color(0.85, 0.85, 0.9))
+		var best_text: String = ("NEW BEST!  " if new_best else "Best  ") + save.best_text() + "   (clears: %d)" % save.clears
+		if not saved:
+			best_text += "  -  NOT SAVED (could not write the save file)"
+		var best: Label = _label(best_text, 22, (Color(1.0, 0.86, 0.38) if new_best else Color(0.85, 0.85, 0.9)) if saved else Color(1.0, 0.45, 0.4))
 		best.name = "Best"
 		_rows.add_child(best)
 		var earned_text: String = "+%d ED   (wallet %d)" % [SaveGame.CLEAR_ED[overall], save.ed] if saved else "+%d ED  -  NOT SAVED (could not write the save file)" % SaveGame.CLEAR_ED[overall]
