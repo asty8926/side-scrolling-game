@@ -15,6 +15,11 @@ enum Kind { PLATFORM, MONSTER, BARRIER, DOOR, SPAWN }
 	set(value):
 		width_sub = value
 		queue_redraw()
+## Thickness in sub-units (platforms only), kept so Save does not reset it.
+@export_range(50, 2000, 50, "suffix:sub") var thickness_sub: int = 300:
+	set(value):
+		thickness_sub = value
+		queue_redraw()
 ## The monster's data (monsters only).
 @export var character: CharacterData:
 	set(value):
@@ -27,7 +32,7 @@ func _draw() -> void:
 	match kind:
 		Kind.PLATFORM:
 			var w: float = width_sub * px
-			draw_rect(Rect2(-w / 2.0, 0.0, w, 30.0 * px * 10.0), Color(0.75, 0.55, 0.3))
+			draw_rect(Rect2(-w / 2.0, 0.0, w, thickness_sub * px), Color(0.75, 0.55, 0.3))
 		Kind.MONSTER:
 			draw_circle(Vector2(0.0, -40.0), 40.0, Color(0.9, 0.3, 0.3))
 			_label(String(character.id) if character != null else "?", Vector2(-40.0, -90.0))
