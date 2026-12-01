@@ -155,6 +155,32 @@ func test_the_arrow_pierces_one_enemy_and_stops_on_the_second() -> void:
 	assert_true(world.projectiles.is_empty())
 
 
+func test_two_enemies_in_one_sweep_are_both_hit() -> void:
+	# Both boxes end at the arrow's start: inside its first sweep (which
+	# reaches back half the arrow's width), outside the second. The lower id
+	# is hit first; the other must take the pierce in the same sweep.
+	var world: SimWorld = _world_with_mp(200)
+	var first: SimFighter = world.fighters[1]
+	var second: SimFighter = SimSetup.add_dummy_at(world, first.x)
+	_step(world, A)
+	while world.projectiles.is_empty():
+		_step(world)
+	var arrow: SimProjectile = world.projectiles[0]
+	var shot_x: int = arrow.x
+	for f: SimFighter in [first, second] as Array[SimFighter]:
+		var hurt: HurtboxData = world.characters[f.character].hurtbox
+		f.x = shot_x - arrow.dir * (hurt.width / 2) - hurt.offset_x * f.facing
+	world.events.clear()
+	for _i: int in 2:
+		SimCombat.step_projectiles(world)  # sweeps only, no separation in between
+	var hit: Array[int] = []
+	for event: SimEvent in world.events:
+		if event.type == &"hit":
+			hit.append(event.target)
+	assert_eq(hit, [first.id, second.id] as Array[int])
+	assert_true(world.projectiles.is_empty(), "pierce 1: spent after two")
+
+
 func test_a_plain_arrow_still_stops_on_the_first_enemy() -> void:
 	var world: SimWorld = _world_with_mp(0)
 	var first: SimFighter = world.fighters[1]
