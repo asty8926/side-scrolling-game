@@ -20,6 +20,9 @@ enum Kind { PLATFORM, MONSTER, BARRIER, DOOR, SPAWN }
 	set(value):
 		thickness_sub = value
 		queue_redraw()
+## The door's data (door handles only). Load copies the room's door here; a
+## duplicated or new door handle needs one set in the inspector.
+@export var door: DoorData
 ## The monster's data (monsters only).
 @export var character: CharacterData:
 	set(value):

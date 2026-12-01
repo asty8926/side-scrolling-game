@@ -134,3 +134,34 @@ func test_picking_another_layout_needs_a_new_load() -> void:
 	assert_false(editor.apply_to_layout().is_empty())
 	editor.load_layout()
 	assert_eq(editor.apply_to_layout(), [] as Array[String])
+
+
+func test_invalid_movement_is_refused_before_anything_changes() -> void:
+	var editor: RoomEditor = _editor()
+	var handles: int = editor.get_child_count()
+	var broken: MovementParams = editor.movement.duplicate() as MovementParams
+	broken.gravity = 0
+	editor.movement = broken
+	editor.load_layout()
+	assert_push_error("movement params are invalid")
+	assert_eq(editor.get_child_count(), handles, "Load keeps the handles")
+	assert_false(editor.apply_to_layout().is_empty(), "Save refuses too")
+
+
+func test_the_door_handle_carries_the_room_door() -> void:
+	var editor: RoomEditor = _editor()
+	var door: DoorData = editor.layout.door
+	assert_eq(_of(editor, RoomEditorHandle.Kind.DOOR)[0].door, door)
+	assert_eq(editor.apply_to_layout(), [] as Array[String])
+	assert_eq(editor.layout.door, door)
+
+
+func test_a_new_door_handle_without_data_is_a_problem() -> void:
+	var editor: RoomEditor = _editor()
+	var handle: RoomEditorHandle = _of(editor, RoomEditorHandle.Kind.DOOR)[0]
+	handle.door = null
+	assert_false(editor.apply_to_layout().is_empty(), "a door handle needs its DoorData")
+	var large: DoorData = load("res://data/doors/door_large.tres") as DoorData
+	handle.door = large
+	assert_eq(editor.apply_to_layout(), [] as Array[String])
+	assert_eq(editor.layout.door, large, "Save applies the handle's door")
