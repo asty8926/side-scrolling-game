@@ -24,17 +24,23 @@ const LETTERS: Array[String] = ["SS", "S", "A", "B", "C", "D"]
 
 func validate() -> Array[String]:
 	var problems: Array[String] = []
-	for pair: Array in [["combo", combo, false], ["technique", technique, false], ["hits_taken", hits_taken, true], ["seconds", seconds, true]]:
-		var bars: PackedInt32Array = pair[1]
-		if bars.size() != LETTERS.size() - 1:
-			problems.append("%s needs %d bars (SS..C)" % [pair[0], LETTERS.size() - 1])
-			continue
-		for i: int in range(1, bars.size()):
-			var rising: bool = pair[2]
-			if (rising and bars[i] < bars[i - 1]) or (not rising and bars[i] > bars[i - 1]):
-				problems.append("%s bars must get easier from SS to C" % pair[0])
-				break
+	_check_bars(problems, "combo", combo, false)
+	_check_bars(problems, "technique", technique, false)
+	_check_bars(problems, "hits_taken", hits_taken, true)
+	_check_bars(problems, "seconds", seconds, true)
 	return problems
+
+
+## Adds a problem when `bars` has the wrong size or does not get easier from
+## SS to C (`rising`: lower-is-better categories have rising bars).
+static func _check_bars(problems: Array[String], label: String, bars: PackedInt32Array, rising: bool) -> void:
+	if bars.size() != LETTERS.size() - 1:
+		problems.append("%s needs %d bars (SS..C)" % [label, LETTERS.size() - 1])
+		return
+	for i: int in range(1, bars.size()):
+		if (rising and bars[i] < bars[i - 1]) or (not rising and bars[i] > bars[i - 1]):
+			problems.append("%s bars must get easier from SS to C" % label)
+			return
 
 
 ## Letter index (0 = SS .. 5 = D) where a higher value is better.
