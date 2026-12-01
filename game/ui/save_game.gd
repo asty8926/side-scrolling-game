@@ -79,38 +79,56 @@ func save_to(path: String = PATH) -> Error:
 	config.set_value("dungeon", "clears", clears)
 	config.set_value("dungeon", "best_rank", best_rank)
 	config.set_value("dungeon", "best_ticks", best_ticks)
+	# Staged writes go to <path>.new and only a verified save is ever kept as
+	# <path>.tmp, so load_from()'s .tmp fallback never shows an interrupted
+	# first write as saved.
+	var staged: String = path + ".new"
 	var temp: String = path + ".tmp"
 	if not FileAccess.file_exists(path) and FileAccess.file_exists(temp):
 		# The last save only survives in the temporary file (see load_from):
-		# promote it first, so staging the new write cannot truncate it.
+		# promote it first, so it is the primary file again.
 		var promoted: Error = DirAccess.rename_absolute(temp, path)
 		if promoted != OK:
 			push_warning("SaveGame: could not restore %s from %s (error %d); nothing written" % [path, temp, promoted])
 			return promoted
-	var error: Error = config.save(temp)
+	var error: Error = config.save(staged)
 	if error == OK:
-		var check: SaveGame = SaveGame.load_from(temp)
+		var check: SaveGame = SaveGame.load_from(staged)
 		if check.clears != clears or check.best_rank != best_rank or check.best_ticks != best_ticks:
 			error = ERR_FILE_CORRUPT
 	if error != OK:
 		push_warning("SaveGame: could not save %s (error %d); the previous save is kept" % [path, error])
-		if FileAccess.file_exists(temp):
-			DirAccess.remove_absolute(temp)
+		if FileAccess.file_exists(staged):
+			DirAccess.remove_absolute(staged)
 		return error
 	if FileAccess.file_exists(path) and not is_current_save(path):
 		# An unreadable, other-version or partly invalid save is never
-		# overwritten without a copy: keep it as <path>.bak for repair.
-		var backup: Error = DirAccess.copy_absolute(path, path + ".bak")
+		# overwritten without a copy: keep it as the next free <path>.bak[.N]
+		# for repair (by hand; nothing restores it automatically).
+		var backup: Error = DirAccess.copy_absolute(path, backup_path(path))
 		if backup != OK:
 			push_warning("SaveGame: cannot back up %s (error %d); nothing written" % [path, backup])
-			DirAccess.remove_absolute(temp)
+			DirAccess.remove_absolute(staged)
 			return backup
-	error = DirAccess.rename_absolute(temp, path)
+	error = DirAccess.rename_absolute(staged, path)
 	if error != OK:
-		# Keep the verified temporary file: if the rename removed the old save
-		# first, load_from() reads this one instead, so nothing is lost.
-		push_warning("SaveGame: could not replace %s (error %d); the new save stays in %s" % [path, error, temp])
+		# Keep the verified save as <path>.tmp: if the rename removed the old
+		# save first, load_from() reads this one instead, so nothing is lost.
+		var kept: Error = DirAccess.rename_absolute(staged, temp)
+		push_warning("SaveGame: could not replace %s (error %d); the new save %s" % [path, error, "stays in " + temp if kept == OK else "is lost, the previous one is kept"])
 	return error
+
+
+## Where the next backup of `path` goes: <path>.bak, then .bak.2 ... .bak.9
+## (the last one is reused once all exist), so a backup never replaces an
+## earlier one until nine are kept.
+static func backup_path(path: String) -> String:
+	var candidate: String = path + ".bak"
+	for n: int in range(2, 10):
+		if not FileAccess.file_exists(candidate):
+			return candidate
+		candidate = "%s.bak.%d" % [path, n]
+	return candidate
 
 
 ## Counts a finished run. Returns true when the rank or the time is a new best.

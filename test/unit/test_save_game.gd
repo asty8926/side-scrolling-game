@@ -8,7 +8,10 @@ const PATH: String = "user://test_save_game.cfg"
 func after_each() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH + ".tmp"))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH + ".new"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH + ".bak"))
+	for n: int in range(2, 10):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("%s.bak.%d" % [PATH, n]))
 
 
 func test_a_missing_file_is_a_fresh_save() -> void:
@@ -78,8 +81,8 @@ func test_a_failed_write_keeps_the_previous_save() -> void:
 	save.record_clear(1, 300 * 60)
 	assert_eq(save.save_to(PATH), OK)
 	assert_false(FileAccess.file_exists(PATH + ".tmp"), "the temporary file is renamed away")
-	# A directory where the temporary file goes makes the next write fail.
-	assert_eq(DirAccess.make_dir_absolute(ProjectSettings.globalize_path(PATH + ".tmp")), OK)
+	# A directory where the staged file goes makes the next write fail.
+	assert_eq(DirAccess.make_dir_absolute(ProjectSettings.globalize_path(PATH + ".new")), OK)
 	save.record_clear(0, 200 * 60)
 	assert_ne(save.save_to(PATH), OK, "the failure is reported")
 	var kept: SaveGame = SaveGame.load_from(PATH)
@@ -157,9 +160,33 @@ func test_a_save_with_bad_fields_is_backed_up_before_it_is_replaced() -> void:
 
 
 func test_the_results_screen_says_when_the_clear_was_not_saved() -> void:
-	assert_eq(DirAccess.make_dir_absolute(ProjectSettings.globalize_path(PATH + ".tmp")), OK)
+	assert_eq(DirAccess.make_dir_absolute(ProjectSettings.globalize_path(PATH + ".new")), OK)
 	var screen: ResultsScreen = ResultsScreen.new()
 	screen.save_path = PATH
 	add_child_autofree(screen)
 	screen.show_run(DungeonRun.new())
 	assert_string_contains((screen.find_child("Best", true, false) as Label).text, "NOT SAVED")
+
+
+func test_an_interrupted_first_write_is_not_shown_as_saved() -> void:
+	var staged: ConfigFile = ConfigFile.new()
+	staged.set_value("save", "version", SaveGame.VERSION)
+	staged.set_value("dungeon", "clears", 5)
+	staged.save(PATH + ".new")  # staged, never verified or renamed
+	assert_eq(SaveGame.load_from(PATH).clears, 0, "only a verified .tmp is a fallback")
+
+
+func test_backups_never_replace_an_earlier_one() -> void:
+	for clears: int in [11, 22]:
+		var config: ConfigFile = ConfigFile.new()
+		config.set_value("save", "version", 99)
+		config.set_value("dungeon", "clears", clears)
+		config.save(PATH)
+		assert_eq(SaveGame.new().save_to(PATH), OK)
+	var first: ConfigFile = ConfigFile.new()
+	assert_eq(first.load(PATH + ".bak"), OK)
+	var second: ConfigFile = ConfigFile.new()
+	assert_eq(second.load(PATH + ".bak.2"), OK)
+	var a: int = first.get_value("dungeon", "clears", 0)
+	var b: int = second.get_value("dungeon", "clears", 0)
+	assert_eq([a, b], [11, 22])
