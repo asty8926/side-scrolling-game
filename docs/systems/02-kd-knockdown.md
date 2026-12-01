@@ -97,8 +97,8 @@ KD is what turns mashing into a puzzle: the player must spend the gauge wisely a
 - [x] Knocked-down state: target falls (faster if airborne, `down_fall_gravity`), lies down for `down_ticks`, gets up for `getup_ticks` (invulnerable), then keeps `getup_invuln_ticks` of invulnerability. Recovery attack on getup: later.
 - [x] Damage taken while down is `down_damage_pct` (50) of normal, with no hitstun or KD. PvE "reduced damage while on the ground" per wiki; exact value unknown.
 - [x] KD decays toward 0 by `kd_recovery_per_tick` once out of hitstun (**our assumption**; 0 turns it off).
-- [ ] **Super Armor** flag per frame on moves; super-armored targets take damage but no hitstun, no KD.
-- [ ] **Stoic threshold** per monster type in data (hits, super-armor duration, push-back knockdown radius).
+- [x] **Super Armor** on moves (`MoveData.super_armor`, the whole move rather than per frame [ours]): super-armored targets take damage but no hitstun, no KD, no pushback, and keep playing the move. The view draws a red outline.
+- [x] **Stoic threshold** per monster type in data (`CharacterData.stoic_hits` + `stoic_move`): when a grounded monster's combo count reaches it, hitstun and KD clear and the break-out move starts (super armor and a KNOCKDOWN push around it); the count starts over. Hits under super armor do not count. Ours counts hits in one combo instead of a time window [ours].
 - [x] Unit tests (`test/replay/test_kd_knockdown.gd`): (a) 18 hits of 7 fit, the 19th crosses the cap and the 20th (landing at 133) knocks down; (b) launch extends cap and fades; (d) knockdown hit always KDs; plus down/get-up timings, half damage while down, airborne knockdown, invulnerable get-up. (c) reset: no base-Rena move uses it yet.
 - [ ] Mana Break: **later milestone** (M2+), needed mainly when monsters can juggle the player.
 

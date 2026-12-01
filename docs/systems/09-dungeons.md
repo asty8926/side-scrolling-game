@@ -148,9 +148,21 @@ Evidence: `docs/evidence/dungeon-door-barrier.png` (a closed barrier), `dungeon-
 | Phoru King | placeholder boss: HP 30000, attack 520, hurtbox 1200 × 1700, walk 26, aggro 20000, the Chief's slam (cooldown 80). Drawn 1.9× and gold. [ours] |
 | Banner | "BOSS  -  monsters left: n"; HUD title "Dungeon  -  Boss" |
 
-Pause menu: **Dungeon: boss room** jumps straight there. Real boss moves (several attacks, super armor, stoic threshold) come next.
+Pause menu: **Dungeon: boss room** jumps straight there.
 
-Evidence: `docs/evidence/dungeon-boss-room.png`.
+### The Phoru King's kit (built)
+
+Elsword bosses read through a few named moves (Banthus: Swing, Jumping Slash, Power Smash; ElWiki Tree of El), Super Armor (a red outline) and a Stoic Threshold (ElWiki). The King has three moves; all values are [ours]:
+
+| Move | When | Frames (startup / active / recovery) | Hit |
+|---|---|---|---|
+| Slam | player within 1500 sub | 36 / 7 / 34 | 100%, kd 40, pushback 450, camera shake |
+| Charge | player 1500 to 9000 sub away | 30 / 30 / 40, rushes 4200 sub | 80%, knockdown, pushback 600 |
+| Roar | the 12th hit of one combo (stoic threshold) | 8 / 6 / 30, 3600 sub wide around it | 30%, knockdown, pushback 1200, camera shake |
+
+All three have Super Armor: hits deal damage but do not flinch it or stop the move, and the view draws a red outline. Between attacks it flinches normally, so the player combos it after a whiff, until the Roar breaks the combo.
+
+Evidence: `docs/evidence/dungeon-boss-room.png`, `docs/evidence/boss-super-armor.png` (the red outline during the slam).
 
 ## Open questions
 

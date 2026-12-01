@@ -1,0 +1,86 @@
+[gd_resource type="Resource" script_class="MoveSet" load_steps=9 format=3 uid="uid://jujgcrvtbap2"]
+
+[ext_resource type="Script" uid="uid://du5h0ty03rudi" path="res://game/sim/move_data.gd" id="1_move"]
+[ext_resource type="Script" uid="uid://cnyj8ycuh8wsn" path="res://game/sim/hitbox_data.gd" id="2_hit"]
+[ext_resource type="Script" uid="uid://cw2xu5p1cr50c" path="res://game/sim/move_set.gd" id="3_set"]
+
+[sub_resource type="Resource" id="hit_slam"]
+script = ExtResource("2_hit")
+offset_x = 700
+offset_y = 0
+width = 1600
+height = 1200
+from_tick = 36
+to_tick = 42
+
+[sub_resource type="Resource" id="move_slam"]
+script = ExtResource("1_move")
+id = &"phoru_king_slam"
+button = 0
+start = 1
+startup = 36
+active = 7
+recovery = 34
+hitboxes = Array[ExtResource("2_hit")]([SubResource("hit_slam")])
+damage_percent = 100
+hitstun_ticks = 30
+kd = 40
+pushback = 450
+camera_shake = true
+super_armor = true
+
+[sub_resource type="Resource" id="hit_charge"]
+script = ExtResource("2_hit")
+offset_x = 500
+offset_y = 0
+width = 1100
+height = 1400
+from_tick = 30
+to_tick = 59
+
+[sub_resource type="Resource" id="move_charge"]
+script = ExtResource("1_move")
+id = &"phoru_king_charge"
+button = 1
+start = 1
+startup = 30
+active = 30
+recovery = 40
+hitboxes = Array[ExtResource("2_hit")]([SubResource("hit_charge")])
+damage_percent = 80
+hitstun_ticks = 30
+kd = 0
+hit_type = 1
+pushback = 600
+super_armor = true
+root_motion = PackedInt32Array(0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,140,140,140,140,140,140,140,140,140,140,140,140,140,140,140,140,140,140,140,140,140,140,140,140,140,140,140,140,140,140)
+
+[sub_resource type="Resource" id="hit_roar"]
+script = ExtResource("2_hit")
+offset_x = 0
+offset_y = 0
+width = 3600
+height = 1800
+from_tick = 8
+to_tick = 13
+
+[sub_resource type="Resource" id="move_roar"]
+script = ExtResource("1_move")
+id = &"phoru_king_roar"
+button = 0
+start = 0
+startup = 8
+active = 6
+recovery = 30
+hitboxes = Array[ExtResource("2_hit")]([SubResource("hit_roar")])
+damage_percent = 30
+hitstun_ticks = 30
+kd = 0
+hit_type = 1
+pushback = 1200
+camera_shake = true
+super_armor = true
+
+[resource]
+script = ExtResource("3_set")
+moves = Array[ExtResource("1_move")]([SubResource("move_slam"), SubResource("move_charge"), SubResource("move_roar")])

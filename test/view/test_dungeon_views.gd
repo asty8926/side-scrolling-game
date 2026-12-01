@@ -268,6 +268,28 @@ func test_the_chief_view_is_bigger_and_red() -> void:
 	assert_eq(chief.body_color, FighterSpawner.MONSTER_COLORS[&"phoru_chief"])
 
 
+func test_the_king_shows_a_red_outline_during_super_armor() -> void:
+	var driver: SimDriver = _driver(&"dungeon_3")
+	var spawner: FighterSpawner = FighterSpawner.new()
+	spawner.driver = driver
+	add_child_autofree(spawner)
+	await get_tree().process_frame
+	var world: SimWorld = driver.world
+	var king: MonsterView = null
+	var king_fighter: SimFighter = null
+	for view: FighterView in spawner.views():
+		var f: SimFighter = world.fighters[view.fighter_index]
+		if world.characters[f.character].id == &"phoru_king":
+			king = view as MonsterView
+			king_fighter = f
+	driver.step_once()
+	assert_false(king.is_shown_armored())
+	world.fighters[0].x = king_fighter.x - 1000
+	driver.step_once()
+	driver.step_once()
+	assert_true(king.is_shown_armored(), "red outline while slamming")
+
+
 func test_a_failed_stage_change_drops_the_carried_hp_and_mp() -> void:
 	var driver: SimDriver = _driver(&"dungeon")
 	driver.world.fighters[0].hp = 1234

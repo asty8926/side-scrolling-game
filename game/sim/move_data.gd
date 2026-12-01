@@ -97,6 +97,10 @@ enum Start {
 ## MP the attacker gains per hit of this move (-1 = the character's
 ## mp_on_hit). # est
 @export_range(-1, 100, 1, "suffix:MP") var mp_gain: int = -1
+## Super Armor for the whole move (ElWiki: "resistance to hitstun/flinching
+## and knockdown"): hits still deal damage, but cause no hitstun, KD,
+## knockdown or pushback, and do not stop the move. Bosses' attacks. # ours
+@export var super_armor: bool = false
 
 @export_group("String")
 ## Moves this one can cancel into (next nodes of the string). A candidate

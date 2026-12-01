@@ -9,6 +9,8 @@ extends RefCounted
 ## `ai_aggro_range` and farther than `ai_stop_range`; when it is within
 ## `ai_attack_range` on about the same height and the cooldown is over,
 ## press the attack move's button (its long startup is the telegraph).
+## With `ai_far_move`, a player farther than the attack range but within
+## `ai_far_range` gets that move instead (a boss's charge).
 
 
 ## Buttons `f` holds this tick (an InputFrame bitmask), and its cooldown tick.
@@ -36,6 +38,10 @@ static func think(world: SimWorld, f: SimFighter) -> int:
 		var moveset: MoveSet = data.moveset
 		f.ai_ticks = data.ai_cooldown_ticks
 		return SimCombat.button_of(moveset.moves[moveset.index_of(data.ai_attack_move)])
+	if data.ai_far_move != &"" and distance <= data.ai_far_range and absi(target.y - f.y) < height and f.ai_ticks == 0:
+		var far_moves: MoveSet = data.moveset
+		f.ai_ticks = data.ai_cooldown_ticks
+		return SimCombat.button_of(far_moves.moves[far_moves.index_of(data.ai_far_move)])
 	if distance > data.ai_stop_range:
 		return InputFrame.RIGHT if dir == SimFighter.RIGHT else InputFrame.LEFT
 	return 0

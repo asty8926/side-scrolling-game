@@ -1,0 +1,166 @@
+extends GutTest
+## The Phoru King's boss kit (docs/systems/02-kd-knockdown.md, 09-dungeons.md):
+## Super Armor attacks, a charge at range, and a Stoic Threshold break-out.
+
+
+func _arena(king_x: int) -> Array:
+	var world: SimWorld = SimSetup.create(&"test_room", 1)
+	var king: SimFighter = SimSetup.add_monster_at(world, SimSetup.PHORU_KING, king_x)
+	return [world, king]
+
+
+func _move_id(world: SimWorld, f: SimFighter) -> StringName:
+	var move: MoveData = SimCombat.current_move(world, f)
+	return move.id if move != null else &""
+
+
+func _idle(world: SimWorld, ticks: int, events: Array[StringName] = []) -> void:
+	for _i: int in ticks:
+		world.step([InputFrame.from_held(0, 0, 0)] as Array[InputFrame])
+		for event: SimEvent in world.events:
+			events.append(event.type)
+
+
+func _jab(world: SimWorld) -> MoveData:
+	return world.characters[0].moveset.moves[0]
+
+
+func test_the_king_data_is_valid_and_its_attacks_have_super_armor() -> void:
+	var king: CharacterData = load(SimSetup.PHORU_KING) as CharacterData
+	assert_eq(king.validate(), [] as Array[String])
+	for id: StringName in [&"phoru_king_slam", &"phoru_king_charge", &"phoru_king_roar"]:
+		assert_true(king.moveset.moves[king.moveset.index_of(id)].super_armor, id)
+	assert_eq(king.stoic_hits, 12)
+
+
+func test_close_up_the_king_slams_and_from_afar_it_charges() -> void:
+	var setup: Array = _arena(0)
+	var world: SimWorld = setup[0]
+	var king: SimFighter = setup[1]
+	var ranger: SimFighter = world.fighters[0]
+	ranger.x = king.x - 1000
+	_idle(world, 2)
+	assert_eq(_move_id(world, king), &"phoru_king_slam", "in reach: the slam")
+	setup = _arena(0)
+	world = setup[0]
+	king = setup[1]
+	world.fighters[0].x = king.x - 6000
+	var start_x: int = king.x
+	_idle(world, 2)
+	assert_eq(_move_id(world, king), &"phoru_king_charge", "out of reach: the charge")
+	_idle(world, 58)
+	assert_lt(king.x, start_x - 3000, "it rushes forward")
+
+
+func test_super_armor_takes_damage_but_does_not_flinch() -> void:
+	var setup: Array = _arena(0)
+	var world: SimWorld = setup[0]
+	var king: SimFighter = setup[1]
+	world.fighters[0].x = king.x - 1000
+	_idle(world, 2)
+	assert_eq(_move_id(world, king), &"phoru_king_slam")
+	var tick_before: int = king.move_tick
+	var hp: int = king.hp
+	var x: int = king.x
+	SimCombat._take_hit(world, SimFighter.RIGHT, king, _jab(world), 500)
+	assert_eq(king.hp, hp - 500, "damage lands")
+	assert_eq(_move_id(world, king), &"phoru_king_slam", "the slam goes on")
+	assert_eq(king.move_tick, tick_before)
+	assert_eq(king.hitstun, 0)
+	assert_eq(king.kd, 0)
+	assert_eq(king.x, x, "no pushback")
+	assert_eq(king.combo, 0, "armored hits are not a combo")
+	SimCombat._take_hit(world, SimFighter.RIGHT, king, _jab(world), 500)
+	assert_eq(king.combo, 0)
+
+
+func test_super_armor_is_not_carried_by_a_dash_kick() -> void:
+	var setup: Array = _arena(0)
+	var world: SimWorld = setup[0]
+	var king: SimFighter = setup[1]
+	var ranger: SimFighter = world.fighters[0]
+	ranger.x = king.x - 1000
+	_idle(world, 2)
+	assert_eq(_move_id(world, king), &"phoru_king_slam")
+	var moves: MoveSet = world.characters[0].moveset
+	ranger.move = moves.index_of(&"ranger_dash_z")
+	ranger.move_tick = 8
+	ranger.hit_keys.append(king.id)
+	var x: int = king.x
+	SimCombat._carry(world, ranger, 300)
+	assert_eq(king.x, x, "armored: not dragged along")
+
+
+func test_out_of_its_attacks_the_king_flinches() -> void:
+	var setup: Array = _arena(0)
+	var world: SimWorld = setup[0]
+	var king: SimFighter = setup[1]
+	SimCombat._take_hit(world, SimFighter.RIGHT, king, _jab(world), 100)
+	assert_gt(king.hitstun, 0)
+
+
+func test_the_stoic_threshold_breaks_out_and_knocks_the_player_down() -> void:
+	var setup: Array = _arena(0)
+	var world: SimWorld = setup[0]
+	var king: SimFighter = setup[1]
+	var ranger: SimFighter = world.fighters[0]
+	ranger.x = king.x - 1000
+	var data: CharacterData = world.characters[king.character]
+	for i: int in data.stoic_hits - 1:
+		SimCombat._take_hit(world, SimFighter.RIGHT, king, _jab(world), 10)
+	assert_eq(king.combo, data.stoic_hits - 1)
+	assert_gt(king.hitstun, 0, "still flinching one hit short")
+	SimCombat._take_hit(world, SimFighter.RIGHT, king, _jab(world), 10)
+	assert_eq(_move_id(world, king), &"phoru_king_roar", "the threshold hit starts the roar")
+	assert_eq(king.hitstun, 0)
+	assert_eq(king.combo, 0, "the count starts over")
+	var events: Array[StringName] = []
+	for event: SimEvent in world.events:
+		events.append(event.type)
+	assert_true(events.has(&"stoic"))
+	var knocked: bool = false
+	for _i: int in 20:
+		world.step([InputFrame.from_held(0, 0, 0)] as Array[InputFrame])
+		for event: SimEvent in world.events:
+			knocked = knocked or (event.type == &"knockdown" and event.actor == ranger.id)
+	assert_true(knocked or ranger.is_down(), "the roar knocks the player down")
+
+
+func test_far_move_and_stoic_settings_are_validated() -> void:
+	var king: CharacterData = (load(SimSetup.PHORU_KING) as CharacterData).duplicate() as CharacterData
+	king.ai_far_move = &"phoru_king_slam"
+	assert_false(king.validate().is_empty(), "same button as the attack move")
+	king = (load(SimSetup.PHORU_KING) as CharacterData).duplicate() as CharacterData
+	var moves: MoveSet = king.moveset.duplicate() as MoveSet
+	var twin: MoveData = moves.moves[moves.index_of(king.ai_far_move)].duplicate() as MoveData
+	twin.id = &"phoru_king_twin"
+	var list: Array[MoveData] = moves.moves.duplicate()
+	list.insert(0, twin)
+	moves.moves = list
+	king.moveset = moves
+	assert_false(king.validate().is_empty(), "another NEUTRAL move on the far move's button")
+	king = (load(SimSetup.PHORU_KING) as CharacterData).duplicate() as CharacterData
+	king.ai_far_range = king.ai_attack_range
+	assert_false(king.validate().is_empty(), "far range inside the attack range")
+	king = (load(SimSetup.PHORU_KING) as CharacterData).duplicate() as CharacterData
+	king.stoic_move = &"nope"
+	assert_false(king.validate().is_empty(), "missing stoic move")
+
+
+func test_a_boss_fight_is_deterministic() -> void:
+	var a: Array = _arena(0)
+	var b: Array = _arena(0)
+	var wa: SimWorld = a[0]
+	var wb: SimWorld = b[0]
+	wa.fighters[0].x = -3000
+	wb.fighters[0].x = -3000
+	var previous: int = 0
+	for i: int in 600:
+		var now: int = InputFrame.Z if i % 4 == 0 else (InputFrame.RIGHT if i % 9 < 3 else 0)
+		wa.step([InputFrame.from_held(0, previous, now)] as Array[InputFrame])
+		wb.step([InputFrame.from_held(0, previous, now)] as Array[InputFrame])
+		previous = now
+		if wa.state_hash() != wb.state_hash():
+			fail_test("diverged at tick %d" % i)
+			return
+	pass_test("600 ticks in lockstep")
