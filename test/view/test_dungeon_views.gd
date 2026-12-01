@@ -288,3 +288,13 @@ func test_the_king_shows_a_red_outline_during_super_armor() -> void:
 	driver.step_once()
 	driver.step_once()
 	assert_true(king.is_shown_armored(), "red outline while slamming")
+
+
+func test_a_failed_stage_change_drops_the_carried_hp_and_mp() -> void:
+	var driver: SimDriver = _driver(&"dungeon")
+	driver.world.fighters[0].hp = 1234
+	driver.advance_stage(&"no_such_stage")
+	assert_push_error_count(1)
+	assert_eq(SimDriver.carry.size(), 0, "nothing is carried after a failed change")
+	driver.change_setup(&"arena")
+	assert_eq(driver.world.fighters[0].hp, driver.world.characters[driver.world.fighters[0].character].max_hp, "the arena starts at full HP")
