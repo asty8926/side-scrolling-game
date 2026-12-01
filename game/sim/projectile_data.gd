@@ -58,6 +58,8 @@ func validate(first_active: int, last_active: int) -> Array[String]:
 		problems.append("max_hits must be >= 1, and a multi-hit projectile needs rehit_ticks >= 1")
 	if aura_ticks < 0 or (aura_ticks > 0 and (aura_width <= 0 or aura_height <= 0 or aura_period < 1)):
 		problems.append("an aura needs aura_width, aura_height and aura_period > 0")
+	if aura_hp_pct < 0 or aura_hp_pct > 100 or aura_mp_pct < 0 or aura_mp_pct > 100:
+		problems.append("aura_hp_pct and aura_mp_pct must be in [0, 100]")
 	if pierce < 0 or (pierce > 0 and is_multi_hit()):
 		problems.append("pierce must be >= 0 and only on a single-hit projectile")
 	if speed <= 0 or lifetime_ticks < 1 or width <= 0 or height <= 0:
