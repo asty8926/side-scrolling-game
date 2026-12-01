@@ -269,7 +269,39 @@ func test_an_early_attack_survives_walking_input_during_the_freeze() -> void:
 
 
 func test_negative_awakening_rates_are_refused() -> void:
-	for field: String in ["awk_charge_dealt", "awk_charge_taken", "awk_damage_pct", "awk_freeze_ticks"]:
+	for field: String in ["awk_charge_dealt", "awk_charge_taken", "awk_damage_pct", "awk_freeze_ticks", "nf_awaken_excess_mp"]:
 		var data: CharacterData = (load(SimSetup.RANGER) as CharacterData).duplicate() as CharacterData
 		data.set(field, -1)
 		assert_string_contains("; ".join(data.validate()), field)
+
+
+func test_an_early_attack_survives_an_up_down_change_during_the_freeze_and_starts_once() -> void:
+	var world: SimWorld = _world()
+	var ranger: SimFighter = world.fighters[0]
+	ranger.awk_beads = 1
+	_awaken(world)
+	_step(world, InputFrame.Z)  # early in the freeze
+	_step(world, InputFrame.DOWN, InputFrame.Z)  # then hold ↓ for the rest
+	var starts: int = 0
+	var was_idle: bool = true
+	for _i: int in 40:
+		_step(world, InputFrame.DOWN, InputFrame.DOWN)
+		if ranger.move != SimFighter.NO_MOVE and was_idle:
+			starts += 1
+		was_idle = ranger.move == SimFighter.NO_MOVE
+	assert_eq(starts, 1, "the buffered Z starts one attack after the freeze")
+
+
+func test_a_carried_press_keeps_its_up_context() -> void:
+	var up_z: InputHistory = InputHistory.new()
+	up_z.push(InputFrame.from_held(0, 0, InputFrame.UP | InputFrame.Z))
+	up_z.push(InputFrame.from_held(0, InputFrame.UP | InputFrame.Z, 0))  # ↑ let go while frozen
+	up_z.carry_presses(InputFrame.Z)
+	assert_true(up_z.buffered_press_holding(InputFrame.Z, InputFrame.UP, 0), "↑ + Z stays ↑ + Z")
+	var plain_z: InputHistory = InputHistory.new()
+	plain_z.push(InputFrame.from_held(0, 0, InputFrame.Z))
+	plain_z.push(InputFrame.from_held(0, InputFrame.Z, InputFrame.UP))  # ↑ pressed while frozen
+	plain_z.carry_presses(InputFrame.Z)
+	assert_false(plain_z.buffered_press_holding(InputFrame.Z, InputFrame.UP, 0), "Z does not become ↑ + Z")
+	assert_true(plain_z.buffered_press(InputFrame.Z, 0), "but it is still fresh")
+	assert_false(plain_z.buffered_press(InputFrame.Z, 8), "and consumed once")
