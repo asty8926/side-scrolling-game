@@ -115,10 +115,10 @@ Skill key 3 (physical **D**). Rena backflips and summons a tornado that drifts s
 | Invincible | through the cast (`MoveData.invincible_to` = 17) | [doc] ElWiki |
 | Frames (startup/active/recovery) | 16/2/26, backflip 70 sub/tick for 10 ticks | [ours] |
 | Tornado | 1.4 m wide, 2.6 m tall, 10 sub/tick forward, 2.5 s life | [ours] |
-| Re-hit gap | 18 ticks per target | [ours] |
+| Re-hit gap | 18 ticks between pulses, one shared timer: each pulse hits every overlapping fighter | [ours] |
 
 New sim pieces:
-- `ProjectileData.max_hits` and `rehit_ticks`. A multi-hit projectile passes through its targets and hits every overlapping fighter each time its re-hit timer runs out. It is spent after `max_hits`.
+- `ProjectileData.max_hits` and `rehit_ticks`. A multi-hit projectile passes through its targets and hits every overlapping fighter each time its re-hit timer runs out. The timer belongs to the projectile, not to each target, so a fighter that walks in mid-gap waits for the next pulse. It is spent after `max_hits`.
 - `SimProjectile` stores `hits` and `rehit_left`, so **snapshot v18** stores them too. The recorded replay fixture was migrated (version bytes only) and both fixtures were re-baked.
 - `MoveData.invincible_to`: the move's start sets invulnerability through that tick.
 - ProjectileView draws a spinning, translucent green funnel with two rings.

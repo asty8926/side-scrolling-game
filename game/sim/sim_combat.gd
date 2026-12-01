@@ -809,7 +809,8 @@ static func step_projectiles(world: SimWorld) -> void:
 				projectile.rehit_left -= 1
 			elif _projectile_hit_all(world, projectile, shot, from_x):
 				projectile.hits += 1
-				projectile.rehit_left = shot.rehit_ticks
+				# The next hit lands exactly rehit_ticks steps later (this step counts).
+				projectile.rehit_left = shot.rehit_ticks - 1
 				spent = projectile.hits >= shot.max_hits
 		else:
 			var hit_id: int = _projectile_hit(world, projectile, shot, from_x, projectile.last_hit)
