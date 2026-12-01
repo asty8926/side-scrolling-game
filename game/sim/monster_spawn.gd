@@ -1,3 +1,4 @@
+@tool
 class_name MonsterSpawn
 extends Resource
 ## One monster placed in a dungeon room (RoomLayout.monsters): which monster
