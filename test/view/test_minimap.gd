@@ -71,3 +71,18 @@ func test_map_positions_span_the_room() -> void:
 	var room: RoomLayout = driver.world.room
 	assert_eq(map.to_map(room.left, room.floor_y), Vector2(0.0, Minimap.MAP_SIZE.y))
 	assert_eq(map.to_map(room.right, room.top), Vector2(Minimap.MAP_SIZE.x, 0.0))
+
+
+func test_markers_follow_the_entity_height() -> void:
+	var driver: SimDriver = _driver(&"dungeon")
+	var map: Minimap = _map(driver)
+	await get_tree().process_frame
+	var player: SimFighter = driver.world.fighters[0]
+	player.y = driver.world.room.floor_y + 1500
+	var found: bool = false
+	for marker: Array in map.markers():
+		if marker[0] == &"player":
+			var y: int = marker[2]
+			assert_eq(y, player.y, "a player on a platform is drawn on the platform")
+			found = true
+	assert_true(found)
