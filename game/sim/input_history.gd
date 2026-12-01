@@ -100,13 +100,14 @@ func buffered_press_holding(button: int, held: int, buffer_ticks: int) -> bool:
 ## age out of the buffer before play resumes (the Awakening freeze lasts 18
 ## ticks). A press is moved, never copied, so it is still consumed once; a
 ## button the newest frame already pressed stays where it is. Nothing moves
-## when the held directions changed (a press keeps its own ↑ / ↓ context).
+## when held ↑ / ↓ changed: a press keeps its own ↑ / ↓ context (↑ + Z must
+## not turn into Z). ← / → may change freely (walking does not pick the move).
 func carry_presses(buttons: int) -> void:
 	if _count < 2:
 		return
 	var previous: int = (_head - 1 + CAPACITY) % CAPACITY
-	var directions: int = InputFrame.LEFT | InputFrame.RIGHT | InputFrame.UP | InputFrame.DOWN
-	if (_held[previous] & directions) != (_held[_head] & directions):
+	var vertical: int = InputFrame.UP | InputFrame.DOWN
+	if (_held[previous] & vertical) != (_held[_head] & vertical):
 		return  # ↑ + Z and the like keep the directions held at their press
 	var carry: int = _pressed[previous] & ~_consumed[previous] & buttons & ~_pressed[_head]
 	if carry == 0:
