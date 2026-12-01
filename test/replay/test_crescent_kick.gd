@@ -91,3 +91,17 @@ func _cast_more(world: SimWorld, ticks: int, events: Array[SimEvent]) -> void:
 	for _i: int in ticks:
 		world.step([InputFrame.from_held(0, 0, 0)] as Array[InputFrame])
 		events.append_array(world.events)
+
+
+func test_the_crescent_is_an_open_arc_facing_forward() -> void:
+	for dir: int in [1, -1]:
+		var arc: ArrayMesh = ProjectileView.crescent_mesh(1.0, 1.0, dir)
+		var vertices: PackedVector3Array = arc.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var top: float = -INF
+		var bottom: float = INF
+		for v: Vector3 in vertices:
+			assert_true(v.x * float(dir) >= -0.0001, "nothing behind the kick: the ring is open")
+			top = maxf(top, v.y)
+			bottom = minf(bottom, v.y)
+		assert_almost_eq(top, 1.0, 0.0001)
+		assert_almost_eq(bottom, -1.0, 0.0001)
