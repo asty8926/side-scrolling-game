@@ -144,3 +144,15 @@ func test_a_run_lasts_across_stages_and_restarts_on_a_fresh_entry() -> void:
 	driver.step_once()
 	assert_null(DungeonRun.active, "leaving the dungeon ends it")
 	SimDriver.setup_override = &""
+
+
+func test_clear_payouts_are_data_and_validated() -> void:
+	var rules: RankRules = load("res://data/rank/dungeon_rank.tres") as RankRules
+	assert_eq(rules.validate().size(), 0, "the shipped rules are valid")
+	assert_eq(rules.clear_ed.size(), RankRules.LETTERS.size(), "one payout per letter, D included")
+	assert_gt(rules.clear_payout(0), rules.clear_payout(5), "SS pays more than D")
+	var bad: RankRules = RankRules.new()
+	bad.clear_ed = PackedInt32Array([100, -1, 0, 0, 0, 0])
+	assert_gt(bad.validate().size(), 0, "a negative payout is rejected")
+	bad.clear_ed = PackedInt32Array([100])
+	assert_gt(bad.validate().size(), 0, "a short payout table is rejected")

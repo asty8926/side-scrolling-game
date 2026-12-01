@@ -22,10 +22,6 @@ var ed: int = 0
 ## Items bought: item id -> count (>= 1).
 var items: Dictionary[StringName, int] = {}
 
-## ED for a clear, by overall rank index (SS..D) [ours]. Elsword drops ED
-## from monsters; until drops carry ED, the results screen pays it.
-const CLEAR_ED: Array[int] = [1500, 1200, 1000, 800, 600, 400]
-
 
 ## Set by load_from when a field was invalid and replaced by its default.
 var rejected: bool = false
@@ -158,11 +154,11 @@ static func backup_path(path: String) -> String:
 	return candidate
 
 
-## Counts a finished run and pays its ED. Returns true when the rank or the
-## time is a new best.
-func record_clear(rank: int, ticks: int) -> bool:
+## Counts a finished run and adds `payout` ED (RankRules.clear_payout).
+## Returns true when the rank or the time is a new best.
+func record_clear(rank: int, ticks: int, payout: int = 0) -> bool:
 	clears += 1
-	ed += CLEAR_ED[clampi(rank, 0, CLEAR_ED.size() - 1)]
+	ed += maxi(0, payout)
 	var better: bool = false
 	if best_rank < 0 or rank < best_rank:
 		best_rank = rank

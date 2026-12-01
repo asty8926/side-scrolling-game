@@ -9,3 +9,4 @@ technique = PackedInt32Array(300, 220, 150, 90, 40)
 hits_taken = PackedInt32Array(0, 3, 6, 10, 15)
 seconds = PackedInt32Array(150, 210, 270, 360, 480)
 worst_cap = 2
+clear_ed = PackedInt32Array(1500, 1200, 1000, 800, 600, 400)

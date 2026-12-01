@@ -125,8 +125,11 @@ func test_a_failed_write_after_a_recovery_keeps_the_recovered_save() -> void:
 
 func test_ed_and_items_round_trip_and_clears_pay_ed() -> void:
 	var save: SaveGame = SaveGame.new()
-	save.record_clear(2, 600 * 60)
-	assert_eq(save.ed, SaveGame.CLEAR_ED[2], "a clear pays ED by rank")
+	var rules: RankRules = load("res://data/rank/dungeon_rank.tres") as RankRules
+	var payout: int = rules.clear_payout(2)
+	assert_gt(payout, 0, "an A clear pays ED")
+	save.record_clear(2, 600 * 60, payout)
+	assert_eq(save.ed, payout, "a clear pays ED by rank")
 	var apple: ItemData = ItemData.new()
 	apple.id = &"apple"
 	apple.display_name = "Apple"
@@ -135,7 +138,7 @@ func test_ed_and_items_round_trip_and_clears_pay_ed() -> void:
 	assert_true(save.buy(apple))
 	assert_eq(save.save_to(PATH), OK)
 	var loaded: SaveGame = SaveGame.load_from(PATH)
-	assert_eq(loaded.ed, SaveGame.CLEAR_ED[2] - 100)
+	assert_eq(loaded.ed, payout - 100)
 	assert_eq(loaded.items[&"apple"], 2)
 	loaded.ed = 10
 	assert_false(loaded.buy(apple), "not enough ED")

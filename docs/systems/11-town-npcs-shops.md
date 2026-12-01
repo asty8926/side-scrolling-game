@@ -114,7 +114,7 @@ Evidence: `docs/evidence/town.png`.
 ## First shop (built)
 
 - Currency: **ED** (Elsword's currency name). The save keeps `wallet/ed` and an `items` section (id -> count), validated at load like the rest.
-- Until monsters drop ED, each clear pays ED by overall rank: SS 1500, S 1200, A 1000, B 800, C 600, D 400 [ours]. The results screen shows "+N ED (wallet M)".
+- Until monsters drop ED, each clear pays ED by overall rank: SS 1500, S 1200, A 1000, B 800, C 600, D 400 [ours] (`clear_ed` in data/rank/dungeon_rank.tres). The results screen shows "+N ED (wallet M)".
 - `ItemData` (id, name, kind, price, description) and `ShopData` (title, items) are `.tres` in `data/shops/<id>.tres`. Validation: a title, at least one item, unique ids, prices >= 1, and no MP potions (`mana_potion` ids) unless the shop allows them.
 - Dialogue opens a shop with the action `open_shop` and the shop id as arg; the graph validator checks that the shop exists and is valid. The shop opens when the talk ends.
 - Pell's Provisions (`data/shops/pell.tres`) [ours]: Apple 50, Baked Bread 120, Roast Meat 300, Antidote 80. Items are only kept for now; using them comes with the inventory.
