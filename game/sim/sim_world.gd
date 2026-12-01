@@ -337,10 +337,6 @@ func step(inputs: Array[InputFrame]) -> void:
 			frozen = true
 			break
 	if frozen:
-		# Presses made during the pause stay fresh until it ends: frozen
-		# frames do not count toward the buffer's age.
-		for history: InputHistory in histories:
-			history.mark_frozen()
 		# Record dash / reverse / recovery-cancel input during the pause so a
 		# `>` or `<<` pressed on a frozen tick still takes effect. Position
 		# and move ticks stay frozen.
@@ -371,6 +367,11 @@ func step(inputs: Array[InputFrame]) -> void:
 			SimMovement.apply_dash_intent(self, fighter, history, attacking, pressed, dir, window)
 			if fighter.hitstop > 0:
 				fighter.hitstop -= 1
+		# Presses made during the pause stay fresh until it ends: frozen
+		# frames do not count toward the buffer's age (after the dash reads
+		# above, since marking may fold this frame into the previous one).
+		for history: InputHistory in histories:
+			history.mark_frozen()
 		tick += 1
 		return
 	# The exit timer counts from the tick after the break (combat below may
