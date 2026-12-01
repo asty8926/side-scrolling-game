@@ -84,3 +84,14 @@ func test_a_failed_write_keeps_the_previous_save() -> void:
 	var kept: SaveGame = SaveGame.load_from(PATH)
 	assert_eq(kept.clears, 1, "the previous save is intact")
 	assert_eq(kept.best_rank, 1)
+
+
+func test_a_replacement_that_lost_the_old_file_still_loads_the_new_save() -> void:
+	# What a failed Windows rename can leave: no save.cfg, a verified .tmp.
+	var save: SaveGame = SaveGame.new()
+	save.record_clear(0, 200 * 60)
+	assert_eq(save.save_to(PATH), OK)
+	assert_eq(DirAccess.rename_absolute(PATH, PATH + ".tmp"), OK)
+	var loaded: SaveGame = SaveGame.load_from(PATH)
+	assert_eq(loaded.clears, 1, "progress comes from the temporary file")
+	assert_eq(loaded.best_rank, 0)
