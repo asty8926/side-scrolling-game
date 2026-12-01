@@ -11,6 +11,7 @@ var _hp_label: Label
 var _mp_fill: ColorRect
 var _mana_break_fill: ColorRect
 var _nf_label: Label
+var _awk_label: Label
 var _mp_label: Label
 var _ko_label: Label
 ## One label per skill key in use: "SkillLabel" (A), "SkillLabel2" (S), ...
@@ -134,6 +135,15 @@ func _build() -> void:
 	_nf_label.add_theme_font_size_override("font_size", 14)
 	_nf_label.add_theme_color_override("font_color", Color(0.55, 1.0, 0.55))
 	panel.add_child(_nf_label)
+	# Awakening beads and charge, or the time left (docs/systems/06).
+	_awk_label = Label.new()
+	_awk_label.name = "AwkLabel"
+	_awk_label.position = Vector2(140, 4)
+	_awk_label.size = Vector2(170, 22)
+	_awk_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_awk_label.add_theme_font_size_override("font_size", 14)
+	_awk_label.add_theme_color_override("font_color", Color(1.0, 0.75, 0.35))
+	panel.add_child(_awk_label)
 	_skill_panel = panel
 	for slot: int in SimFighter.SKILL_SLOTS:
 		var label: Label = Label.new()
@@ -220,6 +230,8 @@ func _refresh() -> void:
 	_mp_fill.size = Vector2(300.0 * clampf(float(fighter.mp_points()) / float(maxi(max_mp, 1)), 0.0, 1.0), 10.0)
 	_mana_break_fill.size = Vector2(300.0 * clampf(float(fighter.mana_break) / float(maxi(max_mp * SimFighter.MP_UNIT, 1)), 0.0, 1.0), 10.0)
 	_nf_label.text = nf_text(fighter.nf, _nf_max(driver.world, fighter))
+	if fighter.character >= 0 and fighter.character < driver.world.characters.size():
+		_awk_label.text = awk_text(fighter, driver.world.characters[fighter.character])
 	_mp_label.text = "MP  %d / %d" % [fighter.mp_points(), max_mp]
 	_refresh_skill(driver.world, fighter)
 	_ko_label.visible = fighter.is_dead()
@@ -233,6 +245,19 @@ func _refresh() -> void:
 		_combo_label.visible = true
 	else:
 		_combo_label.visible = false
+
+
+## "AWAKENED x3  27 s" while awakened, else "◆◆◇  40%" (beads, then the
+## charge toward the next one); "" for characters that cannot awaken.
+static func awk_text(f: SimFighter, data: CharacterData) -> String:
+	if data.awk_max_beads <= 0:
+		return ""
+	if f.is_awakened():
+		return "AWAKENED x%d  %d s" % [f.awk_stacks, ceili(f.awk_ticks / 60.0)]
+	var beads: String = "◆".repeat(f.awk_beads) + "◇".repeat(maxi(0, data.awk_max_beads - f.awk_beads))
+	if f.awk_beads >= data.awk_max_beads:
+		return beads + "  Ctrl!"
+	return "%s  %d%%" % [beads, f.awk_charge * 100 / data.awk_charge_per_bead]
 
 
 ## "NF  ●●○○○" (filled orbs first); "" for characters without NF.

@@ -40,7 +40,7 @@ Named explicitly as Rena's Awakening-related system he wants (https://elwiki.net
 - [ ] (partly: arrow MP gain only) While NF ≥ 1: passive buffs from a per-NF table in data (start with arrow MP gain ↑, arrow MP cost ↓, move speed ↑; skip elemental/crit until those stats exist).
 - [x] Last command of a string with ≥2 commands consumes 1 NF on hit and spawns a non-flinching AoE explosion that ignores defense (damage % in data). No consumption on whiff.
 - [ ] Skills consume NF by tier (1/2/3) for a bonus blast.
-- [ ] Awakening hook: +5 NF, excess → MP; 3-bead awakening locks NF at 5 (no consumption) for the duration.
+- [x] Awakening hook: +5 NF, excess → MP; 3-bead awakening locks NF at 5 (no consumption) for the duration.
 - [ ] (gain counting and consumption on hit done; awakening lock waits for awakening) Unit tests for gain counting, consumption on hit only, awakening lock.
 
 ## First version (built)
@@ -61,7 +61,7 @@ How it works in the sim (`SimCombat._nature_force`, called for melee and arrow h
 
 Deviations, to revisit:
 - The explosion is folded into the finisher's hit instead of being a separate non-flinching area hit that ignores defense.
-- Not built yet: the arrow MP cost discount (our commands cost no MP), crit, elemental resistance and move speed buffs, skill NF tiers, and the awakening hook (awakening is not in the sim yet).
+- Not built yet: the arrow MP cost discount (our commands cost no MP), crit, elemental resistance and move speed buffs, and skill NF tiers. The awakening hook is built (doc 06).
 
 Evidence: `docs/evidence/natures-force.png`.
 

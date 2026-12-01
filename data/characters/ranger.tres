@@ -18,5 +18,6 @@ respawn_ticks = 180
 max_mp = 300
 mana_break_rate = 4
 nf_max = 5
+awk_max_beads = 3
 hurtbox = SubResource("hurtbox")
 moveset = ExtResource("3_moves")

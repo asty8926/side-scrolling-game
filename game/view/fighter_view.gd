@@ -38,6 +38,8 @@ var _body_radius: float = 0.0
 ## Capsule height in meters (both rounded ends included).
 var _body_length: float = 0.0
 var _down_state: int = SimFighter.STANDING
+## Awakening mode: a steady golden glow (docs/systems/06).
+var awakened: bool = false
 var _invulnerable: bool = false
 var _blink_time: float = 0.0
 
@@ -100,6 +102,7 @@ func _read_state(snap: bool) -> void:
 	_current = position_now
 	_facing = fighter.facing
 	_down_state = fighter.down_state
+	awakened = fighter.is_awakened()
 	_invulnerable = fighter.is_invulnerable()
 	_show_hitboxes(fighter)
 	if _readout != null:
@@ -271,9 +274,10 @@ func _update_feel(delta: float) -> void:
 		_flinch = maxf(0.0, _flinch - delta * 9.0)
 	if _body_material != null:
 		_body_material.albedo_color = body_color.lerp(Color(1.0, 0.92, 0.78), _flash)
-		_body_material.emission_enabled = _flash > 0.04
-		_body_material.emission = Color(1.0, 0.82, 0.5) * _flash
-		_body_material.emission_energy_multiplier = 1.6 * _flash
+		var glow: float = maxf(_flash, 0.35 if awakened else 0.0)
+		_body_material.emission_enabled = glow > 0.04
+		_body_material.emission = Color(1.0, 0.82, 0.5) * glow
+		_body_material.emission_energy_multiplier = 1.6 * glow
 	# Knockdown: fall onto the back quickly, stand up over the get-up.
 	var target_tilt: float = 1.0 if _down_state == SimFighter.DOWN_FALLING or _down_state == SimFighter.DOWN_LYING else 0.0
 	var tilt_speed: float = 9.0 if target_tilt > _tilt else 3.0

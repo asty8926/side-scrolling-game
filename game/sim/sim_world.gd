@@ -13,7 +13,7 @@ extends RefCounted
 
 ## Snapshot header. Bump SNAPSHOT_VERSION whenever the field list changes.
 const SNAPSHOT_MAGIC: int = 0x57534D53  # "SMSW"
-const SNAPSHOT_VERSION: int = 22
+const SNAPSHOT_VERSION: int = 23
 ## Players a world accepts input from (party of up to 4).
 const MAX_PLAYERS: int = 4
 ## Most fighters (players + dummies/mobs) a world and its snapshot hold.
@@ -193,6 +193,8 @@ func replace_character(index: int, data: CharacterData) -> Array[String]:
 		fighter.mp = mini(fighter.mp, data.max_mp * SimFighter.MP_UNIT)
 		# Nature's Force never exceeds the new capacity (0 turns it off).
 		fighter.nf = mini(fighter.nf, data.nf_max)
+		# Stored beads never exceed the new awakening cap (0 when it is off).
+		fighter.awk_beads = mini(fighter.awk_beads, data.awk_max_beads)
 		# A Mana Break charge never exceeds the MP it would spend.
 		fighter.mana_break = mini(fighter.mana_break, fighter.mp)
 		if fighter.move != SimFighter.NO_MOVE:
@@ -365,6 +367,11 @@ func step(inputs: Array[InputFrame]) -> void:
 			SimMovement.apply_dash_intent(self, fighter, history, attacking, pressed, dir, window)
 			if fighter.hitstop > 0:
 				fighter.hitstop -= 1
+		# Presses made during the pause stay fresh until it ends: frozen
+		# frames do not count toward the buffer's age (after the dash reads
+		# above, since marking may fold this frame into the previous one).
+		for history: InputHistory in histories:
+			history.mark_frozen()
 		tick += 1
 		return
 	# The exit timer counts from the tick after the break (combat below may
