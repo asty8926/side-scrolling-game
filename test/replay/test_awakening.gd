@@ -217,3 +217,38 @@ func test_awakening_settings_are_validated() -> void:
 	var data: CharacterData = (load(SimSetup.RANGER) as CharacterData).duplicate() as CharacterData
 	data.awk_ticks_per_bead = 0
 	assert_string_contains("; ".join(data.validate()), "awk_ticks_per_bead")
+
+
+func test_the_bead_cap_must_fit_a_snapshot() -> void:
+	var data: CharacterData = (load(SimSetup.RANGER) as CharacterData).duplicate() as CharacterData
+	data.awk_max_beads = SimFighter.MAX_BEADS + 1
+	assert_string_contains("; ".join(data.validate()), "awk_max_beads")
+
+
+func test_ctrl_in_the_last_hitstun_tick_waits_until_it_is_legal() -> void:
+	var world: SimWorld = _world()
+	var ranger: SimFighter = world.fighters[0]
+	ranger.awk_beads = 1
+	ranger.hitstun = 1
+	_step(world, InputFrame.AWAKEN)
+	assert_false(ranger.is_awakened(), "not while hit")
+	_step(world, 0, InputFrame.AWAKEN)
+	_step(world)
+	assert_true(ranger.is_awakened(), "the press was kept, not spent on the refusal")
+
+
+func test_an_attack_pressed_early_in_the_awakening_freeze_still_starts() -> void:
+	var world: SimWorld = _world()
+	var ranger: SimFighter = world.fighters[0]
+	ranger.awk_beads = 1
+	_awaken(world)
+	assert_true(ranger.is_awakened())
+	assert_gt(ranger.hitstop, 10, "a long freeze")
+	_step(world, InputFrame.Z)  # early in the freeze
+	var previous: int = InputFrame.Z
+	for _i: int in 30:
+		_step(world, 0, previous)
+		previous = 0
+		if ranger.move != SimFighter.NO_MOVE:
+			break
+	assert_ne(ranger.move, SimFighter.NO_MOVE, "the Z kept its place in the buffer")
