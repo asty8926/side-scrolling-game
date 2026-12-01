@@ -246,6 +246,7 @@ static func _break_door(world: SimWorld, door: SimFighter) -> void:
 static func _respawn(world: SimWorld, f: SimFighter, data: CharacterData) -> void:
 	f.hp = data.max_hp
 	f.x = f.home_x
+	world.teleported(f)
 	f.y = world.room.floor_y if world.room != null else f.y
 	f.ground = SimFighter.ON_FLOOR
 	f.vx = 0
