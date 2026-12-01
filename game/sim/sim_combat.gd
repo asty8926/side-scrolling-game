@@ -465,7 +465,7 @@ static func _carry(world: SimWorld, f: SimFighter, delta: int) -> void:
 	var low: int = world.room.left + m.half_width
 	var high: int = world.room.right - m.half_width
 	for target: SimFighter in world.fighters:
-		if target.id != f.id and _already_hit(f, target.id):
+		if target.id != f.id and not world.is_door(target) and _already_hit(f, target.id):
 			target.x = clampi(target.x + delta, low, high)
 
 

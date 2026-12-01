@@ -192,6 +192,55 @@ func test_a_broken_door_ends_the_stage_after_its_delay() -> void:
 	assert_true(world.door_broken(), "F4 does not rebuild the door")
 
 
+func test_a_one_tick_delay_exits_on_the_next_tick() -> void:
+	var world: SimWorld = _dungeon()
+	for f: SimFighter in _monsters(world):
+		_kill(world, f)
+	var door: SimFighter = _door(world)
+	var quick: DoorData = (world.characters[door.character] as DoorData).duplicate() as DoorData
+	quick.break_delay_ticks = 1
+	world.characters[door.character] = quick
+	door.hp = 1
+	SimCombat._take_hit(world, SimFighter.RIGHT, door, world.characters[0].moveset.moves[0], 5)
+	assert_true(door.is_dead())
+	var exits: int = 0
+	world.step([InputFrame.from_held(0, 0, 0)] as Array[InputFrame])
+	for event: SimEvent in world.events:
+		exits += 1 if event.type == &"stage_exit" else 0
+	assert_eq(exits, 1, "exactly one tick after the break")
+
+
+func test_a_long_dash_attack_cannot_cross_a_closed_barrier() -> void:
+	var world: SimWorld = _dungeon()
+	var ranger: SimFighter = world.fighters[0]
+	var bx: int = world.room.barriers[0]
+	ranger.x = bx - world.movement.half_width
+	var start_x: PackedInt64Array = PackedInt64Array()
+	for f: SimFighter in world.fighters:
+		start_x.append(f.x)
+	ranger.x = bx + 300  # as if one 580-unit root-motion step jumped the wall
+	world.clamp_to_barriers(start_x)
+	assert_eq(ranger.x, bx - world.movement.half_width, "back on the side it started")
+
+
+func test_carry_moves_do_not_drag_the_door() -> void:
+	var world: SimWorld = _dungeon()
+	var door: SimFighter = _door(world)
+	var ranger: SimFighter = world.fighters[0]
+	var door_x: int = door.x
+	var carry: MoveData = null
+	var moves: MoveSet = world.characters[0].moveset
+	for move: MoveData in moves.moves:
+		if move.carries_at(1):
+			carry = move
+	assert_not_null(carry, "the ranger has a carrying move")
+	ranger.move = moves.index_of(carry.id)
+	ranger.move_tick = 1
+	ranger.hit_keys.append(door.id)
+	SimCombat._carry(world, ranger, 500)
+	assert_eq(door.x, door_x, "the door stays put")
+
+
 func test_door_and_barrier_placement_is_validated() -> void:
 	var world: SimWorld = _dungeon()
 	var room: RoomLayout = world.room.duplicate() as RoomLayout
