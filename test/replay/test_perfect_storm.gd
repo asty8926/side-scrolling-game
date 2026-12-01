@@ -40,7 +40,9 @@ func test_the_skill_data_matches_elwiki() -> void:
 func test_the_tornado_hits_the_dummy_seven_times_and_spends_200_mp() -> void:
 	var world: SimWorld = _training()
 	var events: Array[SimEvent] = []
-	_cast(world, 240, events)
+	_cast(world, 1, events)
+	assert_eq(world.fighters[0].mp_points(), 300 - 200, "200 MP spent on the cast tick")
+	_cast_idle_collect(world, 239, events)
 	var hits: int = 0
 	var started: bool = false
 	for event: SimEvent in events:
@@ -49,7 +51,6 @@ func test_the_tornado_hits_the_dummy_seven_times_and_spends_200_mp() -> void:
 		started = started or (event.type == &"move_start" and event.move_id == &"ranger_perfect_storm")
 	assert_true(started, "physical D casts it")
 	assert_eq(hits, 7, "seven hits, then it is spent")
-	assert_lt(world.fighters[0].mp_points(), 300 - 200 + 30, "200 MP spent (a little back from hits and regen)")
 
 
 func test_the_tornado_drifts_forward_slowly_and_passes_through() -> void:
@@ -122,3 +123,9 @@ func test_the_hud_lists_the_third_skill() -> void:
 	var skills: Array[MoveData] = TrainingHud.skills_of(world, world.fighters[0])
 	assert_eq(skills.size(), 3)
 	assert_eq(TrainingHud.skill_text(skills[2], world.fighters[0]), "[D]  Perfect Storm  200 MP")
+
+
+func _cast_idle_collect(world: SimWorld, ticks: int, events: Array[SimEvent]) -> void:
+	for _i: int in ticks:
+		world.step([InputFrame.from_held(0, 0, 0)] as Array[InputFrame])
+		events.append_array(world.events)

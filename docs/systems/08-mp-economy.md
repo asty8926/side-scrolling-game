@@ -122,7 +122,18 @@ New sim pieces:
 - `MoveData.invincible_to`: the move's start sets invulnerability through that tick.
 - ProjectileView draws a spinning, translucent green funnel with two rings.
 
-Deviations: no Aura of Nature HP/MP buff, and the damage is not tagged magical (the sim has no magic/physical split yet).
+**Aura of Nature** (ElWiki: "leaves a buff that recovers HP and MP"). The tornado leaves a stationary healing area where it appears, `SimWorld.auras` (snapshot v20). For 3 s, about every second (55 ticks), each living player inside recovers 5% of max HP and 5% of max MP (`aura_heal` event, pickup chime). The cast's backflip carries Rena toward the edge of the area, so to get the full effect she has to step back in, as in ElWiki's tip. `AuraView` draws it as a translucent green column that fades out in its last second.
+
+| Aura value | Ours | Tag |
+|---|---|---|
+| Duration | 180 ticks (3 s) | [doc] ElWiki |
+| Recovery | 5% HP and 5% MP per pulse | [doc] ElWiki |
+| Pulse | every 55 ticks ("a little faster than every second") | [doc] ElWiki tip, exact value ours |
+| Size | 2.4 m wide, 2 m tall | [ours] |
+
+Deviation: the damage is not tagged magical (the sim has no magic/physical split yet).
+
+Evidence: `docs/evidence/aura-of-nature.png`.
 
 Evidence: `docs/evidence/perfect-storm.png`. Source: https://elwiki.net/w/Perfect_Storm
 

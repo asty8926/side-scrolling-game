@@ -744,6 +744,7 @@ static func fire_projectiles(world: SimWorld, f: SimFighter) -> void:
 		projectile.ticks_left = shot.lifetime_ticks
 		world.projectiles.append(projectile)
 		world.emit_event(&"projectile", f.id, 0, move.id)
+		world.add_aura(f, index, shot, projectile.x, f.y)
 
 
 ## The data of a projectile in flight, or null when it no longer exists.
