@@ -170,6 +170,8 @@ func validate() -> Array[String]:
 			for other_id: StringName in [ai_attack_move, ai_far_move]:
 				if other_id != &"" and moveset.index_of(other_id) >= 0 and moveset.moves[moveset.index_of(other_id)].button == anti_air.button:
 					problems.append("ai_anti_air_move needs its own button (it shares one with '%s')" % other_id)
+	if mana_break_rate < 0 or mana_break_min < 1 or mana_break_invuln_ticks < 0:
+		problems.append("mana_break_rate and mana_break_invuln_ticks must be >= 0 and mana_break_min >= 1")
 	if drop_chance_pct < 0 or drop_chance_pct > 100:
 		problems.append("drop_chance_pct must be in [0, 100]")
 	for i: int in drops.size():
