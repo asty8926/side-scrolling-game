@@ -73,7 +73,7 @@ func open() -> void:
 	if is_open():
 		return
 	if driver != null:
-		driver.menu_paused = true
+		driver.hold_pause(&"menu", true)
 	_refresh()
 	_root.visible = true
 	_resume_button.grab_focus()
@@ -84,7 +84,7 @@ func close() -> void:
 		return
 	_root.visible = false
 	if driver != null:
-		driver.menu_paused = false
+		driver.hold_pause(&"menu", false)
 		driver.discard_buffered_input()
 
 

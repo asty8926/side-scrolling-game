@@ -170,3 +170,39 @@ func test_the_merchant_remembers_the_elder() -> void:
 	view.flags[&"met_elder"] = true
 	_talk_to(driver, view, pell)
 	assert_string_contains(view.shown_line(), "Corrin sent you")
+
+
+func test_the_pause_menu_and_a_talk_keep_their_own_pause() -> void:
+	var driver: SimDriver = _driver()
+	var view: TownView = _town_view(driver)
+	await get_tree().process_frame
+	var smith: NpcData = view.town.npcs[2]
+	driver.world.fighters[0].x = smith.x
+	driver.step_once()
+	view.interact()
+	driver.hold_pause(&"menu", true)
+	driver.hold_pause(&"menu", false)  # the menu opened and closed mid-talk
+	assert_true(driver.menu_paused, "the talk still holds the sim")
+	driver.hold_pause(&"menu", true)
+	for _i: int in smith.lines.size():
+		view.interact()
+	assert_null(view.talking_to())
+	assert_true(driver.menu_paused, "the open menu still holds the sim")
+	driver.hold_pause(&"menu", false)
+	assert_false(driver.menu_paused)
+
+
+func test_the_z_that_closes_a_talk_does_not_kick() -> void:
+	var driver: SimDriver = _driver()
+	var view: TownView = _town_view(driver)
+	await get_tree().process_frame
+	var smith: NpcData = view.town.npcs[2]
+	driver.world.fighters[0].x = smith.x
+	driver.step_once()
+	view.interact()
+	for _i: int in smith.lines.size():
+		_press(&"attack_z")
+		await get_tree().process_frame
+	assert_null(view.talking_to())
+	driver.step_once()
+	assert_eq(driver.world.fighters[0].move, SimFighter.NO_MOVE, "no kick on resume")
