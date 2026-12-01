@@ -22,6 +22,9 @@ const SNAP_SUB: int = 50
 ## The layout the handles were last loaded from. Save refuses to write any
 ## other layout (no Load yet, a failed Load, or a different layout picked).
 var _loaded: RoomLayout = null
+## The tier height the handles were placed with. If movement tuning changes
+## it, handle heights no longer map to the authored tiers: Load again first.
+var _loaded_tier: int = 0
 
 
 ## Rebuilds the handles from `layout`.
@@ -53,6 +56,7 @@ func load_layout() -> void:
 		_add(RoomEditorHandle.Kind.DOOR, layout.door_x, layout.floor_y).door = layout.door
 	_add(RoomEditorHandle.Kind.SPAWN, layout.spawn_x, layout.floor_y)
 	_loaded = layout
+	_loaded_tier = tier
 	queue_redraw()
 
 
@@ -67,6 +71,8 @@ func apply_to_layout() -> Array[String]:
 	if not movement_problems.is_empty():
 		return movement_problems
 	var tier: int = layout.tier_height(movement)
+	if tier != _loaded_tier:
+		return ["the tier height changed since Load (movement or tier tuning); press Load again"] as Array[String]
 	var platforms: Array[RoomPlatform] = []
 	var monsters: Array[MonsterSpawn] = []
 	var barriers: PackedInt32Array = PackedInt32Array()
