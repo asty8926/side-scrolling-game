@@ -17,9 +17,14 @@ const SNAP_SUB: int = 50
 @export_tool_button("Load", "Load") var load_button: Callable = load_layout
 @export_tool_button("Save", "Save") var save_button: Callable = save_layout
 
+## The layout the handles were last loaded from. Save refuses to write any
+## other layout (no Load yet, a failed Load, or a different layout picked).
+var _loaded: RoomLayout = null
+
 
 ## Rebuilds the handles from `layout`.
 func load_layout() -> void:
+	_loaded = null
 	if layout == null or movement == null:
 		return
 	if layout.platforms.has(null) or layout.monsters.has(null):
@@ -41,6 +46,7 @@ func load_layout() -> void:
 	if layout.door != null:
 		_add(RoomEditorHandle.Kind.DOOR, layout.door_x, layout.floor_y)
 	_add(RoomEditorHandle.Kind.SPAWN, layout.spawn_x, layout.floor_y)
+	_loaded = layout
 	queue_redraw()
 
 
@@ -49,6 +55,8 @@ func load_layout() -> void:
 func apply_to_layout() -> Array[String]:
 	if layout == null or movement == null:
 		return ["no layout or movement"] as Array[String]
+	if _loaded != layout:
+		return ["press Load for this layout first"] as Array[String]
 	var tier: int = layout.tier_height(movement)
 	var platforms: Array[RoomPlatform] = []
 	var monsters: Array[MonsterSpawn] = []
