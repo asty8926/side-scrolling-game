@@ -107,6 +107,9 @@ var air_moves: int = 0
 var ai_ticks: int = 0
 ## MP in 1/MP_UNIT steps (so 1 MP per second is 1 per tick).
 var mp: int = 0
+## Mana Break charge in MP steps (ElWiki: hold Z or X while being hit). Spent
+## as a forced knockdown escape on the next hit once past the first 100 MP.
+var mana_break: int = 0
 ## Ticks standing still with no button held (Rena's MP regeneration stance).
 var still_ticks: int = 0
 ## Cooldown ticks left per skill slot (A, S, D, C).
@@ -124,7 +127,7 @@ var stunned_this_tick: bool = false
 ## `<<>` this tick, so movement must not walk on the opposite press.
 var lock_x_this_tick: bool = false
 
-const FIELD_COUNT: int = 43
+const FIELD_COUNT: int = 44
 ## Skill slots 0..3 (keys A, S, D, C).
 const SKILL_SLOTS: Array[int] = [0, 1, 2, 3]
 ## `mp` steps per MP point: 60, so a rate in MP per second is the per-tick step.
@@ -193,7 +196,7 @@ func mp_points() -> int:
 
 
 func write_to(buf: StreamPeerBuffer) -> void:
-	for value: int in [id, player, character, x, y, vx, vy, facing, ground, air_jumps, dash_dir, drop_ticks, move, move_tick, idle_ticks, hp, hitstun, kd, combo, last_damage, home_x, dash_attack_ticks, hitstop, dir_cancel_facing, queued_dash_dir, queued_dash_ticks, pending_dir_cancel, chain_move, chain_ticks, down_state, down_ticks, invuln_ticks, kd_bonus, kd_bonus_ticks, juggle, air_moves, ai_ticks, mp, still_ticks, skill_cd_1, skill_cd_2, skill_cd_3, skill_cd_4]:
+	for value: int in [id, player, character, x, y, vx, vy, facing, ground, air_jumps, dash_dir, drop_ticks, move, move_tick, idle_ticks, hp, hitstun, kd, combo, last_damage, home_x, dash_attack_ticks, hitstop, dir_cancel_facing, queued_dash_dir, queued_dash_ticks, pending_dir_cancel, chain_move, chain_ticks, down_state, down_ticks, invuln_ticks, kd_bonus, kd_bonus_ticks, juggle, air_moves, ai_ticks, mp, still_ticks, skill_cd_1, skill_cd_2, skill_cd_3, skill_cd_4, mana_break]:
 		buf.put_64(value)
 	buf.put_32(hit_keys.size())
 	for key: int in hit_keys:
@@ -247,6 +250,7 @@ static func read_from(buf: StreamPeerBuffer) -> SimFighter:
 	f.skill_cd_2 = buf.get_64()
 	f.skill_cd_3 = buf.get_64()
 	f.skill_cd_4 = buf.get_64()
+	f.mana_break = buf.get_64()
 	var key_count: int = buf.get_32()
 	if key_count < 0 or key_count > MAX_HIT_KEYS or buf.get_available_bytes() < key_count * 8:
 		return null
@@ -264,6 +268,6 @@ static func read_from(buf: StreamPeerBuffer) -> SimFighter:
 		return null
 	if absi(f.pending_dir_cancel) > 2 or f.chain_move < NO_MOVE or f.chain_ticks < 0:
 		return null
-	if f.down_state < STANDING or f.down_state > DEAD or f.down_ticks < 0 or f.invuln_ticks < 0 or f.kd_bonus < 0 or f.kd_bonus_ticks < 0 or f.juggle < 0 or f.air_moves < 0 or f.ai_ticks < 0 or f.mp < 0 or f.still_ticks < 0 or mini(mini(f.skill_cd_1, f.skill_cd_2), mini(f.skill_cd_3, f.skill_cd_4)) < 0:
+	if f.down_state < STANDING or f.down_state > DEAD or f.down_ticks < 0 or f.invuln_ticks < 0 or f.kd_bonus < 0 or f.kd_bonus_ticks < 0 or f.juggle < 0 or f.air_moves < 0 or f.ai_ticks < 0 or f.mp < 0 or f.mana_break < 0 or f.mana_break > f.mp or f.still_ticks < 0 or mini(mini(f.skill_cd_1, f.skill_cd_2), mini(f.skill_cd_3, f.skill_cd_4)) < 0:
 		return null
 	return f

@@ -9,6 +9,7 @@ extends CanvasLayer
 var _hp_fill: ColorRect
 var _hp_label: Label
 var _mp_fill: ColorRect
+var _mana_break_fill: ColorRect
 var _mp_label: Label
 var _ko_label: Label
 ## One label per skill key in use: "SkillLabel" (A), "SkillLabel2" (S), ...
@@ -102,6 +103,12 @@ func _build() -> void:
 	_mp_fill.color = Color(0.30, 0.55, 1.0)
 	_mp_fill.size = Vector2(0, 10)
 	mp_back.add_child(_mp_fill)
+	# Mana Break charge: a green bar inside the MP bar (ElWiki).
+	_mana_break_fill = ColorRect.new()
+	_mana_break_fill.name = "ManaBreakFill"
+	_mana_break_fill.color = Color(0.35, 1.0, 0.45, 0.85)
+	_mana_break_fill.size = Vector2(0, 10)
+	mp_back.add_child(_mana_break_fill)
 	# Classic look: the MP bar in 3 segments of 100 (docs/systems/08).
 	for i: int in [1, 2]:
 		var tick: ColorRect = ColorRect.new()
@@ -201,6 +208,7 @@ func _refresh() -> void:
 	_hp_label.text = "HP  %d / %d" % [fighter.hp, max_hp]
 	var max_mp: int = _max_mp(driver.world, fighter)
 	_mp_fill.size = Vector2(300.0 * clampf(float(fighter.mp_points()) / float(maxi(max_mp, 1)), 0.0, 1.0), 10.0)
+	_mana_break_fill.size = Vector2(300.0 * clampf(float(fighter.mana_break) / float(maxi(max_mp * SimFighter.MP_UNIT, 1)), 0.0, 1.0), 10.0)
 	_mp_label.text = "MP  %d / %d" % [fighter.mp_points(), max_mp]
 	_refresh_skill(driver.world, fighter)
 	_ko_label.visible = fighter.is_dead()

@@ -188,6 +188,16 @@ static func _tick_mp(f: SimFighter, data: CharacterData, history: InputHistory) 
 	f.still_ticks = mini(f.still_ticks + 1, data.mp_still_after_ticks) if still else 0
 	var rate: int = data.mp_still_regen if f.still_ticks >= data.mp_still_after_ticks else data.mp_regen
 	add_mp(f, data, rate * SimFighter.MP_UNIT / 60)
+	_tick_mana_break(f, data, history)
+
+
+## Mana Break charge: grows while holding Z or X during hitstun (up to the
+## MP the fighter has); anything else drops it.
+static func _tick_mana_break(f: SimFighter, data: CharacterData, history: InputHistory) -> void:
+	if data.mana_break_rate > 0 and f.hitstun > 0 and not f.is_down() and (history.held_now() & (InputFrame.Z | InputFrame.X)) != 0:
+		f.mana_break = mini(f.mana_break + data.mana_break_rate * SimFighter.MP_UNIT, f.mp)
+	else:
+		f.mana_break = 0
 
 
 ## Adds `amount` MP steps, capped at the character's max MP.
@@ -875,6 +885,13 @@ static func _take_hit(world: SimWorld, dir: int, target: SimFighter, move: MoveD
 		# hitstun, KD or pushback; the down timer keeps running.
 		return
 	var data: CharacterData = world.characters[target.character]
+	var mana_broke: bool = false
+	if target.hp > 0 and data.mana_break_rate > 0 and target.mana_break >= data.mana_break_min * SimFighter.MP_UNIT:
+		# Mana Break (ElWiki): spend the charge and force a knockdown to escape.
+		target.mp = maxi(0, target.mp - target.mana_break)
+		target.mana_break = 0
+		mana_broke = true
+		world.emit_event(&"mana_break", target.id)
 	var playing: MoveData = current_move(world, target)
 	if target.hp > 0 and playing != null and playing.super_armor:
 		# Super Armor: damage only; the move goes on. Some skills still push.
@@ -886,8 +903,10 @@ static func _take_hit(world: SimWorld, dir: int, target: SimFighter, move: MoveD
 		_stoic_break(world, target, data)
 		return
 	# HP 0 always knocks down: the fighter dies once it has lain down.
-	if target.hp == 0 or move.hit_type == MoveData.HitType.KNOCKDOWN or target.kd >= kd_limit(data, target):
+	if target.hp == 0 or mana_broke or move.hit_type == MoveData.HitType.KNOCKDOWN or target.kd >= kd_limit(data, target):
 		_knock_down(world, target, move, dir)
+		if mana_broke:
+			target.invuln_ticks = maxi(target.invuln_ticks, data.mana_break_invuln_ticks)
 	else:
 		target.hitstun = move.hitstun_ticks
 		target.kd = maxi(0, target.kd + move.kd)

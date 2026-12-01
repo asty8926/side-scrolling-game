@@ -55,6 +55,14 @@ extends Resource
 @export_range(0, 100, 1, "suffix:MP/s") var mp_still_regen: int = 5
 ## "After a second standing still" (ElWiki, Rena). # doc
 @export_range(1, 600, 1, "suffix:ticks") var mp_still_after_ticks: int = 60
+## Mana Break (ElWiki): MP charged per tick while holding Z or X in hitstun;
+## 0 = cannot Mana Break (monsters). # est
+@export_range(0, 50, 1, "suffix:MP/tick") var mana_break_rate: int = 0
+## Charge needed before a hit triggers the escape ("the first break line"). # doc
+@export_range(1, 1000, 1, "suffix:MP") var mana_break_min: int = 100
+## Invulnerability after a Mana Break (ElWiki: it "ends as the player touches
+## the solid ground"; ours is a fixed time that covers the fall). # est
+@export_range(0, 300, 1, "suffix:ticks") var mana_break_invuln_ticks: int = 40
 @export_group("Monster AI (SimAI)")
 ## NONE: no AI (the player, the training dummy). WALKER: walks up to the
 ## nearest player, then attacks with `ai_attack_move` when in range.
