@@ -1,0 +1,75 @@
+extends GutTest
+## The room editor (tools/room_editor) round-trips a RoomLayout through
+## draggable handles and writes moved pieces back into the layout.
+
+
+func _editor(path: String = SimSetup.DUNGEON_ROOM) -> RoomEditor:
+	var editor: RoomEditor = (load("res://tools/room_editor/room_editor.tscn") as PackedScene).instantiate() as RoomEditor
+	add_child_autofree(editor)
+	editor.layout = (load(path) as RoomLayout).duplicate(true) as RoomLayout
+	editor.load_layout()
+	return editor
+
+
+func _of(editor: RoomEditor, kind: RoomEditorHandle.Kind) -> Array[RoomEditorHandle]:
+	var out: Array[RoomEditorHandle] = []
+	for child: Node in editor.get_children():
+		if child is RoomEditorHandle and (child as RoomEditorHandle).kind == kind:
+			out.append(child as RoomEditorHandle)
+	return out
+
+
+func test_loading_makes_a_handle_per_piece() -> void:
+	var editor: RoomEditor = _editor()
+	var room: RoomLayout = editor.layout
+	assert_eq(_of(editor, RoomEditorHandle.Kind.PLATFORM).size(), room.platforms.size())
+	assert_eq(_of(editor, RoomEditorHandle.Kind.MONSTER).size(), room.monsters.size())
+	assert_eq(_of(editor, RoomEditorHandle.Kind.BARRIER).size(), room.barriers.size())
+	assert_eq(_of(editor, RoomEditorHandle.Kind.DOOR).size(), 1)
+	assert_eq(_of(editor, RoomEditorHandle.Kind.SPAWN).size(), 1)
+
+
+func test_saving_unchanged_handles_keeps_the_room() -> void:
+	var editor: RoomEditor = _editor()
+	var before: RoomLayout = (load(SimSetup.DUNGEON_ROOM) as RoomLayout)
+	assert_eq(editor.apply_to_layout(), [] as Array[String])
+	var room: RoomLayout = editor.layout
+	assert_eq(room.barriers, before.barriers)
+	assert_eq(room.door_x, before.door_x)
+	assert_eq(room.spawn_x, before.spawn_x)
+	for i: int in room.platforms.size():
+		assert_eq(room.platforms[i].x, before.platforms[i].x)
+		assert_eq(room.platforms[i].tier, before.platforms[i].tier)
+		assert_eq(room.platforms[i].width, before.platforms[i].width)
+	for i: int in room.monsters.size():
+		assert_eq(room.monsters[i].x, before.monsters[i].x)
+		assert_eq(room.monsters[i].character, before.monsters[i].character)
+
+
+func test_moved_pieces_are_written_back_snapped() -> void:
+	var editor: RoomEditor = _editor()
+	var monster: RoomEditorHandle = _of(editor, RoomEditorHandle.Kind.MONSTER)[0]
+	monster.position.x = 412.0
+	var platform: RoomEditorHandle = _of(editor, RoomEditorHandle.Kind.PLATFORM)[0]
+	var tier: int = editor.layout.tier_height(editor.movement)
+	platform.position.y = -(editor.layout.floor_y + 2 * tier) * RoomEditor.PX_PER_SUB - 3.0
+	assert_eq(editor.apply_to_layout(), [] as Array[String])
+	assert_eq(editor.layout.monsters[0].x, 4100, "412 px = 4120 sub, snapped to 50")
+	assert_eq(editor.layout.platforms[0].tier, 2, "snaps to the nearest tier")
+
+
+func test_an_invalid_room_is_reported() -> void:
+	var editor: RoomEditor = _editor()
+	var monster: RoomEditorHandle = _of(editor, RoomEditorHandle.Kind.MONSTER)[0]
+	monster.position.x = (editor.layout.door_x + 1000) * RoomEditor.PX_PER_SUB
+	assert_string_contains("; ".join(editor.apply_to_layout()), "left of the door")
+
+
+func test_a_deleted_handle_removes_the_piece() -> void:
+	var editor: RoomEditor = _editor(SimSetup.DUNGEON_ROOM_3)
+	var count: int = editor.layout.monsters.size()
+	var monster: RoomEditorHandle = _of(editor, RoomEditorHandle.Kind.MONSTER)[1]
+	editor.remove_child(monster)
+	monster.free()
+	assert_eq(editor.apply_to_layout(), [] as Array[String])
+	assert_eq(editor.layout.monsters.size(), count - 1)

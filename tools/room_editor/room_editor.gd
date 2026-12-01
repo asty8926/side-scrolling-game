@@ -1,0 +1,125 @@
+@tool
+class_name RoomEditor
+extends Node2D
+## First version of the room editor (roadmap M2). Open
+## tools/room_editor/room_editor.tscn, pick a RoomLayout (data/rooms/*.tres),
+## press "Load", drag the platforms, monsters, barriers, door and spawn in the
+## 2D view, then press "Save". 1 px = 10 sub; platforms snap to tiers.
+## Adding or removing pieces: duplicate or delete a handle node, then Save.
+
+## Editor pixels per sub-unit.
+const PX_PER_SUB: float = 0.1
+## x positions snap to this many sub-units.
+const SNAP_SUB: int = 50
+
+@export var layout: RoomLayout
+@export var movement: MovementParams = preload("res://data/characters/ranger_movement.tres")
+@export_tool_button("Load", "Load") var load_button: Callable = load_layout
+@export_tool_button("Save", "Save") var save_button: Callable = save_layout
+
+
+## Rebuilds the handles from `layout`.
+func load_layout() -> void:
+	for child: Node in get_children():
+		remove_child(child)
+		child.queue_free()
+	if layout == null or movement == null:
+		return
+	var tier: int = layout.tier_height(movement)
+	for platform: RoomPlatform in layout.platforms:
+		var handle: RoomEditorHandle = _add(RoomEditorHandle.Kind.PLATFORM, platform.x, layout.floor_y + platform.tier * tier)
+		handle.width_sub = platform.width
+	for spawn: MonsterSpawn in layout.monsters:
+		var monster: RoomEditorHandle = _add(RoomEditorHandle.Kind.MONSTER, spawn.x, layout.floor_y)
+		monster.character = spawn.character
+	for x: int in layout.barriers:
+		_add(RoomEditorHandle.Kind.BARRIER, x, layout.floor_y)
+	if layout.door != null:
+		_add(RoomEditorHandle.Kind.DOOR, layout.door_x, layout.floor_y)
+	_add(RoomEditorHandle.Kind.SPAWN, layout.spawn_x, layout.floor_y)
+	queue_redraw()
+
+
+## Writes the handles back into `layout` (in memory). Returns the layout's
+## problems; an empty list means it is valid.
+func apply_to_layout() -> Array[String]:
+	if layout == null or movement == null:
+		return ["no layout or movement"] as Array[String]
+	var tier: int = layout.tier_height(movement)
+	var platforms: Array[RoomPlatform] = []
+	var monsters: Array[MonsterSpawn] = []
+	var barriers: PackedInt32Array = PackedInt32Array()
+	for handle: RoomEditorHandle in _handles():
+		var x: int = snap_x(handle.position.x)
+		match handle.kind:
+			RoomEditorHandle.Kind.PLATFORM:
+				var platform: RoomPlatform = RoomPlatform.new()
+				platform.x = x
+				platform.width = handle.width_sub
+				platform.tier = maxi(1, roundi((-handle.position.y / PX_PER_SUB - layout.floor_y) / float(tier)))
+				platforms.append(platform)
+			RoomEditorHandle.Kind.MONSTER:
+				var spawn: MonsterSpawn = MonsterSpawn.new()
+				spawn.character = handle.character
+				spawn.x = x
+				monsters.append(spawn)
+			RoomEditorHandle.Kind.BARRIER:
+				barriers.append(x)
+			RoomEditorHandle.Kind.DOOR:
+				layout.door_x = x
+			RoomEditorHandle.Kind.SPAWN:
+				layout.spawn_x = x
+	barriers.sort()
+	layout.platforms = platforms
+	layout.monsters = monsters
+	layout.barriers = barriers
+	return layout.validate(movement)
+
+
+## apply_to_layout, then saves the layout file if it is valid.
+func save_layout() -> void:
+	var problems: Array[String] = apply_to_layout()
+	if not problems.is_empty():
+		push_warning("RoomEditor: not saved, the room is invalid: %s" % "; ".join(problems))
+		return
+	var error: Error = ResourceSaver.save(layout)
+	if error != OK:
+		push_error("RoomEditor: could not save %s (error %d)" % [layout.resource_path, error])
+	else:
+		print("RoomEditor: saved %s" % layout.resource_path)
+
+
+## Editor x (pixels) to snapped sub-units.
+static func snap_x(px: float) -> int:
+	return roundi(px / PX_PER_SUB / SNAP_SUB) * SNAP_SUB
+
+
+func _handles() -> Array[RoomEditorHandle]:
+	var out: Array[RoomEditorHandle] = []
+	for child: Node in get_children():
+		if child is RoomEditorHandle and not child.is_queued_for_deletion():
+			out.append(child as RoomEditorHandle)
+	return out
+
+
+func _add(kind: RoomEditorHandle.Kind, x: int, y: int) -> RoomEditorHandle:
+	var handle: RoomEditorHandle = RoomEditorHandle.new()
+	handle.kind = kind
+	var kind_name: String = RoomEditorHandle.Kind.keys()[kind]
+	handle.name = "%s%d" % [kind_name.capitalize(), get_child_count()]
+	handle.position = Vector2(x * PX_PER_SUB, -y * PX_PER_SUB)
+	add_child(handle)
+	if Engine.is_editor_hint() and is_inside_tree() and get_tree().edited_scene_root != null:
+		handle.owner = get_tree().edited_scene_root
+	return handle
+
+
+func _draw() -> void:
+	if layout == null:
+		return
+	var left: float = layout.left * PX_PER_SUB
+	var right: float = layout.right * PX_PER_SUB
+	var floor_px: float = -layout.floor_y * PX_PER_SUB
+	var top_px: float = -layout.top * PX_PER_SUB
+	draw_rect(Rect2(left, top_px, right - left, floor_px - top_px), Color(0.2, 0.3, 0.25, 0.25))
+	draw_line(Vector2(left, floor_px), Vector2(right, floor_px), Color(0.9, 0.9, 0.9), 4.0)
