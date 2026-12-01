@@ -17,6 +17,8 @@ var clears: int = 0
 var best_rank: int = -1
 ## Fastest clear in sim ticks; 0 = none yet.
 var best_ticks: int = 0
+## Set by load_from when a field was invalid and replaced by its default.
+var rejected: bool = false
 
 
 ## Loads `path` (default PATH); defaults for anything missing or invalid.
@@ -41,27 +43,31 @@ static func load_from(path: String = PATH) -> SaveGame:
 	if clears_value is int and clears_value >= 0:
 		save.clears = clears_value
 	else:
+		save.rejected = true
 		push_warning("SaveGame: dungeon/clears must be a whole number >= 0 in %s" % path)
 	var rank_value: Variant = config.get_value("dungeon", "best_rank", -1)
 	if rank_value is int and rank_value >= -1 and rank_value < RankRules.LETTERS.size():
 		save.best_rank = rank_value
 	else:
+		save.rejected = true
 		push_warning("SaveGame: dungeon/best_rank must be -1 to %d in %s" % [RankRules.LETTERS.size() - 1, path])
 	var ticks_value: Variant = config.get_value("dungeon", "best_ticks", 0)
 	if ticks_value is int and ticks_value >= 0:
 		save.best_ticks = ticks_value
 	else:
+		save.rejected = true
 		push_warning("SaveGame: dungeon/best_ticks must be a whole number >= 0 in %s" % path)
 	return save
 
 
-## Whether `path` is a readable save of this VERSION.
+## Whether `path` is a readable save of this VERSION with every field valid
+## (anything else is backed up before it is replaced).
 static func is_current_save(path: String) -> bool:
 	var config: ConfigFile = ConfigFile.new()
 	if config.load(path) != OK or not config.has_section_key("save", "version"):
 		return false
 	var version: Variant = config.get_value("save", "version")
-	return version is int and version == VERSION
+	return version is int and version == VERSION and not load_from(path).rejected
 
 
 ## Writes the progress to `path` (default PATH). Returns the error code. The
@@ -92,8 +98,8 @@ func save_to(path: String = PATH) -> Error:
 			DirAccess.remove_absolute(temp)
 		return error
 	if FileAccess.file_exists(path) and not is_current_save(path):
-		# An unreadable or other-version save (e.g. from a newer build) is
-		# never overwritten without a copy: keep it as <path>.bak.
+		# An unreadable, other-version or partly invalid save is never
+		# overwritten without a copy: keep it as <path>.bak for repair.
 		var backup: Error = DirAccess.copy_absolute(path, path + ".bak")
 		if backup != OK:
 			push_warning("SaveGame: cannot back up %s (error %d); nothing written" % [path, backup])
