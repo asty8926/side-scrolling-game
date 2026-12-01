@@ -35,6 +35,9 @@ var histories: Array[InputHistory] = []
 ## Events emitted during the last step() (cleared at the start of each step).
 ## Output only, not part of the snapshot or hash.
 var events: Array[SimEvent] = []
+## Where each fighter began the current tick (barrier sides); rebuilt every
+## step, never in a snapshot.
+var tick_start_x: PackedInt64Array = PackedInt64Array()
 ## Static configuration (set once by SimSetup, not part of the snapshot).
 ## Null room/movement means "no fighters" (e.g. the empty setup).
 var room: RoomLayout
@@ -345,9 +348,9 @@ func step(inputs: Array[InputFrame]) -> void:
 	_tick_door()
 	# Which side of each barrier a fighter started on: a long root-motion
 	# step must not carry it through (clamp_to_barriers).
-	var start_x: PackedInt64Array = PackedInt64Array()
+	tick_start_x = PackedInt64Array()
 	for fighter: SimFighter in fighters:
-		start_x.append(fighter.x)
+		tick_start_x.append(fighter.x)
 	for fighter: SimFighter in fighters:
 		var history: InputHistory = histories[fighter.player] if fighter.player >= 0 and fighter.player < histories.size() else empty_history
 		if fighter.player == SimFighter.NO_PLAYER and fighter.character < characters.size() and characters[fighter.character].ai != CharacterData.AiKind.NONE:
@@ -357,7 +360,7 @@ func step(inputs: Array[InputFrame]) -> void:
 	for fighter: SimFighter in fighters:
 		SimCombat.apply_motion(self, fighter)
 	SimCombat.separate(self)
-	clamp_to_barriers(start_x)
+	clamp_to_barriers(tick_start_x)
 	for fighter: SimFighter in fighters:
 		SimCombat.resolve_hits(self, fighter)
 	SimCombat.apply_hits(self)
@@ -366,7 +369,7 @@ func step(inputs: Array[InputFrame]) -> void:
 		SimCombat.fire_projectiles(self, fighter)
 	for fighter: SimFighter in fighters:
 		SimCombat.advance(fighter)
-	clamp_to_barriers(start_x)
+	clamp_to_barriers(tick_start_x)
 	_tick_pickups()
 	_tick_auras()
 
@@ -457,6 +460,14 @@ func barrier_between(a: int, b: int) -> bool:
 ## Keeps every living fighter on its side of each closed barrier (bodies
 ## touch the wall; nothing walks or is knocked through it), and left of a
 ## standing door's front face.
+## A fighter moved by a teleport this tick (a respawn at home): its barrier
+## side is judged from the new spot.
+func teleported(f: SimFighter) -> void:
+	var index: int = fighters.find(f)
+	if index >= 0 and index < tick_start_x.size():
+		tick_start_x[index] = f.x
+
+
 ## `start_x` (optional, one per fighter) is where each fighter began the tick;
 ## the side of a barrier is judged from there, not from the new position.
 func clamp_to_barriers(start_x: PackedInt64Array = PackedInt64Array()) -> void:
