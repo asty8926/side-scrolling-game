@@ -95,6 +95,26 @@ func buffered_press_holding(button: int, held: int, buffer_ticks: int) -> bool:
 	return false
 
 
+## On a frozen (hit-stop) tick: moves the previous frame's unconsumed presses
+## of `buttons` into the newest frame, so a press made during a pause does not
+## age out of the buffer before play resumes (the Awakening freeze lasts 18
+## ticks). A press is moved, never copied, so it is still consumed once; a
+## button the newest frame already pressed stays where it is. Nothing moves
+## when the held directions changed (a press keeps its own ↑ / ↓ context).
+func carry_presses(buttons: int) -> void:
+	if _count < 2:
+		return
+	var previous: int = (_head - 1 + CAPACITY) % CAPACITY
+	var directions: int = InputFrame.LEFT | InputFrame.RIGHT | InputFrame.UP | InputFrame.DOWN
+	if (_held[previous] & directions) != (_held[_head] & directions):
+		return  # ↑ + Z and the like keep the directions held at their press
+	var carry: int = _pressed[previous] & ~_consumed[previous] & buttons & ~_pressed[_head]
+	if carry == 0:
+		return
+	_pressed[previous] &= ~carry
+	_pressed[_head] |= carry
+
+
 ## Appends the state in a fixed order (oldest frame first) to `buf`.
 func write_to(buf: StreamPeerBuffer) -> void:
 	buf.put_32(_count)

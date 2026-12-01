@@ -220,9 +220,9 @@ static func _tick_awakening(world: SimWorld, f: SimFighter, data: CharacterData,
 	# Ctrl is buffered like attacks (InputSettings.buffer_ticks), so a press
 	# on a hit-stop tick (when this does not run) still awakens right after;
 	# spending every bead makes it fire once.
-	if data.awk_max_beads <= 0 or f.awk_beads <= 0 or not history.buffered_press(InputFrame.AWAKEN, world.input_settings.buffer_ticks):
-		return
-	if f.is_dead() or f.is_down() or f.hitstun > 0:
+	if data.awk_max_beads <= 0 or f.awk_beads <= 0 or f.is_dead() or f.is_down() or f.hitstun > 0:
+		return  # checked first, so a Ctrl press stays buffered until it is legal
+	if not history.buffered_press(InputFrame.AWAKEN, world.input_settings.buffer_ticks):
 		return
 	f.awk_stacks = mini(f.awk_stacks + f.awk_beads, SimFighter.MAX_BEADS)
 	f.awk_ticks += f.awk_beads * data.awk_ticks_per_bead
