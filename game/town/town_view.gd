@@ -197,7 +197,7 @@ func _build() -> void:
 	rows.add_child(_line)
 	var hint: Label = Label.new()
 	hint.name = "Hint"
-	hint.text = "%s / Z  -  next" % KeyLabel.for_action(&"interact")
+	hint.text = "%s / %s  -  next" % [KeyLabel.for_action(&"interact"), KeyLabel.for_action(&"attack_z")]
 	hint.add_theme_font_size_override("font_size", 16)
 	hint.add_theme_color_override("font_color", Color(0.75, 0.75, 0.8))
 	rows.add_child(hint)

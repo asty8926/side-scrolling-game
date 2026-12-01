@@ -6,6 +6,8 @@ extends GutTest
 
 func after_each() -> void:
 	SimDriver.setup_override = &""  # the gate test changes setup
+	for action: StringName in [&"interact", &"attack_z", &"attack_x", &"up", &"down"]:
+		Input.action_release(action)  # parse_input_event presses stay held
 
 
 func _driver(setup: StringName = &"town") -> SimDriver:
@@ -155,3 +157,12 @@ func test_the_z_that_closes_a_talk_does_not_kick() -> void:
 	assert_null(view.talking_to())
 	driver.step_once()
 	assert_eq(driver.world.fighters[0].move, SimFighter.NO_MOVE, "no kick on resume")
+
+
+func test_the_hint_names_the_bound_keys() -> void:
+	var driver: SimDriver = _driver()
+	var view: TownView = _town_view(driver)
+	await get_tree().process_frame
+	var hint: Label = view.find_child("Hint", true, false) as Label
+	assert_string_contains(hint.text, KeyLabel.for_action(&"attack_z"))
+	assert_string_contains(hint.text, KeyLabel.for_action(&"interact"))
