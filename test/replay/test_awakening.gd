@@ -397,3 +397,31 @@ func test_press_free_frozen_frames_fold_into_one() -> void:
 	assert_eq(history.held_now(), InputFrame.RIGHT, "the folded frame keeps the newest held buttons")
 	history.push(InputFrame.new(0))
 	assert_true(history.buffered_press(InputFrame.Z, 1), "the press is one live tick old")
+
+
+func test_double_tap_counts_folded_frozen_ticks() -> void:
+	var history: InputHistory = InputHistory.new()
+	history.push(InputFrame.from_held(0, 0, InputFrame.RIGHT))
+	history.push(InputFrame.new(0))
+	for _i: int in 18:
+		history.push(InputFrame.new(0))
+		history.mark_frozen()
+	history.push(InputFrame.from_held(0, 0, InputFrame.RIGHT))
+	assert_false(history.double_tap(InputFrame.RIGHT, 12), "the taps are 20 ticks apart, the freeze included")
+	var quick: InputHistory = InputHistory.new()
+	quick.push(InputFrame.from_held(0, 0, InputFrame.RIGHT))
+	for _i: int in 3:
+		quick.push(InputFrame.new(0))
+		quick.mark_frozen()
+	quick.push(InputFrame.from_held(0, 0, InputFrame.RIGHT))
+	assert_true(quick.double_tap(InputFrame.RIGHT, 12), "4 ticks apart is still a double tap")
+
+
+func test_a_hot_reload_clamps_stored_beads() -> void:
+	var world: SimWorld = _world()
+	world.fighters[0].awk_beads = 3
+	var index: int = world.fighters[0].character
+	var data: CharacterData = world.characters[index].duplicate() as CharacterData
+	data.awk_max_beads = 1
+	assert_eq(world.replace_character(index, data).size(), 0)
+	assert_eq(world.fighters[0].awk_beads, 1)

@@ -193,6 +193,8 @@ func replace_character(index: int, data: CharacterData) -> Array[String]:
 		fighter.mp = mini(fighter.mp, data.max_mp * SimFighter.MP_UNIT)
 		# Nature's Force never exceeds the new capacity (0 turns it off).
 		fighter.nf = mini(fighter.nf, data.nf_max)
+		# Stored beads never exceed the new awakening cap (0 when it is off).
+		fighter.awk_beads = mini(fighter.awk_beads, data.awk_max_beads)
 		# A Mana Break charge never exceeds the MP it would spend.
 		fighter.mana_break = mini(fighter.mana_break, fighter.mp)
 		if fighter.move != SimFighter.NO_MOVE:
