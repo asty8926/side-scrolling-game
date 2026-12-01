@@ -15,12 +15,14 @@ extends Node3D
 ## View size per monster kind (bosses read bigger; the sim hurtbox is set in data). # ours
 const MONSTER_SCALES: Dictionary[StringName, float] = {
 	&"phoru_chief": 1.45,
+	&"phoru_king": 1.9,
 }
 ## Body colors per monster kind (others use monster_color). # ours
 const MONSTER_COLORS: Dictionary[StringName, Color] = {
 	&"thief_phoru": Color(0.62, 0.42, 0.85),
 	&"slinger_phoru": Color(0.45, 0.78, 0.38),
 	&"phoru_chief": Color(0.78, 0.22, 0.18),
+	&"phoru_king": Color(0.92, 0.72, 0.2),
 }
 
 

@@ -16,14 +16,19 @@ extends RefCounted
 ##   Slinger Phorus) that stay dead, and a small door to break at the end.
 ## - dungeon_2: data/rooms/dungeon_2.tres, stage 2: three sub-rooms, the
 ##   Phoru Chief in the last one, and a large door.
+## - dungeon_3: data/rooms/dungeon_3.tres, the boss room: no barriers and no
+##   door; the Phoru King (a placeholder boss) and two Phorus. Beating them
+##   ends the dungeon.
 
-const SETUPS: Array[StringName] = [&"empty", &"test_room", &"training", &"arena", &"dungeon", &"dungeon_2"]
+const SETUPS: Array[StringName] = [&"empty", &"test_room", &"training", &"arena", &"dungeon", &"dungeon_2", &"dungeon_3"]
 ## Dungeon stages in order; clearing one loads the next (the last returns to the arena).
-const STAGES: Array[StringName] = [&"dungeon", &"dungeon_2"]
+const STAGES: Array[StringName] = [&"dungeon", &"dungeon_2", &"dungeon_3"]
 const TEST_ROOM: String = "res://data/rooms/test_room.tres"
 const DUNGEON_ROOM: String = "res://data/rooms/dungeon_1.tres"
 const DUNGEON_ROOM_2: String = "res://data/rooms/dungeon_2.tres"
 const PHORU_CHIEF: String = "res://data/characters/phoru_chief.tres"
+const DUNGEON_ROOM_3: String = "res://data/rooms/dungeon_3.tres"
+const PHORU_KING: String = "res://data/characters/phoru_king.tres"
 const THIEF_PHORU: String = "res://data/characters/thief_phoru.tres"
 const SLINGER_PHORU: String = "res://data/characters/slinger_phoru.tres"
 ## Monsters of the first dungeon stage, left to right: [character path, x].
@@ -46,6 +51,12 @@ const DUNGEON_2_MONSTERS: Array[Array] = [
 	[SLINGER_PHORU, 13500],
 	[SLINGER_PHORU, 19500],
 	[PHORU_CHIEF, 18000],
+]
+## The boss room: the Phoru King (placeholder boss) with two Phorus. # ours
+const DUNGEON_3_MONSTERS: Array[Array] = [
+	[PHORU_KING, 10000],
+	[PHORU, 4000],
+	[PHORU, 15000],
 ]
 const RANGER_MOVEMENT: String = "res://data/characters/ranger_movement.tres"
 const INPUT_SETTINGS: String = "res://data/input_settings.tres"
@@ -77,6 +88,8 @@ static func create(setup: StringName, world_seed: int) -> SimWorld:
 			return _dungeon(world_seed)
 		&"dungeon_2":
 			return _dungeon(world_seed, DUNGEON_ROOM_2, DUNGEON_2_MONSTERS)
+		&"dungeon_3":
+			return _dungeon(world_seed, DUNGEON_ROOM_3, DUNGEON_3_MONSTERS)
 	push_error("SimSetup: unknown setup '%s'" % setup)
 	return null
 

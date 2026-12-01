@@ -316,7 +316,11 @@ static func skill_text(skill: MoveData, fighter: SimFighter) -> String:
 ## Top-left room name for a SimSetup.
 static func room_title(setup: StringName) -> String:
 	var stage: int = SimSetup.STAGES.find(setup)
-	return "Dungeon  -  Stage %d" % (stage + 1) if stage >= 0 else "Training Room"
+	if stage < 0:
+		return "Training Room"
+	if stage == SimSetup.STAGES.size() - 1:
+		return "Dungeon  -  Boss"
+	return "Dungeon  -  Stage %d" % (stage + 1)
 
 
 ## "KO" banner while the player is dead, with the respawn countdown.

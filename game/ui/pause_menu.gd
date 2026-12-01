@@ -26,6 +26,7 @@ const CONTROLS: Array[Array] = [
 const ROOMS: Array[Array] = [
 	[&"arena", "Training room"],
 	[&"dungeon", "Dungeon: stage 1"],
+	[&"dungeon_3", "Dungeon: boss room"],
 ]
 const DEBUG_CONTROLS: Array[Array] = [
 	[&"debug_overlay", "debug overlay"],
