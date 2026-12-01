@@ -9,16 +9,16 @@ extends Resource
 
 const LETTERS: Array[String] = ["SS", "S", "A", "B", "C", "D"]
 
-## Most hits in one combo: at least this many for each letter.
+## Most hits in one combo: at least this many for each letter. # proposal, tune
 @export var combo: PackedInt32Array = PackedInt32Array([30, 20, 12, 7, 3])
-## Technique points (DungeonRun.technique): at least this many.
+## Technique points (DungeonRun.technique): at least this many. # proposal, tune
 @export var technique: PackedInt32Array = PackedInt32Array([300, 220, 150, 90, 40])
-## Hits taken: at most this many.
+## Hits taken: at most this many. # proposal, tune
 @export var hits_taken: PackedInt32Array = PackedInt32Array([0, 3, 6, 10, 15])
-## Clear time in seconds: at most this long.
+## Clear time in seconds: at most this long. # proposal, tune
 @export var seconds: PackedInt32Array = PackedInt32Array([150, 210, 270, 360, 480])
 ## The overall letter is at most this many letters better than the worst
-## category (one bad category caps the rank).
+## category (one bad category caps the rank). # proposal, tune
 @export_range(0, 5) var worst_cap: int = 2
 
 
