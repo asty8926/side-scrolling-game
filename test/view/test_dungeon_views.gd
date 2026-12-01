@@ -206,6 +206,8 @@ func test_breaking_the_last_stage_door_returns_to_the_arena() -> void:
 		driver.step_once()
 	banner._process(StageBanner.FADE_SECONDS + 0.05)
 	assert_eq(driver.setup, &"arena")
+	banner._process(StageBanner.FADE_SECONDS + 0.05)
+	assert_eq(banner.fade_amount(), 0.0, "an in-place return fades back in")
 	StageBanner.fade_in_pending = false
 
 
