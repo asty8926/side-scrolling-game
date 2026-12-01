@@ -204,6 +204,8 @@ func validate() -> Array[String]:
 		problems.append("startup and recovery must be >= 0, active >= 1")
 	if hitstun_ticks < 0 or damage_percent < 0 or pushback < 0 or hitstop_ticks < 0:
 		problems.append("damage_percent, hitstun_ticks, pushback and hitstop_ticks must be >= 0")
+	if hitstop_ticks > InputHistory.MAX_FREEZE_TICKS:
+		problems.append("hitstop_ticks must be <= %d, got %d" % [InputHistory.MAX_FREEZE_TICKS, hitstop_ticks])
 	if launch_vy < 0 or launch_vx < 0 or air_pop_vy < 0:
 		problems.append("launch_vy, launch_vx and air_pop_vy must be >= 0 (launch_vx points away from the attacker)")
 	var on_skill_key: bool = button >= AttackButton.SKILL_1
