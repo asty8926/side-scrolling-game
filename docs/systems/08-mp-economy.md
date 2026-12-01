@@ -11,6 +11,7 @@ sources:
   - https://elwiki.net/w/Skills
   - https://elwiki.net/w/Mana_Break
 - https://elwiki.net/w/Perfect_Storm
+- https://elwiki.net/w/Crescent_Kick
   - https://elwiki.net/w/Way_of_the_Sword
   - https://elwiki.net/w/Nature%27s_Force_System
   - https://www.reddit.com/r/elsword/comments/1gx1dlh/someone_can_explain_me_how_mana_work/
@@ -162,6 +163,28 @@ Deviations: ElWiki says the break does not reset the KD counter when launched; o
 Evidence: `docs/evidence/mana-break.png`. Source: https://elwiki.net/w/Mana_Break
 
 ![Mana Break charge](../evidence/mana-break.png)
+
+## Fourth skill: Crescent Kick (built)
+
+Skill key 4 (physical **C**). Rena does three kicks, and each sends out a cutting wind crescent that passes through and hits up to 4 times (ElWiki: "Perform three kicks, each generating a cutting shockwave of wind. The damage increases when used in an awakened state.").
+
+| Value | Ours | Tag |
+|---|---|---|
+| MP cost | 180 | [doc] ElWiki |
+| Cooldown | 15 s (900 ticks) | [doc] ElWiki |
+| Damage per hit | 306% for the first two crescents, 522% for the last (PvE) | [doc] ElWiki |
+| Awakened damage | 413% / 706%, with the +20% awakening bonus on top | [doc] ElWiki |
+| Hits | up to 4 per crescent ("Average assumes 4 hits per crescent") | [doc] ElWiki |
+| Kicks (startup/active/recovery) | 8/2/4, 8/2/4, 10/2/24, chained by `next_move` | [ours] |
+| Crescent | 1.2 m wide, 1.8 m tall, 40 sub/tick, 32 ticks, re-hit every 6 ticks | [ours] |
+
+New sim piece: `MoveData.awakened_damage_percent` replaces `damage_percent` while the user is awakened. ProjectileView draws fast multi-hit waves (speed ≥ 20) as a thin upright translucent arc (`crescent`); slow ones stay tornadoes.
+
+Deviation: "Uses 2 NF on hit" (the Nature's Force skill tiers) is not built yet.
+
+Evidence: `docs/evidence/crescent-kick.png`. Source: https://elwiki.net/w/Crescent_Kick
+
+![Crescent Kick](../evidence/crescent-kick.png)
 
 ## Sources
 

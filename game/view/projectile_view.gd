@@ -45,12 +45,18 @@ func drawn_count() -> int:
 	return _meshes.size()
 
 
+## Multi-hit projectiles at least this fast are drawn as wind crescents.
+const CRESCENT_MIN_SPEED: int = 20
+
+
 ## Look of a projectile in flight (public for tests): a monster's stone, a
 ## multi-hit tornado (Perfect Storm), a skill's big arrow, or a plain arrow.
 static func style_of(world: SimWorld, projectile: SimProjectile) -> StringName:
 	var shot: ProjectileData = SimCombat.projectile_data(world, projectile)
 	if shot != null and shot.is_multi_hit():
-		return &"storm"
+		# A fast multi-hit wave is a wind crescent (Crescent Kick); a slow one
+		# is a lingering tornado (Perfect Storm).
+		return &"crescent" if shot.speed >= CRESCENT_MIN_SPEED else &"storm"
 	for f: SimFighter in world.fighters:
 		if f.id == projectile.owner and f.player == SimFighter.NO_PLAYER:
 			return &"stone"
@@ -115,6 +121,23 @@ func _make_mesh(style: StringName, shot: ProjectileData, dir: int) -> MeshInstan
 			ball.rings = 4
 			mesh.mesh = ball
 			mesh.material_override = _stone_material
+		&"crescent":
+			# A cutting wind crescent: a thin translucent arc standing upright,
+			# facing the camera.
+			var arc: TorusMesh = TorusMesh.new()
+			arc.outer_radius = height * 0.5
+			arc.inner_radius = height * 0.42
+			arc.rings = 16
+			arc.ring_segments = 6
+			mesh.mesh = arc
+			mesh.rotation.x = PI * 0.5
+			mesh.scale = Vector3(width / maxf(height, 0.001), 1.0, 1.0)
+			var cut: StandardMaterial3D = StandardMaterial3D.new()
+			cut.albedo_color = Color(0.85, 1.0, 0.9, 0.6)
+			cut.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			cut.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			cut.cull_mode = BaseMaterial3D.CULL_DISABLED
+			mesh.material_override = cut
 		&"storm":
 			# A spinning funnel of wind: a translucent green cone, wide at the
 			# top, with two brighter rings.

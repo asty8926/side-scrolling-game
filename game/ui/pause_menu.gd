@@ -19,7 +19,7 @@ const CONTROLS: Array[Array] = [
 	[&"skill_1", "skill 1: Rail Stinger (100 MP)"],
 	[&"skill_2", "skill 2: Assault Kick (70 MP)"],
 	[&"skill_3", "skill 3: Perfect Storm (200 MP)"],
-	[&"skill_4", "skill 4"],
+	[&"skill_4", "skill 4: Crescent Kick (180 MP)"],
 	[&"awaken", "awaken"],
 ]
 ## Rooms the menu can jump to: [setup, button text].
