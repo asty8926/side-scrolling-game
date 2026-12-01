@@ -21,6 +21,9 @@ var _line: Label
 var _talking: NpcData = null
 var _line_index: int = 0
 var _runner: DialogueRunner = null
+var _shop: ShopView
+## Where shop purchases are saved (tests point it at a scratch file).
+var save_path: String = SaveGame.default_path
 var _choice: int = 0
 ## Dialogue flags set this session (set_flag actions); shared by every NPC.
 var flags: Dictionary[StringName, bool] = {}
@@ -79,11 +82,20 @@ func move_choice(step: int) -> void:
 func interact() -> void:
 	if town == null:
 		return
+	if _shop != null and _shop.is_open():
+		_shop.confirm()
+		if not _shop.is_open():
+			_close()
+		return
 	if _runner != null:
 		_runner.advance(_choice)
 		_choice = 0
 		if _runner.is_done():
+			var requests: PackedStringArray = _runner.requests
 			_close()
+			for request: String in requests:
+				if request.begins_with("open_shop:"):
+					open_shop(StringName(request.trim_prefix("open_shop:")))
 		else:
 			_show_node()
 		return
@@ -115,6 +127,23 @@ func interact() -> void:
 	driver.menu_paused = true
 
 
+## The shop window (public for tests).
+func shop_view() -> ShopView:
+	return _shop
+
+
+## Opens the shop `id` (data/shops/<id>.tres); the sim waits while it is open.
+func open_shop(id: StringName) -> void:
+	var stock: ShopData = ShopData.for_id(id)
+	if stock == null or not stock.validate().is_empty():
+		push_warning("TownView: cannot open shop %s" % id)
+		return
+	_shop.save_path = save_path
+	_shop.open(stock)
+	_prompt.visible = false
+	driver.menu_paused = true
+
+
 func _show_node() -> void:
 	var shown: DialogueNode = _runner.current()
 	var text: String = shown.text
@@ -134,6 +163,20 @@ func _close() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if town == null or event.is_echo():
 		return
+	if _shop != null and _shop.is_open():
+		var handled: bool = true
+		if event.is_action_pressed(&"up") or event.is_action_pressed(&"down"):
+			_shop.move(-1 if event.is_action_pressed(&"up") else 1)
+		elif event.is_action_pressed(&"attack_x"):
+			_shop.close()
+			_close()
+		elif event.is_action_pressed(&"interact") or event.is_action_pressed(&"attack_z") or event.is_action_pressed(&"ui_accept"):
+			interact()
+		else:
+			handled = false
+		if handled:
+			get_viewport().set_input_as_handled()
+		return
 	if _runner != null and (event.is_action_pressed(&"up") or event.is_action_pressed(&"down")):
 		move_choice(-1 if event.is_action_pressed(&"up") else 1)
 		get_viewport().set_input_as_handled()
@@ -151,7 +194,8 @@ func _player_x() -> int:
 func _on_ticked(_tick: int) -> void:
 	var x: int = _player_x()
 	var npc: NpcData = town.npc_near(x)
-	_prompt.visible = _talking == null and (npc != null or town.at_gate(x))
+	var busy: bool = _talking != null or (_shop != null and _shop.is_open())
+	_prompt.visible = not busy and (npc != null or town.at_gate(x))
 	if npc != null:
 		_prompt.text = "[%s]  Talk to %s" % [KeyLabel.for_action(&"interact"), npc.display_name]
 	elif town.at_gate(x):
@@ -230,6 +274,8 @@ func _build() -> void:
 	_box.offset_bottom = -110.0
 	_box.visible = false
 	_ui.add_child(_box)
+	_shop = ShopView.new()
+	_ui.add_child(_shop)
 	var rows: VBoxContainer = VBoxContainer.new()
 	_box.add_child(rows)
 	_speaker = Label.new()

@@ -7,8 +7,9 @@ extends Resource
 ## reachable and able to reach an END, and actions/conditions can never loop
 ## without a line or choice in between (the runner would hang).
 
-## Actions an ACTION node may run. set_flag needs a flag name; give_item and
-## open_shop are recorded as requests for the shop and inventory UI to come.
+## Actions an ACTION node may run, each with an arg: set_flag / clear_flag a
+## flag name; give_item an item id (recorded for the inventory to come);
+## open_shop a shop in data/shops (the town opens it when the talk ends).
 const ACTIONS: Array[StringName] = [&"set_flag", &"clear_flag", &"give_item", &"open_shop"]
 
 @export var start: StringName = &""
@@ -76,8 +77,15 @@ static func _node_problems(each: DialogueNode, ids: Dictionary[StringName, Dialo
 		DialogueNode.Kind.ACTION:
 			if not ACTIONS.has(each.action):
 				problems.append("action %s runs unknown %s (known: %s)" % [each.id, each.action, ", ".join(ACTIONS)])
-			elif each.action != &"open_shop" and each.arg == &"":
+			elif each.arg == &"":
 				problems.append("action %s (%s) needs an arg" % [each.id, each.action])
+			elif each.action == &"open_shop":
+				var shop: ShopData = ShopData.for_id(each.arg)
+				if shop == null:
+					problems.append("action %s opens missing shop %s%s.tres" % [each.id, ShopData.DIR, each.arg])
+				else:
+					for problem: String in shop.validate():
+						problems.append("shop %s: %s" % [each.arg, problem])
 		DialogueNode.Kind.CONDITION:
 			if each.arg == &"":
 				problems.append("condition %s needs a flag in arg" % each.id)

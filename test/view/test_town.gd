@@ -4,8 +4,12 @@ extends GutTest
 ## east end. NPCs and dialogue are view data.
 
 
+const SAVE: String = "user://test_town_shop.cfg"
+
+
 func after_each() -> void:
 	SimDriver.setup_override = &""  # the gate test changes setup
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 
 
 func _driver(setup: StringName = &"town") -> SimDriver:
@@ -166,7 +170,75 @@ func test_the_merchant_remembers_the_elder() -> void:
 	assert_string_contains(view.shown_line(), "Food for the road")
 	view.interact()
 	view.interact()
+	view.move_choice(1)  # "Not now"
+	view.interact()
 	assert_null(view.talking_to())
 	view.flags[&"met_elder"] = true
 	_talk_to(driver, view, pell)
 	assert_string_contains(view.shown_line(), "Corrin sent you")
+
+
+func _rich_save(ed: int) -> void:
+	var save: SaveGame = SaveGame.new()
+	save.ed = ed
+	assert_eq(save.save_to(SAVE), OK)
+
+
+func test_pell_opens_his_shop_and_a_purchase_is_saved() -> void:
+	_rich_save(200)
+	var driver: SimDriver = _driver()
+	var view: TownView = _town_view(driver)
+	view.save_path = SAVE
+	await get_tree().process_frame
+	_talk_to(driver, view, view.town.npcs[1])
+	view.interact()
+	view.interact()
+	assert_string_contains(view.shown_line(), "Show me your wares")
+	view.interact()
+	var shop: ShopView = view.shop_view()
+	assert_true(shop.is_open(), "the dialogue's open_shop action opens the shop")
+	assert_true(driver.menu_paused, "the sim waits while shopping")
+	assert_string_contains(shop.list_text(), "▶ Apple")
+	assert_false(shop.list_text().to_lower().contains("mana"), "no MP potions")
+	_press(&"interact")  # buy an apple (50 ED)
+	await get_tree().process_frame
+	assert_eq(SaveGame.load_from(SAVE).ed, 150)
+	assert_eq(SaveGame.load_from(SAVE).items[&"apple"], 1)
+	_press(&"down")
+	await get_tree().process_frame
+	_press(&"down")
+	await get_tree().process_frame
+	assert_false(shop.confirm(), "roast meat costs 300, only 150 left")
+	assert_eq(SaveGame.load_from(SAVE).ed, 150)
+	_press(&"attack_x")
+	await get_tree().process_frame
+	assert_false(shop.is_open())
+	assert_false(driver.menu_paused)
+
+
+func test_the_leave_row_closes_the_shop() -> void:
+	var driver: SimDriver = _driver()
+	var view: TownView = _town_view(driver)
+	view.save_path = SAVE
+	await get_tree().process_frame
+	view.open_shop(&"pell")
+	var shop: ShopView = view.shop_view()
+	shop.move(-1)  # wraps to Leave
+	assert_eq(shop.selected(), shop.shop.items.size())
+	view.interact()
+	assert_false(shop.is_open())
+	assert_false(driver.menu_paused)
+
+
+func test_the_shop_data_is_valid_and_has_no_mp_potions() -> void:
+	var stock: ShopData = ShopData.for_id(&"pell")
+	assert_eq(stock.validate(), [] as Array[String])
+	var bad: ShopData = stock.duplicate(true) as ShopData
+	var potion: ItemData = ItemData.new()
+	potion.id = &"mana_potion"
+	potion.display_name = "Mana Potion"
+	bad.items.append(potion)
+	bad.items.append(stock.items[0])
+	var problems: String = "; ".join(bad.validate())
+	assert_string_contains(problems, "MP potions")
+	assert_string_contains(problems, "twice")

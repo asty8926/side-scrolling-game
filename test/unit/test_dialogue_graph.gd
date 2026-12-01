@@ -85,8 +85,9 @@ func test_the_runner_follows_flags_choices_and_requests() -> void:
 	assert_eq(DialogueRunner.new(graph, flags).current().id, &"again")
 	var shop: DialogueNode = _node(&"a", K.ACTION, &"b")
 	shop.action = &"open_shop"
+	shop.arg = &"pell"
 	var shop_runner: DialogueRunner = DialogueRunner.new(_graph([shop, _node(&"b", K.LINE, &"c"), _node(&"c", K.END)]), {})
-	assert_eq(shop_runner.requests, PackedStringArray(["open_shop:"]))
+	assert_eq(shop_runner.requests, PackedStringArray(["open_shop:pell"]))
 	assert_eq(shop_runner.current().id, &"b")
 
 
@@ -95,3 +96,10 @@ func test_an_npc_with_a_broken_dialogue_is_refused() -> void:
 	npc.display_name = "Broken"
 	npc.dialogue = _graph([_node(&"a", K.LINE, &"nowhere")])
 	assert_true(_has(npc.validate(), "Broken: dialogue node a leads to missing node"))
+
+
+func test_open_shop_needs_a_real_shop() -> void:
+	var shop: DialogueNode = _node(&"a", K.ACTION, &"b")
+	shop.action = &"open_shop"
+	shop.arg = &"no_such_shop"
+	assert_true(_has(_graph([shop, _node(&"b", K.END)]).validate(), "missing shop"))

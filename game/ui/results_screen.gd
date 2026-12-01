@@ -49,6 +49,9 @@ func show_run(run: DungeonRun) -> void:
 		var best: Label = _label(("NEW BEST!  " if new_best else "Best  ") + save.best_text() + "   (clears: %d)" % save.clears, 22, Color(1.0, 0.86, 0.38) if new_best else Color(0.85, 0.85, 0.9))
 		best.name = "Best"
 		_rows.add_child(best)
+		var earned: Label = _label("+%d ED   (wallet %d)" % [SaveGame.CLEAR_ED[overall], save.ed], 20, Color(0.95, 0.9, 0.6))
+		earned.name = "Earned"
+		_rows.add_child(earned)
 	var hint: Label = _label("Z  -  continue", 20, Color(0.85, 0.85, 0.9))
 	hint.name = "Hint"
 	_rows.add_child(hint)

@@ -48,8 +48,8 @@ sources:
 - [ ] Localization-ready: lines referenced by key (FR/EN later; Asty is French-speaking).
 
 **Shops**
-- [ ] Shop = data (inventory list, prices, stock rules); buy/sell UI with keyboard navigation; currency counter.
-- [ ] Shops are Godot Resources (`.tres`) edited in the inspector (custom inspector if the item list gets clumsy), hot-reloadable.
+- [ ] (buy only; no stock rules or selling yet) Shop = data (inventory list, prices, stock rules); buy/sell UI with keyboard navigation; currency counter.
+- [x] (no custom inspector yet) Shops are Godot Resources (`.tres`) edited in the inspector (custom inspector if the item list gets clumsy), hot-reloadable.
 
 ## First town (built)
 
@@ -65,7 +65,7 @@ sources:
   - Interact or Z shows the next line. The sim waits while the box is open (`menu_paused`).
   - Walking into the gate starts dungeon stage 1.
 - NPCs and dialogue are view and app data, never sim state: talking is single-player UI, and co-op towns are a later concern (doc 12).
-- Not built yet: shops and currency, portraits and typewriter text, minimap icons, and a real town backdrop (it reuses the training hall).
+- Not built yet: selling, using items, the blacksmith and accessory shops, portraits and typewriter text, minimap icons, and a real town backdrop (it reuses the training hall).
 
 Evidence: `docs/evidence/town.png`.
 
@@ -110,3 +110,12 @@ Evidence: `docs/evidence/town.png`.
 
 ![Elder Village](../images/town/2-Vnew2.png)
 ![Elder map](../images/town/Elder_Village_Map.png)
+
+## First shop (built)
+
+- Currency: **ED** (Elsword's currency name). The save keeps `wallet/ed` and an `items` section (id -> count), validated at load like the rest.
+- Until monsters drop ED, each clear pays ED by overall rank: SS 1500, S 1200, A 1000, B 800, C 600, D 400 [ours]. The results screen shows "+N ED (wallet M)".
+- `ItemData` (id, name, kind, price, description) and `ShopData` (title, items) are `.tres` in `data/shops/<id>.tres`. Validation: a title, at least one item, unique ids, prices >= 1, and no MP potions (`mana_potion` ids) unless the shop allows them.
+- Dialogue opens a shop with the action `open_shop` and the shop id as arg; the graph validator checks that the shop exists and is valid. The shop opens when the talk ends.
+- Pell's Provisions (`data/shops/pell.tres`) [ours]: Apple 50, Baked Bread 120, Roast Meat 300, Antidote 80. Items are only kept for now; using them comes with the inventory.
+- `ShopView`: ↑/↓ choose (wraps over the items and a Leave row), Interact/Z buys, X or Leave closes; the sim waits while it is open. Each purchase is saved at once; not enough ED shows a message and spends nothing.

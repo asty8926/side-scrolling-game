@@ -117,3 +117,35 @@ func test_a_failed_write_after_a_recovery_keeps_the_recovered_save() -> void:
 	assert_true(FileAccess.file_exists(PATH), "the recovered save is the primary file again")
 	assert_false(FileAccess.file_exists(PATH + ".tmp"), "the failed staging file is removed")
 	assert_eq(SaveGame.load_from(PATH).clears, 1, "the recovered progress survives")
+
+
+func test_ed_and_items_round_trip_and_clears_pay_ed() -> void:
+	var save: SaveGame = SaveGame.new()
+	save.record_clear(2, 600 * 60)
+	assert_eq(save.ed, SaveGame.CLEAR_ED[2], "a clear pays ED by rank")
+	var apple: ItemData = ItemData.new()
+	apple.id = &"apple"
+	apple.display_name = "Apple"
+	apple.price = 50
+	assert_true(save.buy(apple))
+	assert_true(save.buy(apple))
+	assert_eq(save.save_to(PATH), OK)
+	var loaded: SaveGame = SaveGame.load_from(PATH)
+	assert_eq(loaded.ed, SaveGame.CLEAR_ED[2] - 100)
+	assert_eq(loaded.items[&"apple"], 2)
+	loaded.ed = 10
+	assert_false(loaded.buy(apple), "not enough ED")
+	assert_eq(loaded.items[&"apple"], 2)
+
+
+func test_bad_wallet_values_are_dropped() -> void:
+	var config: ConfigFile = ConfigFile.new()
+	config.set_value("save", "version", SaveGame.VERSION)
+	config.set_value("wallet", "ed", -5)
+	config.set_value("items", "apple", 0)
+	config.set_value("items", "bread", 3)
+	config.save(PATH)
+	var save: SaveGame = SaveGame.load_from(PATH)
+	assert_eq(save.ed, 0)
+	assert_false(save.items.has(&"apple"))
+	assert_eq(save.items[&"bread"], 3)

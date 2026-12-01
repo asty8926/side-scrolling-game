@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="ShopData" load_steps=7 format=3 uid="uid://oh0mcu53tmqy"]
+
+[ext_resource type="Script" uid="uid://bvctftxigpuaj" path="res://game/town/shop_data.gd" id="1_shop"]
+[ext_resource type="Script" uid="uid://6w0py03vfc22" path="res://game/town/item_data.gd" id="2_item"]
+
+[sub_resource type="Resource" id="Item_apple"]
+script = ExtResource("2_item")
+id = &"apple"
+display_name = "Apple"
+price = 50
+description = "A crisp forest apple. Restores a little HP (items cannot be used yet)."
+
+[sub_resource type="Resource" id="Item_baked_bread"]
+script = ExtResource("2_item")
+id = &"baked_bread"
+display_name = "Baked Bread"
+price = 120
+description = "Fresh from the village oven. Restores some HP (not usable yet)."
+
+[sub_resource type="Resource" id="Item_roast_meat"]
+script = ExtResource("2_item")
+id = &"roast_meat"
+display_name = "Roast Meat"
+price = 300
+description = "A traveller's feast. Restores a lot of HP (not usable yet)."
+
+[sub_resource type="Resource" id="Item_antidote"]
+script = ExtResource("2_item")
+id = &"antidote"
+display_name = "Antidote"
+price = 80
+description = "Cures poison (not usable yet)."
+
+[resource]
+script = ExtResource("1_shop")
+title = "Pell's Provisions"
+items = Array[ExtResource("2_item")]([SubResource("Item_apple"), SubResource("Item_baked_bread"), SubResource("Item_roast_meat"), SubResource("Item_antidote")])
