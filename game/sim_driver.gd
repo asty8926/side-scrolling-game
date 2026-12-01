@@ -52,6 +52,7 @@ func _ready() -> void:
 		setup = setup_override
 	var created: SimWorld = SimSetup.create(setup, world_seed)
 	if created == null:
+		carry = PackedInt64Array()  # never carry HP/MP into a later, unrelated setup
 		set_physics_process(false)
 		return
 	world = created
