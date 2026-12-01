@@ -425,3 +425,28 @@ func test_a_hot_reload_clamps_stored_beads() -> void:
 	data.awk_max_beads = 1
 	assert_eq(world.replace_character(index, data).size(), 0)
 	assert_eq(world.fighters[0].awk_beads, 1)
+
+
+func test_a_frozen_press_survives_two_freezes_of_direction_mashing() -> void:
+	# Co-op style: Z early in one freeze, ↑ / ↓ alternated on every frozen
+	# tick, and a second freeze right after the first (another player).
+	var world: SimWorld = _world()
+	var ranger: SimFighter = world.fighters[0]
+	ranger.awk_beads = 1
+	_awaken(world)
+	_step(world, InputFrame.Z)
+	var previous: int = InputFrame.Z
+	for i: int in InputHistory.CAPACITY * 2:
+		if i == InputHistory.MAX_FREEZE_TICKS:
+			ranger.hitstop = InputHistory.MAX_FREEZE_TICKS  # the second freeze
+		var held: int = InputFrame.UP if i % 2 == 0 else InputFrame.DOWN
+		_step(world, held, previous)
+		previous = held
+		if ranger.hitstop == 0:
+			ranger.hitstop = 1 if i < InputHistory.CAPACITY * 2 - 1 else 0
+	for _i: int in 10:
+		_step(world, 0, previous)
+		previous = 0
+		if ranger.move != SimFighter.NO_MOVE:
+			break
+	assert_ne(ranger.move, SimFighter.NO_MOVE, "the Z outlives the mashing and both freezes")
