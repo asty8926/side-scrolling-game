@@ -217,7 +217,10 @@ static func _tick_awakening(world: SimWorld, f: SimFighter, data: CharacterData,
 		if f.awk_ticks == 0:
 			f.awk_stacks = 0
 			world.emit_event(&"awaken_end", f.id)
-	if data.awk_max_beads <= 0 or f.awk_beads <= 0 or (history.pressed_ago(0) & InputFrame.AWAKEN) == 0:
+	# Ctrl is buffered like attacks (InputSettings.buffer_ticks), so a press
+	# on a hit-stop tick (when this does not run) still awakens right after;
+	# spending every bead makes it fire once.
+	if data.awk_max_beads <= 0 or f.awk_beads <= 0 or not history.buffered_press(InputFrame.AWAKEN, world.input_settings.buffer_ticks):
 		return
 	if f.is_dead() or f.is_down() or f.hitstun > 0:
 		return
@@ -245,12 +248,13 @@ static func _awakening_charge(world: SimWorld, f: SimFighter, amount_of: int) ->
 		return
 	var amount: int = data.awk_charge_dealt if amount_of == 0 else data.awk_charge_taken
 	f.awk_charge += amount
-	if f.awk_charge >= data.awk_charge_per_bead:
+	# Every full gauge in this hit becomes a bead, up to the cap.
+	while f.awk_charge >= data.awk_charge_per_bead and f.awk_beads < data.awk_max_beads:
 		f.awk_charge -= data.awk_charge_per_bead
 		f.awk_beads += 1
-		if f.awk_beads >= data.awk_max_beads:
-			f.awk_charge = 0
 		world.emit_event(&"awaken_bead", f.id, f.awk_beads)
+	if f.awk_beads >= data.awk_max_beads:
+		f.awk_charge = 0
 
 
 ## Damage with the attacker's awakening bonus.
