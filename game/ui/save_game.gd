@@ -50,14 +50,28 @@ static func load_from(path: String = PATH) -> SaveGame:
 	return save
 
 
-## Writes the progress to `path` (default PATH). Returns the error code.
+## Writes the progress to `path` (default PATH). Returns the error code. The
+## new file is written next to it, read back and checked, then renamed over
+## the old one, so a failed write never loses the previous save.
 func save_to(path: String = PATH) -> Error:
 	var config: ConfigFile = ConfigFile.new()
 	config.set_value("save", "version", VERSION)
 	config.set_value("dungeon", "clears", clears)
 	config.set_value("dungeon", "best_rank", best_rank)
 	config.set_value("dungeon", "best_ticks", best_ticks)
-	return config.save(path)
+	var temp: String = path + ".tmp"
+	var error: Error = config.save(temp)
+	if error == OK:
+		var check: SaveGame = SaveGame.load_from(temp)
+		if check.clears != clears or check.best_rank != best_rank or check.best_ticks != best_ticks:
+			error = ERR_FILE_CORRUPT
+	if error == OK:
+		error = DirAccess.rename_absolute(temp, path)
+	if error != OK:
+		push_warning("SaveGame: could not save %s (error %d); the previous save is kept" % [path, error])
+		if FileAccess.file_exists(temp):
+			DirAccess.remove_absolute(temp)
+	return error
 
 
 ## Counts a finished run. Returns true when the rank or the time is a new best.

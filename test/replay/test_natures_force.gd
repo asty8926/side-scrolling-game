@@ -153,3 +153,57 @@ func test_three_bead_awakening_skills_do_not_spend_nf() -> void:
 	ranger.awk_stacks = 3
 	assert_gt(SimCombat._nature_force(world, ranger, world.fighters[1], _move(world, &"ranger_perfect_storm"), 10), 0)
 	assert_eq(ranger.nf, 5)
+
+
+func test_one_command_still_counts_once_across_hit_stop() -> void:
+	var world: SimWorld = _world()
+	var ranger: SimFighter = world.fighters[0]
+	var dummy: SimFighter = world.fighters[1]
+	var x3: MoveData = _move(world, &"ranger_x3")
+	SimCombat._nature_force(world, ranger, dummy, x3, 100)
+	assert_eq(ranger.nf_commands, 1)
+	dummy.hitstop = 2
+	world.step([InputFrame.from_held(0, 0, 0)] as Array[InputFrame])
+	# The second arrow's key is one tick later after the frozen tick.
+	SimCombat._nature_force(world, ranger, dummy, x3, 101)
+	assert_eq(ranger.nf_commands, 1, "both arrows of one X3 are one command")
+
+
+func test_the_double_jump_z_shockwave_is_the_same_command() -> void:
+	var world: SimWorld = _world()
+	var ranger: SimFighter = world.fighters[0]
+	var moves: MoveSet = world.characters[0].moveset
+	for _i: int in 20:
+		world.step([InputFrame.from_held(0, 0, 0)] as Array[InputFrame])
+	ranger.move = moves.index_of(&"ranger_double_z")
+	ranger.move_tick = 6
+	ranger.nf_last_key = world.tick - ranger.move_tick  # the dive already counted
+	SimCombat.on_land(world, ranger)
+	assert_eq(SimCombat.current_move(world, ranger).id, _move(world, &"ranger_double_z").land_move)
+	var before: int = ranger.nf_commands
+	SimCombat._nature_force(world, ranger, world.fighters[1], SimCombat.current_move(world, ranger), world.tick - ranger.move_tick)
+	assert_eq(ranger.nf_commands, before, "the landing shockwave does not count again")
+
+
+func test_assault_kick_stages_are_not_commands() -> void:
+	var world: SimWorld = _world()
+	var ranger: SimFighter = world.fighters[0]
+	for id: StringName in [&"ranger_assault_kick_rise", &"ranger_assault_kick_wave"]:
+		SimCombat._nature_force(world, ranger, world.fighters[1], _move(world, id), world.tick + ranger.nf_commands + 7)
+	assert_eq(ranger.nf_commands, 0, "a skill's later stages do not build NF")
+
+
+func test_nf_max_must_fit_a_snapshot() -> void:
+	var data: CharacterData = (load(SimSetup.RANGER) as CharacterData).duplicate() as CharacterData
+	data.nf_max = SimFighter.MAX_NF + 1
+	assert_string_contains("; ".join(data.validate()), "nf_max")
+
+
+func test_a_reload_with_a_smaller_nf_max_clamps_nf() -> void:
+	var world: SimWorld = _world()
+	var ranger: SimFighter = world.fighters[0]
+	ranger.nf = 5
+	var smaller: CharacterData = world.characters[0].duplicate() as CharacterData
+	smaller.nf_max = 2
+	assert_eq(world.replace_character(0, smaller), [] as Array[String])
+	assert_eq(ranger.nf, 2)
