@@ -95,3 +95,25 @@ func test_a_replacement_that_lost_the_old_file_still_loads_the_new_save() -> voi
 	var loaded: SaveGame = SaveGame.load_from(PATH)
 	assert_eq(loaded.clears, 1, "progress comes from the temporary file")
 	assert_eq(loaded.best_rank, 0)
+
+
+func test_a_file_without_a_version_starts_fresh() -> void:
+	var config: ConfigFile = ConfigFile.new()
+	config.set_value("dungeon", "clears", 7)
+	config.save(PATH)
+	assert_eq(SaveGame.load_from(PATH).clears, 0)
+
+
+func test_a_failed_write_after_a_recovery_keeps_the_recovered_save() -> void:
+	var save: SaveGame = SaveGame.new()
+	save.record_clear(0, 200 * 60)
+	assert_eq(save.save_to(PATH), OK)
+	assert_eq(DirAccess.rename_absolute(PATH, PATH + ".tmp"), OK)
+	var loaded: SaveGame = SaveGame.load_from(PATH)
+	# The next write fails after the recovered file is promoted back.
+	loaded.record_clear(1, 300 * 60)
+	loaded.clears = -1  # an impossible value: the read-back check fails
+	assert_ne(loaded.save_to(PATH), OK)
+	assert_true(FileAccess.file_exists(PATH), "the recovered save is the primary file again")
+	assert_false(FileAccess.file_exists(PATH + ".tmp"), "the failed staging file is removed")
+	assert_eq(SaveGame.load_from(PATH).clears, 1, "the recovered progress survives")
