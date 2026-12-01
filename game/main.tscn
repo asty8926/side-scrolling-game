@@ -1,4 +1,4 @@
-[gd_scene load_steps=26 format=3 uid="uid://ct4vh1ogesovc"]
+[gd_scene load_steps=27 format=3 uid="uid://ct4vh1ogesovc"]
 
 [ext_resource type="Script" uid="uid://dlr0ckqydok58" path="res://game/sim_driver.gd" id="1_driver"]
 [ext_resource type="Script" uid="uid://dmgaipp6eaeby" path="res://game/input/input_hint.gd" id="2_hint"]
@@ -22,6 +22,7 @@
 [ext_resource type="Script" uid="uid://c2l1xt0xav7ft" path="res://game/ui/pause_menu.gd" id="15_pause"]
 [ext_resource type="Resource" uid="uid://ca3pskopkg48x" path="res://data/view/side_camera.tres" id="11_cam"]
 [ext_resource type="Script" uid="uid://cej256m60jc4n" path="res://game/ui/minimap.gd" id="31_minimap"]
+[ext_resource type="Script" uid="uid://drvuvxukb3sl7" path="res://game/ui/boss_bar.gd" id="32_bossbar"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_material"]
 sky_top_color = Color(0.32, 0.55, 0.85, 1)
@@ -187,4 +188,8 @@ driver = NodePath("../SimDriver")
 
 [node name="Minimap" type="CanvasLayer" parent="." node_paths=PackedStringArray("driver")]
 script = ExtResource("31_minimap")
+driver = NodePath("../SimDriver")
+
+[node name="BossBar" type="CanvasLayer" parent="." node_paths=PackedStringArray("driver")]
+script = ExtResource("32_bossbar")
 driver = NodePath("../SimDriver")
