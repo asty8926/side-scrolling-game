@@ -12,8 +12,10 @@ enum Role { MERCHANT, BLACKSMITH, ACCESSORIES, STORY }
 @export_range(-100000, 100000, 100, "suffix:sub") var x: int = 0
 ## Body color of the placeholder capsule.
 @export var color: Color = Color(0.8, 0.8, 0.8)
-## Dialogue lines, shown one at a time.
+## Dialogue lines, shown one at a time (used when `dialogue` is not set).
 @export var lines: PackedStringArray = PackedStringArray()
+## A dialogue graph with choices, flags and actions; replaces `lines`.
+@export var dialogue: DialogueGraph
 
 
 ## Role label under the name.
@@ -33,6 +35,9 @@ func validate() -> Array[String]:
 	var problems: Array[String] = []
 	if display_name.strip_edges() == "":
 		problems.append("an NPC needs a name")
-	if lines.is_empty():
+	if dialogue != null:
+		for problem: String in dialogue.validate():
+			problems.append("%s: %s" % [display_name, problem])
+	elif lines.is_empty():
 		problems.append("%s has no dialogue lines" % display_name)
 	return problems

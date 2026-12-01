@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="DialogueGraph" load_steps=8 format=3 uid="uid://b4j63tycjut6i"]
+
+[ext_resource type="Script" uid="uid://i2lbf6o0p4w1" path="res://game/town/dialogue_graph.gd" id="1_graph"]
+[ext_resource type="Script" uid="uid://coshmmmhwrix" path="res://game/town/dialogue_node.gd" id="2_node"]
+
+[sub_resource type="Resource" id="N_start"]
+script = ExtResource("2_node")
+id = &"start"
+kind = 3
+arg = &"met_elder"
+next = &"heard"
+else_next = &"plain"
+
+[sub_resource type="Resource" id="N_plain"]
+script = ExtResource("2_node")
+id = &"plain"
+kind = 0
+text = "Food for the road? My stall opens soon."
+next = &"potions"
+
+[sub_resource type="Resource" id="N_heard"]
+script = ExtResource("2_node")
+id = &"heard"
+kind = 0
+text = "Corrin sent you? Then the forest really is bad. My stall opens soon, I promise."
+next = &"potions"
+
+[sub_resource type="Resource" id="N_potions"]
+script = ExtResource("2_node")
+id = &"potions"
+kind = 0
+text = "Mana potions? Not here, friend. Out there, your combos are your mana."
+next = &"end"
+
+[sub_resource type="Resource" id="N_end"]
+script = ExtResource("2_node")
+id = &"end"
+kind = 4
+
+[resource]
+script = ExtResource("1_graph")
+start = &"start"
+nodes = Array[ExtResource("2_node")]([SubResource("N_start"), SubResource("N_plain"), SubResource("N_heard"), SubResource("N_potions"), SubResource("N_end")])

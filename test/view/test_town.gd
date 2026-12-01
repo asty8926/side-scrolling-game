@@ -66,7 +66,7 @@ func test_talking_to_an_npc_pauses_and_walks_through_the_lines() -> void:
 	var view: TownView = _town_view(driver)
 	await get_tree().process_frame
 	var town: TownData = view.town
-	var elder: NpcData = town.npcs[0]
+	var elder: NpcData = town.npcs[2]  # the smith still speaks plain lines
 	driver.world.fighters[0].x = elder.x - 500
 	driver.step_once()
 	assert_string_contains(view.prompt_text(), elder.display_name)
@@ -119,3 +119,54 @@ func test_the_view_is_off_outside_the_town() -> void:
 	await get_tree().process_frame
 	assert_null(view.town)
 	assert_eq(view.get_child_count(), 0)
+
+
+func _talk_to(driver: SimDriver, view: TownView, npc: NpcData) -> void:
+	driver.world.fighters[0].x = npc.x
+	driver.step_once()
+	view.interact()
+
+
+func test_the_elder_asks_and_the_choice_keys_pick_an_answer() -> void:
+	var driver: SimDriver = _driver()
+	var view: TownView = _town_view(driver)
+	await get_tree().process_frame
+	var elder: NpcData = view.town.npcs[0]
+	_talk_to(driver, view, elder)
+	assert_string_contains(view.shown_line(), "raiding the forest road")
+	view.interact()
+	assert_string_contains(view.shown_line(), "What would you like to know?")
+	assert_string_contains(view.shown_line(), "▶ The Phoru King")
+	assert_true(view.flags.has(&"met_elder"), "meeting the elder sets a flag")
+	_press(&"down")
+	await get_tree().process_frame
+	assert_eq(view.choice_index(), 1)
+	assert_string_contains(view.shown_line(), "▶ The doors")
+	_press(&"interact")
+	await get_tree().process_frame
+	assert_string_contains(view.shown_line(), "Break them")
+	view.interact()
+	view.move_choice(-1)  # wraps from the first option to Goodbye
+	assert_eq(view.choice_index(), 2)
+	view.interact()
+	assert_string_contains(view.shown_line(), "east of the village")
+	view.interact()
+	assert_null(view.talking_to())
+	assert_false(driver.menu_paused)
+	_talk_to(driver, view, elder)
+	assert_string_contains(view.shown_line(), "Back again", "a second visit skips the greeting")
+
+
+func test_the_merchant_remembers_the_elder() -> void:
+	var driver: SimDriver = _driver()
+	var view: TownView = _town_view(driver)
+	await get_tree().process_frame
+	var pell: NpcData = view.town.npcs[1]
+	_talk_to(driver, view, pell)
+	assert_string_contains(view.shown_line(), "Food for the road")
+	view.interact()
+	view.interact()
+	assert_null(view.talking_to())
+	view.flags[&"met_elder"] = true
+	_talk_to(driver, view, pell)
+	assert_string_contains(view.shown_line(), "Corrin sent you")

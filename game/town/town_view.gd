@@ -20,6 +20,10 @@ var _speaker: Label
 var _line: Label
 var _talking: NpcData = null
 var _line_index: int = 0
+var _runner: DialogueRunner = null
+var _choice: int = 0
+## Dialogue flags set this session (set_flag actions); shared by every NPC.
+var flags: Dictionary[StringName, bool] = {}
 var _gate_used: bool = false
 
 
@@ -56,9 +60,32 @@ func prompt_text() -> String:
 	return _prompt.text if _prompt.visible else ""
 
 
-## Talks to the nearby NPC, or shows the next line, or closes the box.
+## The highlighted choice while a choice is on screen (public for tests).
+func choice_index() -> int:
+	return _choice
+
+
+## Moves the choice highlight by `step`, wrapping around.
+func move_choice(step: int) -> void:
+	if _runner == null or _runner.current() == null or _runner.current().kind != DialogueNode.Kind.CHOICE:
+		return
+	var count: int = _runner.current().choices.size()
+	_choice = posmod(_choice + step, count)
+	_show_node()
+
+
+## Talks to the nearby NPC, or shows the next line (or picks the highlighted
+## choice), or closes the box.
 func interact() -> void:
 	if town == null:
+		return
+	if _runner != null:
+		_runner.advance(_choice)
+		_choice = 0
+		if _runner.is_done():
+			_close()
+		else:
+			_show_node()
 		return
 	if _talking != null:
 		_line_index += 1
@@ -70,23 +97,46 @@ func interact() -> void:
 	var npc: NpcData = town.npc_near(_player_x())
 	if npc == null:
 		return
+	if npc.dialogue != null:
+		var runner: DialogueRunner = DialogueRunner.new(npc.dialogue, flags)
+		if runner.is_done():
+			return
+		_runner = runner
+		_choice = 0
 	_talking = npc
 	_line_index = 0
 	_speaker.text = "%s  -  %s" % [npc.display_name, NpcData.role_name(npc.role)]
-	_line.text = npc.lines[0]
+	if _runner != null:
+		_show_node()
+	else:
+		_line.text = npc.lines[0]
 	_box.visible = true
 	_prompt.visible = false
 	driver.menu_paused = true
 
 
+func _show_node() -> void:
+	var shown: DialogueNode = _runner.current()
+	var text: String = shown.text
+	if shown.kind == DialogueNode.Kind.CHOICE:
+		for i: int in shown.choices.size():
+			text += "\n%s %s" % ["▶" if i == _choice else "  ", shown.choices[i]]
+	_line.text = text
+
+
 func _close() -> void:
 	_talking = null
+	_runner = null
 	_box.visible = false
 	driver.menu_paused = false
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if town == null or event.is_echo():
+		return
+	if _runner != null and (event.is_action_pressed(&"up") or event.is_action_pressed(&"down")):
+		move_choice(-1 if event.is_action_pressed(&"up") else 1)
+		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed(&"interact") or (_talking != null and (event.is_action_pressed(&"attack_z") or event.is_action_pressed(&"ui_accept"))):
 		interact()
@@ -195,7 +245,7 @@ func _build() -> void:
 	rows.add_child(_line)
 	var hint: Label = Label.new()
 	hint.name = "Hint"
-	hint.text = "%s / Z  -  next" % KeyLabel.for_action(&"interact")
+	hint.text = "%s / Z  -  next     %s / %s  -  choose" % [KeyLabel.for_action(&"interact"), KeyLabel.for_action(&"up"), KeyLabel.for_action(&"down")]
 	hint.add_theme_font_size_override("font_size", 16)
 	hint.add_theme_color_override("font_color", Color(0.75, 0.75, 0.8))
 	rows.add_child(hint)
