@@ -128,7 +128,12 @@ func save_to(path: String = PATH) -> Error:
 		# An unreadable, other-version or partly invalid save is never
 		# overwritten without a copy: keep it as the next free <path>.bak[.N]
 		# for repair (by hand; nothing restores it automatically).
-		var backup: Error = DirAccess.copy_absolute(path, backup_path(path))
+		var backup_file: String = backup_path(path)
+		var backup: Error = DirAccess.copy_absolute(path, backup_file)
+		if backup == OK and FileAccess.get_file_as_bytes(backup_file) != FileAccess.get_file_as_bytes(path):
+			# copy_absolute can report OK after a failed last write or close:
+			# only a byte-identical copy counts as a backup.
+			backup = ERR_FILE_CANT_WRITE
 		if backup != OK:
 			push_warning("SaveGame: cannot back up %s (error %d); nothing written" % [path, backup])
 			DirAccess.remove_absolute(staged)

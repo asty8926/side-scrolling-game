@@ -175,7 +175,14 @@ func test_the_merchant_remembers_the_elder() -> void:
 	view.move_choice(1)  # "Not now"
 	view.interact()
 	assert_null(view.talking_to())
-	view.flags[&"met_elder"] = true
+	# Meet the elder in the same view, then go back to Pell: the flag the
+	# elder set must carry across NPCs.
+	_talk_to(driver, view, view.town.npcs[0])
+	view.interact()
+	view.move_choice(-1)  # Goodbye
+	view.interact()
+	view.interact()
+	assert_null(view.talking_to(), "the elder's talk is closed")
 	_talk_to(driver, view, pell)
 	assert_string_contains(view.shown_line(), "Corrin sent you")
 
