@@ -73,3 +73,34 @@ func test_a_deleted_handle_removes_the_piece() -> void:
 	monster.free()
 	assert_eq(editor.apply_to_layout(), [] as Array[String])
 	assert_eq(editor.layout.monsters.size(), count - 1)
+
+
+func test_platform_thickness_survives_load_and_save() -> void:
+	var editor: RoomEditor = _editor()
+	editor.layout.platforms[0].thickness = 650
+	editor.load_layout()
+	assert_eq(editor.apply_to_layout(), [] as Array[String])
+	assert_eq(editor.layout.platforms[0].thickness, 650)
+
+
+func test_deleting_the_door_handle_removes_the_door() -> void:
+	var editor: RoomEditor = _editor()
+	var door: RoomEditorHandle = _of(editor, RoomEditorHandle.Kind.DOOR)[0]
+	editor.remove_child(door)
+	door.free()
+	editor.apply_to_layout()
+	assert_null(editor.layout.door, "no door handle, no door")
+
+
+func test_a_room_with_an_empty_entry_is_not_loaded() -> void:
+	var editor: RoomEditor = _editor()
+	var handles: int = editor.get_child_count()
+	editor.layout.platforms.append(null)
+	editor.load_layout()
+	assert_push_error("empty platform or monster entry")
+	assert_eq(editor.get_child_count(), handles, "the old handles stay, so Save cannot drop pieces")
+
+
+func test_the_resources_the_editor_calls_are_tool_scripts() -> void:
+	for script: Script in [RoomLayout, RoomPlatform, MovementParams, MonsterSpawn] as Array[Script]:
+		assert_true(script.is_tool(), "%s must be @tool so the editor can call it" % script.resource_path)
