@@ -1,0 +1,71 @@
+extends GutTest
+## Player progress in user://save.cfg (SaveGame): clears, best rank and best
+## time; invalid files never crash.
+
+const PATH: String = "user://test_save_game.cfg"
+
+
+func after_each() -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
+
+
+func test_a_missing_file_is_a_fresh_save() -> void:
+	var save: SaveGame = SaveGame.load_from(PATH)
+	assert_eq(save.clears, 0)
+	assert_eq(save.best_rank, -1)
+	assert_eq(save.best_text(), "-")
+
+
+func test_clears_and_bests_round_trip() -> void:
+	var save: SaveGame = SaveGame.new()
+	assert_true(save.record_clear(2, 600 * 60), "the first clear is a best")
+	assert_false(save.record_clear(3, 700 * 60), "worse rank and slower: no best")
+	assert_true(save.record_clear(3, 500 * 60), "a faster time is a best")
+	assert_eq(save.save_to(PATH), OK)
+	var loaded: SaveGame = SaveGame.load_from(PATH)
+	assert_eq(loaded.clears, 3)
+	assert_eq(loaded.best_rank, 2)
+	assert_eq(loaded.best_ticks, 500 * 60)
+	assert_eq(loaded.best_text(), "%s  8:20" % RankRules.LETTERS[2])
+
+
+func test_bad_values_keep_the_defaults() -> void:
+	var config: ConfigFile = ConfigFile.new()
+	config.set_value("save", "version", SaveGame.VERSION)
+	config.set_value("dungeon", "clears", -4)
+	config.set_value("dungeon", "best_rank", 99)
+	config.set_value("dungeon", "best_ticks", "fast")
+	config.save(PATH)
+	var save: SaveGame = SaveGame.load_from(PATH)
+	assert_eq(save.clears, 0)
+	assert_eq(save.best_rank, -1)
+	assert_eq(save.best_ticks, 0)
+
+
+func test_an_unknown_version_starts_fresh() -> void:
+	var config: ConfigFile = ConfigFile.new()
+	config.set_value("save", "version", 99)
+	config.set_value("dungeon", "clears", 7)
+	config.save(PATH)
+	assert_eq(SaveGame.load_from(PATH).clears, 0)
+
+
+func test_the_results_screen_records_the_run_and_shows_the_best() -> void:
+	var screen: ResultsScreen = ResultsScreen.new()
+	screen.save_path = PATH
+	add_child_autofree(screen)
+	var run: DungeonRun = DungeonRun.new()
+	run.ticks = 90 * 60
+	screen.show_run(run)
+	assert_true(screen.new_best, "the first clear")
+	var best: Label = screen.find_child("Best", true, false) as Label
+	assert_string_contains(best.text, "NEW BEST")
+	assert_eq(SaveGame.load_from(PATH).clears, 1)
+	var again: ResultsScreen = ResultsScreen.new()
+	again.save_path = PATH
+	add_child_autofree(again)
+	run.ticks = 120 * 60
+	again.show_run(run)
+	assert_false(again.new_best, "same rank, slower")
+	assert_eq(SaveGame.load_from(PATH).clears, 2)
+	assert_string_contains((again.find_child("Best", true, false) as Label).text, "1:30")

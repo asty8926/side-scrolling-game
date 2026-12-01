@@ -4,6 +4,17 @@ extends GutTest
 ## stage banner with the fade-and-teleport to the next stage, and the pause
 ## menu room buttons.
 
+const SCRATCH_SAVE: String = "user://test_save_dungeon_views.cfg"
+
+
+func before_all() -> void:
+	SaveGame.default_path = SCRATCH_SAVE
+
+
+func after_all() -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame.default_path))
+	SaveGame.default_path = SaveGame.PATH
+
 
 func after_each() -> void:
 	SimDriver.setup_override = &""
