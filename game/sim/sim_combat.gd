@@ -450,14 +450,19 @@ static func _start(world: SimWorld, f: SimFighter, index: int) -> void:
 	var move: MoveData = current_move(world, f)
 	if move.invincible_to >= 0:
 		f.invuln_ticks = maxi(f.invuln_ticks, move.invincible_to + 1)
+	# A jump attack (start_vy) leaves the ground; start_vx then applies as in the air.
+	if move.start_vy != 0:
+		if f.is_grounded():
+			f.ground = SimFighter.IN_AIR
+		f.vy = move.start_vy
 	if f.is_grounded():
 		f.vx = 0
-	else:
+	elif move.start_vx >= 0:
 		# Air attacks keep their momentum unless the move sets a speed.
-		if move.start_vx >= 0:
-			f.vx = move.start_vx * f.facing
-		if move.start_vy != 0:
-			f.vy = move.start_vy
+		f.vx = move.start_vx * f.facing
+		# Monsters aim a jump attack so the landing smash meets the player.
+		if f.player == SimFighter.NO_PLAYER:
+			SimAI.aim_jump_velocity(world, f, move)
 	world.emit_event(&"move_start", f.id, 0, move.id)
 
 

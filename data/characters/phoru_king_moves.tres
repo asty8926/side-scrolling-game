@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="MoveSet" load_steps=9 format=3 uid="uid://jujgcrvtbap2"]
+[gd_resource type="Resource" script_class="MoveSet" load_steps=14 format=3 uid="uid://jujgcrvtbap2"]
 
 [ext_resource type="Script" uid="uid://du5h0ty03rudi" path="res://game/sim/move_data.gd" id="1_move"]
 [ext_resource type="Script" uid="uid://cnyj8ycuh8wsn" path="res://game/sim/hitbox_data.gd" id="2_hit"]
@@ -81,6 +81,137 @@ pushback = 1200
 camera_shake = true
 super_armor = true
 
+
+[sub_resource type="Resource" id="hit_jump_land"]
+script = ExtResource("2_hit")
+offset_x = 400
+offset_y = 0
+width = 1600
+height = 1400
+from_tick = 2
+to_tick = 9
+
+[sub_resource type="Resource" id="move_jump"]
+script = ExtResource("1_move")
+id = &"phoru_king_jump"
+button = 2
+start = 6
+startup = 8
+active = 8
+recovery = 8
+damage_percent = 0
+ends_on_landing = true
+land_move = &"phoru_king_jump_land"
+start_vx = 90
+start_vy = 280
+super_armor = true
+
+[sub_resource type="Resource" id="move_jump_land"]
+script = ExtResource("1_move")
+id = &"phoru_king_jump_land"
+button = 0
+start = 0
+startup = 2
+active = 8
+recovery = 24
+hitboxes = Array[ExtResource("2_hit")]([SubResource("hit_jump_land")])
+damage_percent = 110
+hitstun_ticks = 30
+kd = 40
+pushback = 500
+camera_shake = true
+super_armor = true
+
+[sub_resource type="Resource" id="hit_shock_0"]
+script = ExtResource("2_hit")
+offset_x = 250
+offset_y = 0
+width = 500
+height = 700
+from_tick = 24
+to_tick = 25
+
+[sub_resource type="Resource" id="hit_shock_1"]
+script = ExtResource("2_hit")
+offset_x = 750
+offset_y = 0
+width = 500
+height = 700
+from_tick = 26
+to_tick = 27
+
+[sub_resource type="Resource" id="hit_shock_2"]
+script = ExtResource("2_hit")
+offset_x = 1250
+offset_y = 0
+width = 500
+height = 700
+from_tick = 28
+to_tick = 29
+
+[sub_resource type="Resource" id="hit_shock_3"]
+script = ExtResource("2_hit")
+offset_x = 1750
+offset_y = 0
+width = 500
+height = 700
+from_tick = 30
+to_tick = 31
+
+[sub_resource type="Resource" id="hit_shock_4"]
+script = ExtResource("2_hit")
+offset_x = 2250
+offset_y = 0
+width = 500
+height = 700
+from_tick = 32
+to_tick = 33
+
+[sub_resource type="Resource" id="hit_shock_5"]
+script = ExtResource("2_hit")
+offset_x = 2750
+offset_y = 0
+width = 500
+height = 700
+from_tick = 34
+to_tick = 35
+
+[sub_resource type="Resource" id="hit_shock_6"]
+script = ExtResource("2_hit")
+offset_x = 3250
+offset_y = 0
+width = 500
+height = 700
+from_tick = 36
+to_tick = 37
+
+[sub_resource type="Resource" id="hit_shock_7"]
+script = ExtResource("2_hit")
+offset_x = 3750
+offset_y = 0
+width = 500
+height = 700
+from_tick = 38
+to_tick = 39
+
+
+[sub_resource type="Resource" id="move_shock"]
+script = ExtResource("1_move")
+id = &"phoru_king_shockwave"
+button = 3
+start = 6
+startup = 24
+active = 16
+recovery = 28
+hitboxes = Array[ExtResource("2_hit")]([SubResource("hit_shock_0"), SubResource("hit_shock_1"), SubResource("hit_shock_2"), SubResource("hit_shock_3"), SubResource("hit_shock_4"), SubResource("hit_shock_5"), SubResource("hit_shock_6"), SubResource("hit_shock_7")])
+damage_percent = 90
+hitstun_ticks = 30
+kd = 0
+hit_type = 1
+pushback = 800
+camera_shake = true
+super_armor = true
+
 [resource]
 script = ExtResource("3_set")
-moves = Array[ExtResource("1_move")]([SubResource("move_slam"), SubResource("move_charge"), SubResource("move_roar")])
+moves = Array[ExtResource("1_move")]([SubResource("move_slam"), SubResource("move_charge"), SubResource("move_roar"), SubResource("move_jump"), SubResource("move_jump_land"), SubResource("move_shock")])

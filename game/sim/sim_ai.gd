@@ -11,8 +11,12 @@ extends RefCounted
 ## press the attack move's button (its long startup is the telegraph).
 ## With `ai_far_move`, a player farther than the attack range but within
 ## `ai_far_range` gets that move instead (a boss's charge). With
-## `ai_anti_air_move`, a player in the air above it (more than a third of a
-## body higher) and within the attack range gets that move (an uppercut).
+## `ai_mid_move`, a player in between the attack range and `ai_mid_range`
+## gets that move (a boss's jump smash; its horizontal speed is aimed so the landing smash meets the player). With `ai_anti_air_move`, a player
+## in the air above it (more than a third of a body higher) and within the
+## attack range gets that move (an uppercut or jump smash). When HP is at
+## most `ai_enrage_hp_pct` of max, `ai_enrage_move` replaces the close, mid
+## and far attacks (a boss's phase-2 shockwave).
 
 
 ## Buttons `f` holds this tick (an InputFrame bitmask), and its cooldown tick.
@@ -38,20 +42,67 @@ static func think(world: SimWorld, f: SimFighter) -> int:
 	var height: int = world.movement.height if world.movement != null else 0
 	var above: int = target.y - f.y
 	if data.ai_anti_air_move != &"" and distance <= data.ai_attack_range and not target.is_grounded() and above > height / 3 and above < height * 3 and f.ai_ticks == 0:
-		var air_moves: MoveSet = data.moveset
-		f.ai_ticks = data.ai_cooldown_ticks
-		return SimCombat.button_of(air_moves.moves[air_moves.index_of(data.ai_anti_air_move)])
-	if distance <= data.ai_attack_range and absi(target.y - f.y) < height and f.ai_ticks == 0:
-		var moveset: MoveSet = data.moveset
-		f.ai_ticks = data.ai_cooldown_ticks
-		return SimCombat.button_of(moveset.moves[moveset.index_of(data.ai_attack_move)])
-	if data.ai_far_move != &"" and distance <= data.ai_far_range and absi(target.y - f.y) < height and f.ai_ticks == 0:
-		var far_moves: MoveSet = data.moveset
-		f.ai_ticks = data.ai_cooldown_ticks
-		return SimCombat.button_of(far_moves.moves[far_moves.index_of(data.ai_far_move)])
+		return _press_ai_move(f, data, data.ai_anti_air_move)
+	var same_height: bool = absi(target.y - f.y) < height
+	var enraged: bool = data.ai_enrage_move != &"" and data.ai_enrage_hp_pct > 0 and data.max_hp > 0 and f.hp * 100 <= data.max_hp * data.ai_enrage_hp_pct
+	var enrage_range: int = data.ai_attack_range
+	if data.ai_mid_move != &"":
+		enrage_range = maxi(enrage_range, data.ai_mid_range)
+	if data.ai_far_move != &"":
+		enrage_range = maxi(enrage_range, data.ai_far_range)
+	if enraged and same_height and distance <= enrage_range and f.ai_ticks == 0:
+		return _press_ai_move(f, data, data.ai_enrage_move)
+	if distance <= data.ai_attack_range and same_height and f.ai_ticks == 0:
+		return _press_ai_move(f, data, data.ai_attack_move)
+	if data.ai_mid_move != &"" and distance <= data.ai_mid_range and same_height and f.ai_ticks == 0:
+		return _press_ai_move(f, data, data.ai_mid_move)
+	if data.ai_far_move != &"" and distance <= data.ai_far_range and same_height and f.ai_ticks == 0:
+		return _press_ai_move(f, data, data.ai_far_move)
 	if distance > data.ai_stop_range:
 		return InputFrame.RIGHT if dir == SimFighter.RIGHT else InputFrame.LEFT
 	return 0
+
+
+
+
+## Starts `move_id` and resets the attack cooldown.
+static func _press_ai_move(f: SimFighter, data: CharacterData, move_id: StringName) -> int:
+	var moveset: MoveSet = data.moveset
+	f.ai_ticks = data.ai_cooldown_ticks
+	return SimCombat.button_of(moveset.moves[moveset.index_of(move_id)])
+
+
+
+## Sets `f.vx` so a jump attack lands with its landing smash on the nearest
+## player. Monsters only. The move's `start_vx` stays as a fallback when there
+## is no target or the air time cannot be measured.
+static func aim_jump_velocity(world: SimWorld, f: SimFighter, move: MoveData) -> void:
+	if f.player != SimFighter.NO_PLAYER or move.start_vy == 0 or world.movement == null:
+		return
+	var ticks: int = world.movement.air_ticks_to_land(move.start_vy)
+	if ticks <= 0:
+		return
+	var target: SimFighter = nearest_player(world, f)
+	if target == null:
+		return
+	var aim_x: int = target.x
+	if f.character < world.characters.size():
+		var moveset: MoveSet = world.characters[f.character].moveset
+		if moveset != null and move.land_move != &"":
+			var land: int = moveset.index_of(move.land_move)
+			if land >= 0:
+				var land_move: MoveData = moveset.moves[land]
+				if not land_move.hitboxes.is_empty():
+					# Put the first landing box's center on the target.
+					aim_x = target.x - f.facing * land_move.hitboxes[0].offset_x
+	var travel: int = (aim_x - f.x) * f.facing
+	if travel < 0:
+		travel = 0
+	# Nearest integer speed. Cap at twice the data's start_vx so a typo in
+	# mid range cannot launch the boss across the room.
+	var cap: int = maxi(move.start_vx * 2, 1)
+	var speed: int = mini((travel + ticks / 2) / ticks, cap)
+	f.vx = speed * f.facing
 
 
 ## The closest living player-controlled fighter (ties: lowest id) on this
