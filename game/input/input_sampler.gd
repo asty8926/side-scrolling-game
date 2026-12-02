@@ -33,8 +33,13 @@ func _input(event: InputEvent) -> void:
 				_pressed_latch |= BITS[i]
 			_event_held |= BITS[i]
 		elif event.is_action_released(ACTIONS[i]):
-			_released_latch |= BITS[i]
-			_event_held &= ~BITS[i]
+			# A stick tilt in one direction can also report the opposite
+			# action as released. Only latch a release if that action was
+			# actually held, or if a press already latched this tick (a
+			# sub-tick tap).
+			if (_event_held & BITS[i]) != 0 or (_pressed_latch & BITS[i]) != 0:
+				_released_latch |= BITS[i]
+				_event_held &= ~BITS[i]
 
 
 ## Forgets presses made while the sim was not stepping (a menu was open), so
