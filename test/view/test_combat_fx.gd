@@ -201,3 +201,17 @@ func test_a_stronger_camera_pulse_is_kept_over_a_weaker_one() -> void:
 	camera.pulse_impact(&"hitstop")
 	assert_eq(camera.shake_amount(), SideCamera.FINISH_SHAKE, "hit-stop does not replace a stronger shake")
 	assert_almost_eq(camera.zoom_amount(), SideCamera.FINISH_ZOOM, 0.0001, "or a stronger zoom")
+
+
+
+func test_a_later_pulse_can_start_once_the_previous_one_has_eased() -> void:
+	var camera: SideCamera = SideCamera.new()
+	camera.params = CameraParams.new()
+	add_child_autofree(camera)
+	camera.pulse_impact(&"finish")
+	camera._process(0.20)
+	assert_gt(camera.zoom_amount(), 0.98, "the finish punch has almost eased out")
+	camera.pulse_impact(&"hitstop")
+	assert_almost_eq(camera.zoom_amount(), SideCamera.HITSTOP_ZOOM, 0.0001, "a still-visible later punch can start")
+	camera.pulse_impact(&"finish")
+	assert_almost_eq(camera.zoom_amount(), SideCamera.FINISH_ZOOM, 0.0001)

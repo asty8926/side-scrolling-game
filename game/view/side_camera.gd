@@ -60,10 +60,10 @@ func apply_params() -> void:
 
 
 func _process(delta: float) -> void:
+	_advance_zoom(delta)
 	if target == null:
 		return
 	apply_params()
-	_advance_zoom(delta)
 	var desired: Vector3 = desired_position(target.global_position)
 	if not _initialized:
 		global_position = desired
@@ -162,8 +162,10 @@ func shake_amount() -> float:
 
 
 func _start_zoom(amount: float, duration: float) -> void:
-	# A smaller amount is a stronger punch (1 = none). Keep a stronger pulse.
-	if _zoom_duration > 0.0 and _zoom_from <= amount:
+	# A smaller amount is a stronger punch (1 = none). Compare with the
+	# current zoom, not the pulse's starting value, so a punch that has
+	# already eased back near 1.0 can be replaced.
+	if _zoom_duration > 0.0 and _zoom <= amount:
 		return
 	_zoom_from = amount
 	_zoom = amount
