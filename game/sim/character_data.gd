@@ -126,6 +126,9 @@ enum AiKind { NONE, WALKER }
 ## (0 = never). Shares the cooldown. # ours
 @export_range(0, 100, 1, "suffix:%") var ai_enrage_hp_pct: int = 0
 @export var ai_enrage_move: StringName = &""
+## How far the enrage move can be selected (the shockwave's floor travel).
+## Outside this range the usual mid/far/walk choices still run. # ours
+@export_range(0, 30000, 100, "suffix:sub") var ai_enrage_range: int = 0
 @export_group("Stoic threshold")
 ## Hits in one combo before the monster breaks out (ElWiki Stoic
 ## Thresholds: it gets Super Armor and pushes back and knocks down nearby
@@ -220,6 +223,8 @@ func validate() -> Array[String]:
 	_check_ai_optional_move(problems, "ai_enrage_move", ai_enrage_move, [ai_attack_move, ai_far_move, ai_anti_air_move, ai_mid_move] as Array[StringName])
 	if ai_enrage_move != &"" and (ai_enrage_hp_pct < 1 or ai_enrage_hp_pct > 100):
 		problems.append("ai_enrage_hp_pct must be in [1, 100] when ai_enrage_move is set")
+	if ai_enrage_move != &"" and ai_enrage_range < 1:
+		problems.append("ai_enrage_range must be >= 1 when ai_enrage_move is set")
 	if mana_break_rate < 0 or mana_break_min < 1 or mana_break_invuln_ticks < 0:
 		problems.append("mana_break_rate and mana_break_invuln_ticks must be >= 0 and mana_break_min >= 1")
 	if awk_max_beads < 0 or awk_max_beads > SimFighter.MAX_BEADS:
