@@ -65,6 +65,11 @@ enum Start {
 @export_range(0, 1000, 1, "suffix:MP") var mp_cost: int = 0
 ## Ticks before the skill slot can be used again. # doc where sourced
 @export_range(0, 36000, 1, "suffix:ticks") var cooldown_ticks: int = 0
+## Skill blackout (暗転): a world time-stop when this Special Active starts,
+## while the caster keeps playing the move. 0 = no freeze (Actives, follow-ups).
+## Duration is per skill, not a 100-MP rule; Tenacity Special Actives (70 MP
+## and up) still freeze. # doc, see docs/systems/05-game-feel.md
+@export_range(0, 120, 1, "suffix:ticks") var skill_freeze_ticks: int = 0
 
 @export_group("Frame data")
 ## Ticks before the first hit can land. # proposal, tune
@@ -217,6 +222,12 @@ func validate() -> Array[String]:
 		problems.append("skills (start SKILL) and only skills go on a skill key")
 	if mp_cost < 0 or cooldown_ticks < 0:
 		problems.append("mp_cost and cooldown_ticks must be >= 0")
+	if skill_freeze_ticks < 0:
+		problems.append("skill_freeze_ticks must be >= 0")
+	if skill_freeze_ticks > 120:
+		problems.append("skill_freeze_ticks must be <= 120, got %d" % skill_freeze_ticks)
+	if skill_freeze_ticks > 0 and start != Start.SKILL:
+		problems.append("skill_freeze_ticks is only valid on a SKILL move")
 	if hitboxes.size() > MAX_HITBOXES:
 		problems.append("%d hitboxes, at most %d per move" % [hitboxes.size(), MAX_HITBOXES])
 	for i: int in hitboxes.size():

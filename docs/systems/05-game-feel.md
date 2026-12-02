@@ -43,7 +43,39 @@ All numbers below are **our starting proposals** (60 Hz simulation), to be tuned
 - [x] Inputs stay buffered through any freeze: frames recorded on frozen ticks do not age a buffered press (`InputHistory.mark_frozen`). Press-free frozen frames fold into one history slot, so back-to-back freezes (e.g. two players awakening) never push a press out of the 64-frame history. One freeze or hit-stop is at most `InputHistory.MAX_FREEZE_TICKS` (32 ticks) and `buffer_ticks` at most 31 [ours].
 - [x] During hit-stop, inputs are still read and buffered.
 - [ ] Target shakes (visual offset only) during hit-stop. Camera shake on heavy hits is already in (`CameraParams.shake_amplitude`, view only; set to 0 to disable).
-- [ ] Special skills: global time-stop + cut-in style flash (`skill_freeze_ticks`, proposal ~0.3 s like post-2021 Awakening) - can be disabled in options.
+- [x] Special skills: global time-stop (skill blackout / 暗転) + later a cut-in flash. Data-driven `MoveData.skill_freeze_ticks` per Special Active. Can be disabled in options later.
+
+### Skill blackout (built)
+
+Asty (t32u): a well-timed Special Active freezes the world so you can dodge an incoming hit, and he thought every skill above 100 MP did this, with a duration that differs per skill.
+
+**What the sources actually say** (it is not a 100-MP rule):
+
+| Finding | Source |
+|---|---|
+| Special Actives cause a "delay, a small period of time-stop, followed by the image cut-in", then the skill plays. Regular Actives are low-MP "Flexibility" skills and do not get this description. | ElWiki Skills: https://elwiki.net/w/Skills |
+| Special Actives come in Tenacity (70–120 MP), Strength (130–240 MP) and Bravery (250–300 MP). A 70-MP Tenacity skill (Assault Kick) is still a Special Active, so it still freezes. | ElWiki Skills; Assault Kick: https://elwiki.net/w/Assault_Kick (70 MP); Rail Stinger: https://elwiki.net/w/Rail_Stinger (100 MP); Perfect Storm: https://elwiki.net/w/Perfect_Storm (200 MP) |
+| "Most Special Actives" give **invincibility for a short time upon use**. Some monster attacks ignore it. | ElWiki Status Effects: https://elwiki.net/w/Status_Effects |
+| One player guide says the screen darkens and everything stops "for about a second", and that the caster is invincible for the **entire** skill animation. That full-animation claim is stronger than ElWiki's "short time upon use". | Steam guide "An Introduction To Elsword": https://steamcommunity.com/sharedfiles/filedetails/?id=3214914243 |
+| 暗転停止 (blackout freeze) applies to Special Actives and Awakening. Duration **differs per skill**: some about 3 s, some 0 s. It ends early if the caster flinches (no Super Armor) or if the caster's attack **hits anyone**. Only one freeze at a time; a later skill overwrites it, even if shorter. Range is roughly everyone on a 4:3 x1 screen (half duration at the edge). **Doors count as enemies** and a blackout delays the stage move. | wikiwiki.jp/elswordstart ゲーム仕様関連: https://wikiwiki.jp/elswordstart/%E3%82%B2%E3%83%BC%E3%83%A0%E4%BB%95%E6%A7%98%E9%96%A2%E9%80%A3 |
+| Per-skill freeze times (2015-era table, may be stale) run from about 0.38 s to 2.46 s, many around 0.6 s. | wikiwiki.jp/ersword 暗転リレー: https://wikiwiki.jp/ersword/%E6%9A%97%E8%BB%A2%E3%83%AA%E3%83%AC%E3%83%BC |
+| After the 2015-04-28 patch, mid-bosses and bosses are **immune** to blackout restraint. Regular monsters still freeze. | Same 暗転リレー page (header) |
+
+**Not found:** current official per-skill freeze lengths, and whether invincibility is the freeze only or the whole animation (ElWiki vs the Steam guide disagree).
+
+**Our rules** (data-driven, existing skill feel numbers unchanged):
+
+- `skill_freeze_ticks` lives on the Special Active's first move (0 on follow-ups and on ordinary Actives).
+- On cast, every other fighter gets that many ticks of hitstop, **except** the caster and anyone with `stoic_hits > 0` (our mini-boss / boss flag, per the 2015 patch). Doors still freeze.
+- The caster keeps playing the move during the freeze (the awakening freeze still pauses everyone, including the awakener). Inputs stay buffered (`mark_frozen`).
+- The caster is invulnerable for as long as the blackout lasts, from the moment of the cast, so a skill pressed on the tick an enemy hit would land dodges it. If the first hit ends the freeze early, that invulnerability ends with it; invulnerability from another source (a move's `invincible_to`, Mana Break, a get-up) is kept. We follow ElWiki's "short time upon use", not the Steam guide's full-animation claim: that is what makes the timing skilled [ours].
+- The freeze ends early when the caster's first hit lands (wikiwiki).
+- A later blackout overwrites an earlier one (wikiwiki).
+- Values [est], a little longer than each skill's startup, in the post-2021 Awakening-freeze ballpark (~0.3 s) and varied by skill: Rail Stinger 18, Assault Kick 16 (70 MP, still freezes), Crescent Kick 20, Perfect Storm 24. Options to disable come later.
+
+Awakening uses the same freeze-dodge (wikiwiki: 暗転停止 also applies to Awakening). The freeze and the invulnerability are `CharacterData.awk_freeze_ticks` (18, ~0.3 s [doc] ElWiki KR 07/2021), **the same whether 1, 2 or 3 beads are spent**. Only the awakened duration (30 s per bead) and the stack count change with beads.
+
+
 
 **Impact**
 - [ ] Per-hit VFX spawn at the hitbox/hurtbox overlap point, hit sounds per hit type, knockback vector + hitstun ticks per hit (data).
