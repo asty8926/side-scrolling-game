@@ -45,6 +45,15 @@ func show_run(run: DungeonRun) -> void:
 		var save: SaveGame = SaveGame.load_from(save_path)
 		var payout: int = rules.clear_payout(overall)
 		new_best = save.record_clear(overall, run.ticks, payout)
+		var clear_gain: int = Progression.clear_exp(overall)
+		var start_level: int = save.level
+		var kill_gain: int = 0
+		if ProgressTracker.has_run():
+			start_level = ProgressTracker.run_start_level
+			kill_gain = ProgressTracker.run_kill_exp
+		var exp_gain: int = kill_gain + clear_gain
+		Progression.grant(save, clear_gain)
+		var levels: int = save.level - start_level
 		var saved: bool = save.save_to(save_path) == OK
 		if not saved:
 			push_warning("ResultsScreen: cannot write %s" % save_path)
@@ -58,6 +67,15 @@ func show_run(run: DungeonRun) -> void:
 		var earned: Label = _label(earned_text, 20, Color(0.95, 0.9, 0.6) if saved else Color(1.0, 0.45, 0.4))
 		earned.name = "Earned"
 		_rows.add_child(earned)
+		var exp_text: String = "+%d EXP    Lv. %d" % [exp_gain, save.level]
+		if levels > 0:
+			exp_text += "  (level up!)"
+		if not saved:
+			exp_text += "  -  NOT SAVED (could not write the save file)"
+		var exp_line: Label = _label(exp_text, 20, Color(0.9, 0.86, 0.7) if saved else Color(1.0, 0.45, 0.4))
+		exp_line.name = "ExpGained"
+		_rows.add_child(exp_line)
+		ProgressTracker.reset_run()
 	var hint: Label = _label("Z  -  continue", 20, Color(0.85, 0.85, 0.9))
 	hint.name = "Hint"
 	_rows.add_child(hint)
