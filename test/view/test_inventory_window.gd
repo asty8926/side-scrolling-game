@@ -92,3 +92,32 @@ func test_unequip_clears_the_selected_slot() -> void:
 	assert_eq(SimSetup.bonus_attack, 0)
 	var loaded: SaveGame = SaveGame.load_from(SaveSlots.path_for(0))
 	assert_eq(loaded.equipped_weapon, &"")
+
+
+func test_a_recoverable_tmp_save_still_fills_the_bag() -> void:
+	_make_save()
+	var path: String = SaveSlots.path_for(0)
+	assert_eq(DirAccess.rename_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(path + ".tmp")), OK)
+	var view: InventoryWindow = _view()
+	assert_true(view._bag.has(GearBook.PINE_BOW))
+	assert_eq(view._path, path)
+
+
+func test_opening_the_inventory_releases_pause_menu_focus() -> void:
+	var pause: PauseMenu = PauseMenu.new()
+	add_child_autofree(pause)
+	await get_tree().process_frame
+	pause.open()
+	assert_true(pause.is_open())
+	var resume: Button = pause._resume_button
+	assert_not_null(resume)
+	assert_true(resume.has_focus())
+	var view: InventoryWindow = InventoryWindow.new()
+	view.swallow_input = false
+	view.pause_menu = pause
+	add_child_autofree(view)
+	view.open()
+	assert_true(view.is_open())
+	assert_false(resume.has_focus(), "Enter must not activate Resume under the inventory")
+	view.close()
+	assert_true(resume.has_focus(), "focus returns to Resume when pause stays open")

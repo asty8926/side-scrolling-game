@@ -58,19 +58,26 @@ static func reset_gear_bonus() -> void:
 
 
 static func apply_gear_bonus(world: SimWorld) -> void:
-	if world == null or (bonus_attack == 0 and bonus_max_hp == 0):
+	if world == null:
+		return
+	var base: CharacterData = load(RANGER) as CharacterData
+	if base == null:
 		return
 	for i: int in world.characters.size():
 		var data: CharacterData = world.characters[i]
 		if data.id != &"ranger":
 			continue
-		var copy: CharacterData = data.duplicate() as CharacterData
+		var copy: CharacterData = base.duplicate() as CharacterData
 		copy.attack += bonus_attack
 		copy.max_hp += bonus_max_hp
+		var old_max: int = data.max_hp
 		world.characters[i] = copy
 		for fighter: SimFighter in world.fighters:
 			if fighter.character == i:
-				fighter.hp = copy.max_hp
+				if fighter.hp >= old_max:
+					fighter.hp = copy.max_hp
+				else:
+					fighter.hp = mini(fighter.hp, copy.max_hp)
 		return
 
 

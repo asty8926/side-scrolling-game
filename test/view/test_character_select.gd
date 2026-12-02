@@ -116,3 +116,29 @@ func test_an_invalid_name_is_rejected() -> void:
 	assert_eq(view._mode, "create")
 	assert_true(view.visible)
 	assert_false(FileAccess.file_exists(SaveSlots.path_for(0)))
+
+
+func test_playing_a_slot_in_the_same_room_replaces_gear_bonuses() -> void:
+	SaveSlots.ensure_dir()
+	var save: SaveGame = SaveGame.new()
+	save.character_name = "Lena"
+	save.last_setup = &"town"
+	save.equipped_weapon = GearBook.PINE_BOW
+	assert_eq(save.save_to(SaveSlots.path_for(0)), OK)
+	var driver: SimDriver = SimDriver.new()
+	driver.reload_on_change = false
+	driver.paused = true
+	driver.setup = &"town"
+	add_child_autofree(driver)
+	await get_tree().process_frame
+	var original: CharacterData = load("res://data/characters/ranger.tres") as CharacterData
+	SimSetup.set_gear_bonus(0, 800)
+	SimSetup.apply_gear_bonus(driver.world)
+	assert_eq(driver.world.characters[0].max_hp, original.max_hp + 800)
+	var view: CharacterSelectView = _view(driver)
+	view._index = 0
+	view._play(save)
+	assert_eq(SimSetup.bonus_attack, 12)
+	assert_eq(SimSetup.bonus_max_hp, 0)
+	assert_eq(driver.world.characters[0].attack, original.attack + 12)
+	assert_eq(driver.world.characters[0].max_hp, original.max_hp)

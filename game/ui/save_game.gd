@@ -215,8 +215,14 @@ static func _load_equipped(config: ConfigFile, key: String, path: String, save: 
 	if value is String:
 		var text: String = value
 		var id: StringName = StringName(text)
-		if text == "" or GearBook.is_known(id):
+		if text == "":
+			return &""
+		if GearBook.is_known(id) and GearBook.slot_of(id) == StringName(key):
 			return id
+		if GearBook.is_known(id):
+			save.repaired = true
+			push_warning("SaveGame: character/%s must be equipment for that slot in %s" % [key, path])
+			return &""
 		save.rejected = true
 		push_warning("SaveGame: character/%s must be known equipment or empty in %s" % [key, path])
 		return &""

@@ -90,9 +90,10 @@ static func stats_text(id: StringName) -> String:
 static func bonuses(weapon: StringName, armor: StringName, accessory: StringName) -> Vector2i:
 	var attack: int = 0
 	var hp: int = 0
-	for id: StringName in [weapon, armor, accessory]:
-		var item: Entry = entry(id)
-		if item != null:
+	var equipped: Array[StringName] = [weapon, armor, accessory]
+	for i: int in SLOTS.size():
+		var item: Entry = entry(equipped[i])
+		if item != null and item.slot == SLOTS[i]:
 			attack += item.attack
 			hp += item.max_hp
 	return Vector2i(attack, hp)

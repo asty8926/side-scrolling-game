@@ -230,7 +230,8 @@ script = ExtResource("37_skills")
 driver = NodePath("../SimDriver")
 character_select = NodePath("../CharacterSelect")
 
-[node name="InventoryWindow" type="CanvasLayer" parent="." node_paths=PackedStringArray("driver", "character_select")]
+[node name="InventoryWindow" type="CanvasLayer" parent="." node_paths=PackedStringArray("driver", "character_select", "pause_menu")]
 script = ExtResource("38_inv")
 driver = NodePath("../SimDriver")
 character_select = NodePath("../CharacterSelect")
+pause_menu = NodePath("../PauseMenu")

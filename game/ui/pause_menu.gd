@@ -76,6 +76,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
+## Puts keyboard focus back on Resume (inventory closes over an open pause menu).
+func restore_keyboard_focus() -> void:
+	if is_open() and _resume_button != null:
+		_resume_button.grab_focus()
+
+
 func open() -> void:
 	if is_open():
 		return

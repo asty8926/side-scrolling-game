@@ -9,6 +9,7 @@ const SLOT_ORDER: Array[StringName] = [GearBook.WEAPON, GearBook.ARMOR, GearBook
 
 @export var driver: SimDriver
 @export var character_select: CharacterSelectView
+@export var pause_menu: PauseMenu
 
 var _root: Control
 var _title: Label
@@ -48,6 +49,9 @@ func open() -> void:
 	_error.text = ""
 	visible = true
 	_refresh()
+	var viewport: Viewport = get_viewport()
+	if viewport != null:
+		viewport.gui_release_focus()
 	if driver != null:
 		driver.hold_pause(&"inventory", true)
 		driver.discard_buffered_input()
@@ -60,6 +64,8 @@ func close() -> void:
 	if driver != null:
 		driver.hold_pause(&"inventory", false)
 		driver.discard_buffered_input()
+	if pause_menu != null and pause_menu.is_open():
+		pause_menu.restore_keyboard_focus()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -184,7 +190,7 @@ func _load_from_save() -> void:
 	var path: String = CharacterSelectView.chosen_path
 	if path == "":
 		path = SaveGame.default_path
-	if path != "" and FileAccess.file_exists(path):
+	if path != "" and SaveGame.exists(path):
 		var save: SaveGame = SaveGame.load_from(path)
 		if save.is_playable():
 			_path = path

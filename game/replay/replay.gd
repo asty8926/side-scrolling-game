@@ -29,6 +29,10 @@ const MASK: int = (1 << SHIFT) - 1
 ## Skill slots in effect at the start of the recording (empty = the default
 ## loadout). Playback applies this and restores the previous global afterward.
 @export var skill_slots: PackedStringArray = PackedStringArray()
+## Gear bonuses in effect at the start of the recording (0 = none). Playback
+## applies these and restores the previous global afterward, like skill_slots.
+@export var bonus_attack: int = 0
+@export var bonus_max_hp: int = 0
 
 
 static func pack(frame: InputFrame) -> int:

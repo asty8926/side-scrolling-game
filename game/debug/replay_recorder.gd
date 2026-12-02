@@ -60,6 +60,8 @@ func start() -> void:
 	_replay.skill_slots = PackedStringArray()
 	for id: StringName in SimSetup.skill_loadout:
 		_replay.skill_slots.append(String(id))
+	_replay.bonus_attack = SimSetup.bonus_attack
+	_replay.bonus_max_hp = SimSetup.bonus_max_hp
 	_active = self
 	print("ReplayRecorder: recording started at tick %d (F9 to stop)" % _driver.world.tick)
 

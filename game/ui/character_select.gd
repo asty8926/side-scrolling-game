@@ -156,7 +156,10 @@ func _play(save: SaveGame) -> void:
 	if driver != null:
 		if driver.setup != next:
 			driver.change_setup(next)
-		# Already in that room (first boot if main.tscn is town later).
+		else:
+			# Same room: apply this save's gear without rebuilding (and without
+			# stacking on a previous character's bonuses).
+			SimSetup.apply_gear_bonus(driver.world)
 
 
 func _finish_create() -> void:
