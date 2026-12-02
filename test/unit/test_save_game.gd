@@ -280,3 +280,24 @@ func test_the_shop_follows_the_active_character_path() -> void:
 	add_child_autofree(shop)
 	shop.open(ShopData.for_id(&"pell"))
 	assert_eq(shop.save.ed, 999, "the shop reads the selected character, not a snapped path")
+
+
+func test_a_shop_does_not_write_after_a_character_switch() -> void:
+	var first: SaveGame = SaveGame.new()
+	first.ed = 500
+	assert_eq(first.save_to(PATH), OK)
+	var second: SaveGame = SaveGame.new()
+	second.character_name = "Mira"
+	second.ed = 20
+	assert_eq(second.save_to(PATH + ".b"), OK)
+	SaveGame.default_path = PATH
+	var shop: ShopView = ShopView.new()
+	add_child_autofree(shop)
+	shop.open(ShopData.for_id(&"pell"))
+	assert_eq(shop.save.ed, 500)
+	SaveGame.default_path = PATH + ".b"
+	assert_false(shop.confirm(), "the shop must not buy after the slot changes")
+	assert_false(shop.is_open())
+	assert_eq(SaveGame.load_from(PATH).ed, 500)
+	assert_eq(SaveGame.load_from(PATH + ".b").ed, 20)
+	assert_eq(SaveGame.load_from(PATH + ".b").character_name, "Mira")
