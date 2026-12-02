@@ -8,6 +8,7 @@ extends CanvasLayer
 
 var _hp_fill: ColorRect
 var _hp_label: Label
+var _exp_label: Label
 var _mp_fill: ColorRect
 var _mana_break_fill: ColorRect
 var _nf_label: Label
@@ -126,6 +127,13 @@ func _build() -> void:
 	_mp_label.add_theme_font_size_override("font_size", 14)
 	_mp_label.add_theme_color_override("font_color", Color(0.75, 0.84, 1.0))
 	panel.add_child(_mp_label)
+	_exp_label = Label.new()
+	_exp_label.name = "ExpLabel"
+	_exp_label.position = Vector2(10, 82)
+	_exp_label.size = Vector2(150, 22)
+	_exp_label.add_theme_font_size_override("font_size", 14)
+	_exp_label.add_theme_color_override("font_color", Color(0.9, 0.86, 0.7))
+	panel.add_child(_exp_label)
 	# Nature's Force orbs under the MP bar's right end (docs/systems/07).
 	_nf_label = Label.new()
 	_nf_label.name = "NfLabel"
@@ -226,6 +234,7 @@ func _refresh() -> void:
 	else:
 		_hp_fill.color = Color(0.30, 0.78, 0.45)
 	_hp_label.text = "HP  %d / %d" % [fighter.hp, max_hp]
+	_refresh_exp()
 	var max_mp: int = _max_mp(driver.world, fighter)
 	_mp_fill.size = Vector2(300.0 * clampf(float(fighter.mp_points()) / float(maxi(max_mp, 1)), 0.0, 1.0), 10.0)
 	_mana_break_fill.size = Vector2(300.0 * clampf(float(fighter.mana_break) / float(maxi(max_mp * SimFighter.MP_UNIT, 1)), 0.0, 1.0), 10.0)
@@ -281,6 +290,17 @@ static func _max_hp(world: SimWorld, fighter: SimFighter) -> int:
 
 ## Top bar: the enemy the player last hit (or was hit by), like Elsword's
 ## monster HP bar; it fades out ENEMY_BAR_TICKS after the last exchange.
+func _refresh_exp() -> void:
+	if _exp_label == null:
+		return
+	var save: SaveGame = SaveGame.load_from(SaveGame.default_path)
+	var need: int = Progression.exp_to_next(save.level)
+	if need <= 0:
+		_exp_label.text = "Lv. %d    MAX" % save.level
+	else:
+		_exp_label.text = "Lv. %d    EXP  %d / %d" % [save.level, save.exp, need]
+
+
 func _refresh_enemy(world: SimWorld, player: SimFighter) -> void:
 	for event: SimEvent in world.events:
 		if event.type != &"hit":

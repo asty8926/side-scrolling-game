@@ -21,7 +21,8 @@ Boot opens an Elsword-style character list, not a Continue / New Game title. You
 - After a character is in play, the pause menu's Characters button opens the list again. X on an empty slot closes it.
 - `--setup=` and GUT skip the overlay so tests and debug jumps still start in the requested room.
 - Shop purchases and dungeon results write to the active slot (`SaveGame.default_path`).
-- Level starts at 1 and EXP at 0; spending EXP and unlocking skills is a later change.
+- Levels and EXP are stored on the slot. Killing a dungeon monster awards EXP (Phoru 10, Thief 14, Slinger 16, Chief 40, King 80) [ours]; a dungeon clear adds 100 EXP minus 15 per rank letter below the best [ours]. The curve to the next level is 80 + 40 × current level [ours]. Combat stats do not scale with level yet, and skills are not unlocked by level yet.
+- The player panel shows `Lv. N    EXP  a / b`. The results screen shows EXP gained and a level-up note.
 
 ## Files
 
