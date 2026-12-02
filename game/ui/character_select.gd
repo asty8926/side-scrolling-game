@@ -146,6 +146,7 @@ func _play(save: SaveGame) -> void:
 	var path: String = _slot_path(_index)
 	SaveGame.default_path = path
 	chosen_path = path
+	SimSetup.set_skill_loadout(SkillBook.effective(save.skill_slots, save.level))
 	var next: StringName = save.last_setup
 	if not SimSetup.has_setup(next):
 		next = &"town"
@@ -165,6 +166,7 @@ func _finish_create() -> void:
 	save.character_name = text
 	save.class_id = SaveGame.CLASS_RANGER
 	save.last_setup = &"town"
+	save.skill_slots = SkillBook.default_slots(save.level)
 	SaveSlots.ensure_dir()
 	var path: String = _slot_path(_index)
 	var error: Error = save.save_to(path)
@@ -188,6 +190,7 @@ func _finish_delete() -> void:
 	if chosen_path == _slot_path(_index):
 		chosen_path = ""
 		SaveGame.default_path = SaveGame.PATH
+		SimSetup.reset_skill_loadout()
 	_mode = "list"
 	_refresh_slots()
 	_refresh()

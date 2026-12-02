@@ -120,3 +120,36 @@ func test_delete_slot_removes_the_file() -> void:
 	assert_false(FileAccess.file_exists(SaveSlots.path_for(2)))
 	var slots: Array[SaveGame] = SaveSlots.load_all()
 	assert_false(slots[2].is_playable())
+
+
+func test_a_legacy_tmp_file_is_migrated() -> void:
+	var legacy: ConfigFile = ConfigFile.new()
+	legacy.set_value("save", "version", 1)
+	legacy.set_value("dungeon", "clears", 2)
+	legacy.set_value("wallet", "ed", 800)
+	assert_eq(legacy.save(LEGACY + ".tmp"), OK)
+	var slots: Array[SaveGame] = SaveSlots.load_all()
+	assert_eq(slots[0].clears, 2)
+	assert_eq(slots[0].ed, 800)
+	assert_eq(slots[0].character_name, "Rena")
+	assert_true(FileAccess.file_exists(SaveSlots.migrated_flag))
+
+
+func test_a_slot_tmp_is_not_overwritten_by_migration() -> void:
+	SaveSlots.ensure_dir()
+	var existing: SaveGame = SaveGame.new()
+	existing.character_name = "Mira"
+	existing.ed = 50
+	var slot_path: String = SaveSlots.path_for(0)
+	assert_eq(existing.save_to(slot_path), OK)
+	# Leave only the recoverable temporary file.
+	assert_eq(DirAccess.rename_absolute(ProjectSettings.globalize_path(slot_path), ProjectSettings.globalize_path(slot_path + ".tmp")), OK)
+	var legacy: ConfigFile = ConfigFile.new()
+	legacy.set_value("save", "version", 1)
+	legacy.set_value("wallet", "ed", 1500)
+	assert_eq(legacy.save(LEGACY), OK)
+	var slots: Array[SaveGame] = SaveSlots.load_all()
+	assert_eq(slots[0].character_name, "Mira")
+	assert_eq(slots[0].ed, 50)
+	assert_eq(slots[1].ed, 1500)
+	assert_eq(slots[1].character_name, "Rena")

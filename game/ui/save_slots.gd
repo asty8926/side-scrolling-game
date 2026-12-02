@@ -38,7 +38,7 @@ static func load_all() -> Array[SaveGame]:
 static func migrate_legacy() -> bool:
 	if FileAccess.file_exists(migrated_flag):
 		return false
-	if not FileAccess.file_exists(legacy_path):
+	if not SaveGame.exists(legacy_path):
 		_write_flag()
 		return false
 	var legacy: SaveGame = SaveGame.load_from(legacy_path)
@@ -50,7 +50,7 @@ static func migrate_legacy() -> bool:
 	ensure_dir()
 	for i: int in SLOT_COUNT:
 		var path: String = path_for(i)
-		if FileAccess.file_exists(path):
+		if SaveGame.exists(path):
 			continue
 		if not SaveGame.is_valid_name(legacy.character_name):
 			legacy.character_name = "Rena"

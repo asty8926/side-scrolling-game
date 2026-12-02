@@ -1544,7 +1544,7 @@ static func finish_blackout(world: SimWorld, casters: Array[SimFighter], stoics:
 		advance(stoic)
 
 
-## Skill slot (0..3) of a skill move's key, or -1.
+## Skill slot (0..3) of a skill move's default key, or -1.
 static func skill_slot(move: MoveData) -> int:
 	match move.button:
 		MoveData.AttackButton.SKILL_1:
@@ -1558,16 +1558,46 @@ static func skill_slot(move: MoveData) -> int:
 	return -1
 
 
+## Slot of `skill` under the current loadout (SimSetup.skill_loadout), or
+## skill_slot() when the loadout is empty (defaults).
+static func skill_slot_for(skill: MoveData) -> int:
+	return skill_slot_in(SimSetup.skill_loadout, skill)
+
+
+## Slot of `skill` in `assigned` (four ids), or skill_slot() when `assigned`
+## is empty, or -1 when the skill is not assigned.
+static func skill_slot_in(assigned: Array[StringName], skill: MoveData) -> int:
+	if assigned.size() == 4:
+		for i: int in assigned.size():
+			if assigned[i] == skill.id:
+				return i
+		return -1
+	return skill_slot(skill)
+
+
+static func _button_of_slot(slot: int) -> int:
+	match slot:
+		0:
+			return InputFrame.SKILL_1
+		1:
+			return InputFrame.SKILL_2
+		2:
+			return InputFrame.SKILL_3
+	return InputFrame.SKILL_4
+
+
 ## A skill key press starts its skill if the MP and the slot's cooldown
 ## allow it (spending the MP, starting the cooldown); otherwise a
 ## `skill_denied` event tells the HUD, and nothing else is eaten.
 static func _try_skill(world: SimWorld, f: SimFighter, history: InputHistory, moveset: MoveSet, data: CharacterData, buffer: int) -> bool:
 	for i: int in moveset.moves.size():
 		var skill: MoveData = moveset.moves[i]
-		if skill.start != MoveData.Start.SKILL or not history.buffered_press(_button(skill), buffer):
+		if skill.start != MoveData.Start.SKILL:
 			continue
-		var slot: int = skill_slot(skill)
+		var slot: int = skill_slot_for(skill)
 		if slot < 0:
+			continue
+		if not history.buffered_press(_button_of_slot(slot), buffer):
 			continue
 		if f.mp < skill.mp_cost * SimFighter.MP_UNIT or f.skill_cooldown(slot) > 0:
 			# buffered_press consumed the press, so this reports it once.
