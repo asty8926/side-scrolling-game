@@ -154,7 +154,7 @@ The left-stick deadzone is the existing action deadzone, 0.2. Face-button and D-
 
 ## Practice room (built)
 
-The pause menu's **Practice** button loads the training room (`training`: Rena and a dummy, no monsters). A `PracticeHud` is always on there (release builds too): the current move, frame and phase, the combo count, and a 32-tick input strip of recent presses (one column per simulation tick, oldest first). The symbols are the same as the F1 debug overlay (`DebugOverlay.input_row`), using the physical-key labels. Direction-only presses during hit-stop are stored folded, so those columns may share symbols. F4 still resets the dummy in debug builds.
+The pause menu's **Practice** button loads the training room (`training`: Rena and a dummy, no monsters). A `PracticeHud` is always on there (release builds too): the current move, frame and phase, the combo count, and a 32-tick input strip of recent presses (one column per simulation tick, oldest first). The symbols are the same as the F1 debug overlay (`DebugOverlay.input_row`), using the physical-key labels. Direction-only presses during hit-stop are stored folded, so those columns are drawn in [brackets] to mark them as an aggregated press set, not exact per-tick presses. F4 still resets the dummy in debug builds.
 
 ## Open questions
 

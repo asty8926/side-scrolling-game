@@ -43,6 +43,7 @@ func test_input_row_uses_the_keyboard_label() -> void:
 	var row: String = DebugOverlay.input_row(world.histories[0], DebugOverlay.INPUT_COLUMNS)
 	assert_string_contains(row, KeyLabel.for_action(&"attack_z"), "the physical Z key shown with its label (W on AZERTY)")
 	assert_eq(row.split(" ").size(), 6, "one column per simulation tick, up to 20")
+	assert_false(row.contains("["), "single-tick entries stay unmarked")
 
 
 func test_paused_state_is_shown() -> void:
@@ -139,3 +140,4 @@ func test_input_row_expands_folded_hitstop_ticks() -> void:
 	assert_eq(history.span_ago(0), 3)
 	var row: String = DebugOverlay.input_row(history, 32)
 	assert_eq(row.split(" ").size(), 3, "the strip uses one column per simulation tick")
+	assert_string_contains(row, "[", "folded direction columns are marked as aggregated")
