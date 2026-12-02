@@ -136,7 +136,6 @@ Rules [ours]: one air attack per jump; the double jump gives one more and may ca
 | `↑↑Z` | `ranger_double_z` → `ranger_double_z_land` | 100% + 182% [doc] | 0 + 7 | 3 / 24 / 4, then 1 / 4 / 14 | dives at (110, −160) sub/tick, shockwave 1800 sub wide on landing |
 - [ ] A **command list screen** in game generated from the same data (so it can't get out of sync).
 
-
 ## Gamepad (built)
 
 Keyboard bindings stay physical-key only (AZERTY and QWERTY). A gamepad uses the same Godot actions, so `InputSampler` and the sim do not have a second path. The map is [ours] (no official Elsword controller layout was found); Xbox names, with PlayStation face buttons in the same positions:
@@ -152,6 +151,10 @@ Keyboard bindings stay physical-key only (AZERTY and QWERTY). A gamepad uses the
 | Pause | Start |
 
 The left-stick deadzone is the existing action deadzone, 0.2. Face-button and D-pad presses go through the same buffer and combo path as the keys.
+
+## Practice room (built)
+
+The pause menu's **Practice** button loads the training room (`training`: Rena and a dummy, no monsters). A `PracticeHud` is always on there (release builds too): the current move, frame and phase, the combo count, and a 32-tick input strip of recent presses (one column per simulation tick, oldest first). The symbols are the same as the F1 debug overlay (`DebugOverlay.input_row`), using the physical-key labels. Direction-only presses during hit-stop are stored folded, so those columns are drawn in [brackets] to mark them as an aggregated press set, not exact per-tick presses. F4 still resets the dummy in debug builds.
 
 ## Open questions
 
