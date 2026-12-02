@@ -42,7 +42,7 @@ func test_input_row_uses_the_keyboard_label() -> void:
 	var world: SimWorld = _world_at(6)
 	var row: String = DebugOverlay.input_row(world.histories[0], DebugOverlay.INPUT_COLUMNS)
 	assert_string_contains(row, KeyLabel.for_action(&"attack_z"), "the physical Z key shown with its label (W on AZERTY)")
-	assert_eq(row.split(" ").size(), 6, "one column per stored frame, up to 20")
+	assert_eq(row.split(" ").size(), 6, "one column per simulation tick, up to 20")
 
 
 func test_paused_state_is_shown() -> void:
@@ -124,3 +124,18 @@ func test_frees_debug_boxes_that_share_the_overlay_parent() -> void:
 	await get_tree().process_frame
 	assert_false(is_instance_valid(lines), "a sibling DebugBoxes must still be released")
 	assert_eq(root.find_child("DebugBoxes", true, false), null)
+
+
+
+func test_input_row_expands_folded_hitstop_ticks() -> void:
+	var history: InputHistory = InputHistory.new()
+	history.push(InputFrame.from_held(0, 0, InputFrame.LEFT))
+	history.mark_frozen()
+	history.push(InputFrame.from_held(0, InputFrame.LEFT, InputFrame.RIGHT))
+	history.mark_frozen()
+	history.push(InputFrame.from_held(0, InputFrame.RIGHT, 0))
+	history.mark_frozen()
+	assert_eq(history.size(), 1, "direction-only frozen ticks fold into one entry")
+	assert_eq(history.span_ago(0), 3)
+	var row: String = DebugOverlay.input_row(history, 32)
+	assert_eq(row.split(" ").size(), 3, "the strip uses one column per simulation tick")

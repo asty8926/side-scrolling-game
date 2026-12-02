@@ -1,8 +1,8 @@
 class_name PracticeHud
 extends CanvasLayer
 ## Always-on combo practice readout in the training room: the current move
-## and an input strip of recent presses. View only. The symbols match the
-## F1 debug overlay (`DebugOverlay.input_row`).
+## and a 32-tick input strip (one column per simulation tick). View only.
+## The symbols match the F1 debug overlay (`DebugOverlay.input_row`).
 
 const INPUT_COLUMNS: int = 32
 
