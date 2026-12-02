@@ -163,16 +163,14 @@ func _activate() -> void:
 	if _recording_blocks_edits():
 		return
 	var slot: StringName = GearBook.slot_of(id)
-	_set_equipped(slot, id)
 	_slot_index = SLOT_ORDER.find(slot)
-	_commit()
+	_commit(slot, id)
 
 
 func _unequip() -> void:
 	if _recording_blocks_edits():
 		return
-	_set_equipped(SLOT_ORDER[_slot_index], &"")
-	_commit()
+	_commit(SLOT_ORDER[_slot_index], &"")
 
 
 func _recording_blocks_edits() -> bool:
@@ -183,7 +181,7 @@ func _recording_blocks_edits() -> bool:
 	return false
 
 
-func _commit() -> void:
+func _commit(slot: StringName, id: StringName) -> void:
 	if _recording_blocks_edits():
 		return
 	if _path != "":
@@ -192,15 +190,21 @@ func _commit() -> void:
 			_error.text = "Could not save the equipment."
 			_refresh()
 			return
-		latest.equipped_weapon = _save.equipped_weapon
-		latest.equipped_armor = _save.equipped_armor
-		latest.equipped_accessory = _save.equipped_accessory
+		match slot:
+			GearBook.WEAPON:
+				latest.equipped_weapon = id
+			GearBook.ARMOR:
+				latest.equipped_armor = id
+			GearBook.ACCESSORY:
+				latest.equipped_accessory = id
 		var error: Error = latest.save_to(_path)
 		if error != OK:
 			_error.text = "Could not save the equipment."
 			_refresh()
 			return
 		_save = latest
+	else:
+		_set_equipped(slot, id)
 	_error.text = ""
 	GearBook.apply_save(_save)
 	if driver != null:

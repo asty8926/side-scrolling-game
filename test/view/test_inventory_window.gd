@@ -200,3 +200,17 @@ func test_character_select_does_not_force_show_the_inventory() -> void:
 	select._set_chrome_visible(true)
 	assert_false(inventory.is_open())
 	assert_false(inventory.visible)
+
+
+func test_a_failed_save_does_not_show_the_new_item() -> void:
+	_make_save()
+	var view: InventoryWindow = _view()
+	var path: String = SaveSlots.path_for(0)
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	file.store_string("[save]\nversion=9999\n")
+	file.close()
+	_press(view, &"down")
+	_press(view, &"attack_z")
+	assert_eq(view._save.equipped_weapon, &"")
+	assert_string_contains(view._error.text, "Could not save")
+	assert_eq(SimSetup.bonus_attack, 0)
