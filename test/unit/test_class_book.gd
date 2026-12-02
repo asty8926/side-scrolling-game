@@ -13,6 +13,7 @@ func test_the_three_first_jobs_are_known() -> void:
 		assert_false(ClassBook.is_base(id))
 		assert_ne(ClassBook.label(id), String(id))
 		assert_ne(ClassBook.blurb(id), "")
+		assert_false(ClassBook.blurb(id).contains("Erendil"))
 	assert_false(ClassBook.is_known(&"night_watcher"))
 	assert_eq(ClassBook.label(ClassBook.RANGER), "Rena")
 	assert_eq(ClassBook.label(ClassBook.COMBAT_RANGER), "Combat Ranger")

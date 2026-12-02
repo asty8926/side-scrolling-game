@@ -52,5 +52,5 @@ static func blurb(id: StringName) -> String:
 		SNIPING_RANGER:
 			return "Long-range arrows and precise shots."
 		TRAPPING_RANGER:
-			return "Erendil, the short sword, and traps."
+			return "Traps and a short blade."
 	return ""

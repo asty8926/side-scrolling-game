@@ -24,7 +24,8 @@ var _path: String = ""
 var swallow_input: bool = true
 ## Tests set this false so a town driver does not auto-open the window.
 var auto_offer: bool = true
-var _offered: bool = false
+## Slot paths already considered for a one-time town offer this visit.
+var _checked_paths: Dictionary[String, bool] = {}
 
 
 func _ready() -> void:
@@ -130,11 +131,18 @@ func _confirm() -> void:
 		_phase = &"confirm"
 		_refresh()
 		return
-	if _path == "":
+	if _path == "" or not SaveGame.exists(_path):
 		_error.text = "Could not save the class."
 		_refresh()
 		return
 	var save: SaveGame = SaveGame.load_from(_path)
+	if save.rejected or not save.is_playable() or not ClassBook.can_advance(save.level, save.class_id):
+		_error.text = "Could not save the class."
+		if not save.rejected and save.is_playable():
+			_level = save.level
+			_class_id = save.class_id
+		_refresh()
+		return
 	save.class_id = job
 	var error: Error = save.save_to(_path)
 	if error != OK:
@@ -154,9 +162,9 @@ func _load_from_save() -> void:
 	var path: String = CharacterSelectView.chosen_path
 	if path == "":
 		path = SaveGame.default_path
-	if path != "" and FileAccess.file_exists(path):
+	if path != "" and SaveGame.exists(path):
 		var save: SaveGame = SaveGame.load_from(path)
-		if save.is_playable():
+		if not save.rejected and save.is_playable():
 			_path = path
 			_level = save.level
 			_class_id = save.class_id
@@ -166,17 +174,19 @@ func _on_ticked(_tick: int) -> void:
 	if not auto_offer or driver == null or is_open():
 		return
 	if driver.setup != &"town":
-		_offered = false
+		_checked_paths.clear()
 		return
 	if character_select != null and character_select.visible:
 		return
+	var path: String = CharacterSelectView.chosen_path
+	if path == "":
+		path = SaveGame.default_path
+	if path == "" or _checked_paths.has(path):
+		return
+	_checked_paths[path] = true
 	_load_from_save()
-	if not ClassBook.can_advance(_level, _class_id):
-		return
-	if _offered:
-		return
-	_offered = true
-	open()
+	if ClassBook.can_advance(_level, _class_id):
+		open()
 
 
 func _build() -> void:

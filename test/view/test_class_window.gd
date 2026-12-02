@@ -139,3 +139,62 @@ func test_town_offers_the_window_once_when_eligible() -> void:
 	driver.setup = &"town"
 	driver.ticked.emit(3)
 	assert_true(view.is_open(), "offers again on a later town visit")
+
+
+func test_a_rejected_save_is_not_overwritten_on_confirm() -> void:
+	_make_save(15)
+	var view: ClassWindow = _view()
+	_press(view, &"attack_z")
+	var path: String = SaveSlots.path_for(0)
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	file.store_string("[save]\nversion=9999\n")
+	file.close()
+	_press(view, &"attack_z")
+	assert_string_contains(view._error.text, "Could not save")
+	var loaded: SaveGame = SaveGame.load_from(path)
+	assert_true(loaded.rejected)
+	assert_eq(loaded.class_id, ClassBook.RANGER)
+	assert_eq(loaded.character_name, "")
+
+
+func test_a_job_can_be_saved_from_a_recoverable_tmp() -> void:
+	_make_save(15)
+	var path: String = SaveSlots.path_for(0)
+	assert_eq(DirAccess.rename_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(path + ".tmp")), OK)
+	var view: ClassWindow = _view()
+	assert_true(view.is_open())
+	assert_string_contains(view._body.text, "first job")
+	_press(view, &"attack_z")
+	_press(view, &"attack_z")
+	assert_eq(SaveGame.load_from(path).class_id, ClassBook.COMBAT_RANGER)
+	assert_eq(SaveGame.load_from(path).character_name, "Asty")
+
+
+func test_town_offers_each_eligible_character_once() -> void:
+	_make_save(15)
+	SaveSlots.ensure_dir()
+	var other: SaveGame = SaveGame.new()
+	other.character_name = "Rena"
+	other.level = 15
+	other.class_id = ClassBook.RANGER
+	assert_eq(other.save_to(SaveSlots.path_for(1)), OK)
+	var driver: SimDriver = SimDriver.new()
+	driver.setup = &"town"
+	driver.paused = true
+	add_child_autofree(driver)
+	var view: ClassWindow = ClassWindow.new()
+	view.swallow_input = false
+	view.auto_offer = true
+	view.driver = driver
+	add_child_autofree(view)
+	await get_tree().process_frame
+	driver.ticked.emit(0)
+	assert_true(view.is_open(), "offers the first character")
+	view.close()
+	CharacterSelectView.chosen_path = SaveSlots.path_for(1)
+	SaveGame.default_path = SaveSlots.path_for(1)
+	driver.ticked.emit(1)
+	assert_true(view.is_open(), "a second character in the same visit still gets an offer")
+	view.close()
+	driver.ticked.emit(2)
+	assert_false(view.is_open(), "does not offer that character again in the same visit")
