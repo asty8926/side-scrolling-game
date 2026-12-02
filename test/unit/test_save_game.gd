@@ -6,10 +6,12 @@ const PATH: String = "user://test_save_game.cfg"
 
 
 func after_each() -> void:
+	SaveGame.default_path = SaveGame.PATH
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH + ".tmp"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH + ".new"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH + ".bak"))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH + ".b"))
 	for n: int in range(2, 10):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("%s.bak.%d" % [PATH, n]))
 
@@ -264,3 +266,17 @@ func test_a_failed_replace_with_no_primary_left_is_still_saved() -> void:
 	assert_true(FileAccess.file_exists(PATH + ".tmp"), "the verified save stays readable")
 	assert_false(FileAccess.file_exists(PATH + ".new"))
 	assert_eq(SaveGame.load_from(PATH).clears, 1, "load_from reads the kept .tmp")
+
+
+func test_the_shop_follows_the_active_character_path() -> void:
+	var first: SaveGame = SaveGame.new()
+	first.ed = 100
+	assert_eq(first.save_to(PATH), OK)
+	var second: SaveGame = SaveGame.new()
+	second.ed = 999
+	assert_eq(second.save_to(PATH + ".b"), OK)
+	SaveGame.default_path = PATH + ".b"
+	var shop: ShopView = ShopView.new()
+	add_child_autofree(shop)
+	shop.open(ShopData.for_id(&"pell"))
+	assert_eq(shop.save.ed, 999, "the shop reads the selected character, not a snapped path")
