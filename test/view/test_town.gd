@@ -9,7 +9,9 @@ const SAVE: String = "user://test_town_shop.cfg"
 
 func after_each() -> void:
 	SimDriver.setup_override = &""  # the gate test changes setup
+	SaveGame.default_path = SaveGame.PATH
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE + ".other"))
 	for action: StringName in [&"interact", &"attack_z", &"attack_x", &"up", &"down"]:
 		Input.action_release(action)  # parse_input_event presses stay held
 
@@ -373,3 +375,16 @@ func test_the_interact_key_does_nothing_under_the_pause_menu() -> void:
 	_press(&"interact")
 	await get_tree().process_frame
 	assert_ne(view.shown_line(), line, "with the menu closed the key advances the talk again")
+
+
+func test_closing_the_shop_after_a_character_switch_releases_the_pause() -> void:
+	var driver: SimDriver = _driver()
+	var view: TownView = _town_view(driver)
+	await get_tree().process_frame
+	view.open_shop(&"pell")
+	assert_true(view.shop_view().is_open())
+	assert_true(driver.menu_paused)
+	SaveGame.default_path = SAVE + ".other"
+	await get_tree().process_frame
+	assert_false(view.shop_view().is_open(), "the shop closes when the active slot changes")
+	assert_false(driver.menu_paused, "the talk pause is released with the shop")
