@@ -21,7 +21,7 @@ func after_each() -> void:
 	CharacterSelectView.chosen_path = ""
 	SaveGame.default_path = SaveGame.PATH
 	SimSetup.reset_skill_loadout()
-	for action: StringName in [&"up", &"down", &"left", &"right", &"attack_z", &"attack_x"]:
+	for action: StringName in [&"up", &"down", &"left", &"right", &"attack_z", &"attack_x", &"skill_1"]:
 		if InputMap.has_action(action):
 			Input.action_release(action)
 
@@ -281,3 +281,49 @@ func test_opening_during_recording_keeps_the_live_loadout() -> void:
 	assert_eq(SimSetup.skill_loadout[0], &"", "open must not restore defaults during a recording")
 	assert_eq(view._slots[0], &"")
 	recorder.abort()
+
+
+
+func test_a_skill_press_during_recording_survives_reopening_the_window() -> void:
+	# Clear A, start recording, reopen the window, then press A. Playback must
+	# match live: A stays empty, so Rail Stinger must not start.
+	var driver: SimDriver = SimDriver.new()
+	driver.setup = &"training"
+	driver.paused = true
+	var recorder: ReplayRecorder = ReplayRecorder.new()
+	driver.add_child(recorder)
+	add_child_autofree(driver)
+	await get_tree().process_frame
+	driver.world.fighters[0].mp = 300 * SimFighter.MP_UNIT
+	var view: SkillWindow = SkillWindow.new()
+	view.swallow_input = false
+	view.driver = driver
+	add_child_autofree(view)
+	view.open()
+	_press(view, &"left")
+	_press(view, &"attack_x")
+	assert_eq(SimSetup.skill_loadout[0], &"")
+	view.close()
+	recorder.start()
+	view.open()
+	view.close()
+	assert_eq(SimSetup.skill_loadout[0], &"")
+	Input.action_press(&"skill_1")
+	driver.step_once()
+	Input.action_release(&"skill_1")
+	driver.step_once()
+	var fighter: SimFighter = driver.world.fighters[0]
+	var move_id: StringName = &""
+	if fighter.move >= 0:
+		move_id = driver.world.characters[fighter.character].moveset.moves[fighter.move].id
+	assert_ne(move_id, SkillBook.RAIL_STINGER, "A must not start Rail Stinger after reopen")
+	var path: String = recorder.stop_and_save()
+	assert_ne(path, "", "the live session must replay")
+	var replay: Replay = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as Replay
+	assert_not_null(replay)
+	if replay != null:
+		var result: ReplayRunner.Result = ReplayRunner.run(replay)
+		assert_true(result.ok, "\n".join(result.problems))
+		assert_eq(result.final_hash, driver.world.state_hash())
+	if path != "":
+		DirAccess.remove_absolute(path)
