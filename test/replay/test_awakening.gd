@@ -452,3 +452,41 @@ func test_a_frozen_press_survives_two_freezes_of_direction_mashing() -> void:
 		if ranger.move != SimFighter.NO_MOVE:
 			break
 	assert_ne(ranger.move, SimFighter.NO_MOVE, "the Z outlives the mashing and both freezes")
+
+
+func test_the_awakening_freeze_is_the_same_for_one_two_or_three_beads() -> void:
+	var data: CharacterData = load(SimSetup.RANGER) as CharacterData
+	var freeze: int = data.awk_freeze_ticks
+	for beads: int in [1, 2, 3] as Array[int]:
+		var world: SimWorld = _world()
+		var ranger: SimFighter = world.fighters[0]
+		ranger.awk_beads = beads
+		_step(world, InputFrame.AWAKEN)
+		assert_eq(ranger.hitstop, freeze, "%d beads: the world freeze does not change" % beads)
+		assert_eq(ranger.invuln_ticks, freeze, "%d beads: the invuln dodge does not change" % beads)
+		assert_eq(ranger.awk_stacks, beads, "stacks still scale with beads")
+		assert_eq(ranger.awk_ticks, beads * data.awk_ticks_per_bead, "duration still scales with beads")
+
+
+func test_a_well_timed_awakening_dodges_an_incoming_hit_with_any_bead_count() -> void:
+	for beads: int in [1, 2, 3] as Array[int]:
+		var world: SimWorld = SimSetup.create(&"test_room", 1)
+		var ranger: SimFighter = world.fighters[0]
+		ranger.awk_beads = beads
+		var start_hp: int = ranger.hp
+		var phoru: SimFighter = SimSetup.add_monster_at(world, SimSetup.PHORU, ranger.x + 700)
+		var reached: bool = false
+		for _i: int in 200:
+			var move: MoveData = SimCombat.current_move(world, phoru)
+			if move != null and move.id == &"phoru_scratch" and phoru.move_tick >= 29:
+				reached = true
+				break
+			_step(world)
+		assert_true(reached, "%d beads: the Phoru reached the last startup tick" % beads)
+		_step(world, InputFrame.AWAKEN)
+		assert_true(ranger.is_awakened())
+		assert_gt(ranger.invuln_ticks, 0)
+		for _i: int in 40:
+			_step(world)
+		assert_eq(ranger.hp, start_hp, "%d beads: a well-timed Awakening dodged the scratch" % beads)
+
