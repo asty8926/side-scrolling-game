@@ -66,6 +66,11 @@ var skill_slots: Array[StringName] = []
 var equipped_weapon: StringName = &""
 var equipped_armor: StringName = &""
 var equipped_accessory: StringName = &""
+## Active kill quest (empty = none) and how many matching kills are counted.
+var quest_id: StringName = &""
+var quest_count: int = 0
+## Quest ids already turned in.
+var quests_done: Array[StringName] = []
 
 
 ## Unreadable file or unknown version: do not migrate or treat as current.
@@ -206,7 +211,60 @@ static func load_from(path: String = PATH) -> SaveGame:
 		save.equipped_weapon = _load_equipped(config, "weapon", path, save)
 		save.equipped_armor = _load_equipped(config, "armor", path, save)
 		save.equipped_accessory = _load_equipped(config, "accessory", path, save)
+		_load_quest(config, path, save)
 	return save
+
+
+static func _load_quest(config: ConfigFile, path: String, save: SaveGame) -> void:
+	if config.has_section_key("character", "quest_id"):
+		var value: Variant = config.get_value("character", "quest_id", "")
+		if value is String:
+			var text: String = value
+			var id: StringName = StringName(text)
+			if text == "" or QuestBook.is_known(id):
+				save.quest_id = id
+			else:
+				save.repaired = true
+				push_warning("SaveGame: character/quest_id must be a known quest or empty in %s" % path)
+		else:
+			save.repaired = true
+			push_warning("SaveGame: character/quest_id must be a known quest or empty in %s" % path)
+	if config.has_section_key("character", "quest_count"):
+		var count_value: Variant = config.get_value("character", "quest_count", 0)
+		if count_value is int and count_value >= 0:
+			save.quest_count = count_value
+		else:
+			save.repaired = true
+			push_warning("SaveGame: character/quest_count must be a whole number >= 0 in %s" % path)
+	if config.has_section_key("character", "quests_done"):
+		var done_value: Variant = config.get_value("character", "quests_done", PackedStringArray())
+		if done_value is PackedStringArray or done_value is Array:
+			var done: Array[StringName] = []
+			for each: Variant in done_value:
+				if not (each is String):
+					save.repaired = true
+					push_warning("SaveGame: character/quests_done must be a list of quest ids in %s" % path)
+					continue
+				var text: String = each
+				var id: StringName = StringName(text)
+				if QuestBook.is_known(id) and not done.has(id):
+					done.append(id)
+				else:
+					save.repaired = true
+					push_warning("SaveGame: character/quests_done must be known quest ids in %s" % path)
+			save.quests_done = done
+		else:
+			save.repaired = true
+			push_warning("SaveGame: character/quests_done must be a list of quest ids in %s" % path)
+	if save.quest_id != &"" and save.quests_done.has(save.quest_id):
+		save.quest_id = &""
+		save.quest_count = 0
+		save.repaired = true
+		push_warning("SaveGame: character/quest_id was already turned in in %s" % path)
+	if save.quest_id == &"" and save.quest_count != 0:
+		save.quest_count = 0
+		save.repaired = true
+		push_warning("SaveGame: character/quest_count needs an active quest in %s" % path)
 
 
 static func _load_equipped(config: ConfigFile, key: String, path: String, save: SaveGame) -> StringName:
@@ -273,6 +331,12 @@ func save_to(path: String = PATH) -> Error:
 	config.set_value("character", "weapon", String(equipped_weapon))
 	config.set_value("character", "armor", String(equipped_armor))
 	config.set_value("character", "accessory", String(equipped_accessory))
+	config.set_value("character", "quest_id", String(quest_id))
+	config.set_value("character", "quest_count", quest_count)
+	var done_ids: PackedStringArray = PackedStringArray()
+	for id: StringName in quests_done:
+		done_ids.append(String(id))
+	config.set_value("character", "quests_done", done_ids)
 	# Staged writes go to <path>.new and only a verified save is ever kept as
 	# <path>.tmp, so load_from()'s .tmp fallback never shows an interrupted
 	# first write as saved.
@@ -288,7 +352,7 @@ func save_to(path: String = PATH) -> Error:
 	var error: Error = config.save(staged)
 	if error == OK:
 		var check: SaveGame = SaveGame.load_from(staged)
-		if check.clears != clears or check.best_rank != best_rank or check.best_ticks != best_ticks or check.ed != ed or check.items != items or check.character_name != character_name or check.class_id != class_id or check.level != level or check.exp != exp or check.last_setup != last_setup or check.skill_slots != SkillBook.effective(skill_slots, level) or check.equipped_weapon != equipped_weapon or check.equipped_armor != equipped_armor or check.equipped_accessory != equipped_accessory:
+		if check.clears != clears or check.best_rank != best_rank or check.best_ticks != best_ticks or check.ed != ed or check.items != items or check.character_name != character_name or check.class_id != class_id or check.level != level or check.exp != exp or check.last_setup != last_setup or check.skill_slots != SkillBook.effective(skill_slots, level) or check.equipped_weapon != equipped_weapon or check.equipped_armor != equipped_armor or check.equipped_accessory != equipped_accessory or check.quest_id != quest_id or check.quest_count != quest_count or check.quests_done != quests_done:
 			error = ERR_FILE_CORRUPT
 	if error != OK:
 		push_warning("SaveGame: could not save %s (error %d); the previous save is kept" % [path, error])

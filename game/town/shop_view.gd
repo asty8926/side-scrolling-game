@@ -95,6 +95,10 @@ func confirm() -> bool:
 	if _selected >= shop.items.size():
 		close()
 		return false
+	# Reload so a hunt write that landed while the shop was open is kept.
+	var latest: SaveGame = SaveGame.load_from(_active_path())
+	if not latest.rejected:
+		save = latest
 	var item: ItemData = shop.items[_selected]
 	var ed_before: int = save.ed
 	var items_before: Dictionary[StringName, int] = save.items.duplicate()

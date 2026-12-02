@@ -33,6 +33,10 @@ var _gate_used: bool = false
 ## After a failed transition, the player must step off the gate before it
 ## tries again (no retry every tick while standing on it).
 var _gate_wait_exit: bool = false
+## Quest accept or turn-in writes that have not landed yet, keyed by save path
+## (retried each frame; reapplied on a fresh load so a later purchase is kept).
+var _pending_quest_actions: Dictionary[String, StringName] = {}
+var _pending_quest_ids: Dictionary[String, StringName] = {}
 
 
 func _ready() -> void:
@@ -102,9 +106,7 @@ func interact() -> void:
 		if _runner.is_done():
 			var requests: PackedStringArray = _runner.requests
 			_close()
-			for request: String in requests:
-				if request.begins_with("open_shop:"):
-					open_shop(StringName(request.trim_prefix("open_shop:")))
+			_apply_requests(requests)
 		else:
 			_show_node()
 		return
@@ -119,6 +121,7 @@ func interact() -> void:
 	if npc == null:
 		return
 	if npc.dialogue != null:
+		_sync_quest_flags()
 		var runner: DialogueRunner = DialogueRunner.new(npc.dialogue, flags)
 		if runner.is_done():
 			return
@@ -169,6 +172,10 @@ func open_dungeon_select() -> void:
 func confirm_dungeon() -> bool:
 	if not select_open():
 		return false
+	_retry_quest_write()
+	if _pending_quest_actions.has(_slot_path()):
+		push_warning("TownView: cannot enter a dungeon until the hunt is saved")
+		return false
 	var dungeon: DungeonData = _select.current()
 	if dungeon == null or dungeon.first_stage() == &"":
 		return false
@@ -188,6 +195,109 @@ func close_dungeon_select() -> void:
 	_gate_wait_exit = true
 	driver.hold_pause(&"talk", false)
 	driver.discard_buffered_input()
+
+
+func _slot_path() -> String:
+	return save_path if save_path != "" else SaveGame.default_path
+
+
+func _slot_save() -> SaveGame:
+	if not SaveGame.exists(_slot_path()):
+		return SaveGame.new()
+	return SaveGame.load_from(_slot_path())
+
+
+func _retry_quest_write() -> void:
+	for path: String in _pending_quest_actions.keys():
+		_retry_quest_write_path(path)
+
+
+func _retry_quest_write_path(path: String) -> void:
+	if not _pending_quest_actions.has(path):
+		return
+	var action: StringName = _pending_quest_actions[path]
+	var quest_id: StringName = _pending_quest_ids[path]
+	var save: SaveGame = SaveGame.load_from(path)
+	if save.rejected or not save.is_playable():
+		push_warning("TownView: cannot write quest to %s" % path)
+		return
+	var applied: bool = false
+	if action == &"accept_quest":
+		applied = QuestBook.accept(save, quest_id) or QuestBook.is_active(save, quest_id)
+	elif action == &"turn_in_quest":
+		applied = QuestBook.turn_in(save, quest_id) or QuestBook.is_done(save, quest_id)
+	if not applied:
+		push_warning("TownView: cannot apply pending quest %s to %s" % [quest_id, path])
+		return
+	if save.save_to(path) != OK:
+		push_warning("TownView: cannot write quest to %s" % path)
+		return
+	_pending_quest_actions.erase(path)
+	_pending_quest_ids.erase(path)
+
+
+func _process(_delta: float) -> void:
+	_retry_quest_write()
+
+
+func _exit_tree() -> void:
+	_retry_quest_write()
+
+
+func _sync_quest_flags() -> void:
+	_retry_quest_write()
+	var path: String = _slot_path()
+	if _pending_quest_actions.has(path):
+		var pending: SaveGame = SaveGame.load_from(path)
+		if not pending.rejected and pending.is_playable():
+			var action: StringName = _pending_quest_actions[path]
+			var quest_id: StringName = _pending_quest_ids[path]
+			if action == &"accept_quest":
+				QuestBook.accept(pending, quest_id)
+			elif action == &"turn_in_quest":
+				QuestBook.turn_in(pending, quest_id)
+			QuestBook.sync_flags(pending, flags)
+		return
+	var save: SaveGame = _slot_save()
+	if save.rejected or not save.is_playable():
+		return
+	QuestBook.sync_flags(save, flags)
+
+
+func _apply_requests(requests: PackedStringArray) -> void:
+	var wrote: bool = false
+	var path: String = _slot_path()
+	var save: SaveGame = _slot_save()
+	var quest_action: StringName = &""
+	var quest_id: StringName = &""
+	for request: String in requests:
+		if request.begins_with("open_shop:"):
+			open_shop(StringName(request.trim_prefix("open_shop:")))
+			continue
+		if ReplayRecorder.is_active():
+			continue
+		if save.rejected or not save.is_playable():
+			continue
+		if request.begins_with("accept_quest:"):
+			quest_id = StringName(request.trim_prefix("accept_quest:"))
+			if QuestBook.accept(save, quest_id):
+				wrote = true
+				quest_action = &"accept_quest"
+		elif request.begins_with("turn_in_quest:"):
+			quest_id = StringName(request.trim_prefix("turn_in_quest:"))
+			if QuestBook.turn_in(save, quest_id):
+				wrote = true
+				quest_action = &"turn_in_quest"
+	if wrote:
+		if save.save_to(path) != OK:
+			_pending_quest_actions[path] = quest_action
+			_pending_quest_ids[path] = quest_id
+			push_warning("TownView: cannot write quest to %s" % path)
+			QuestBook.sync_flags(save, flags)
+		else:
+			_pending_quest_actions.erase(path)
+			_pending_quest_ids.erase(path)
+			_sync_quest_flags()
 
 
 ## Opens the shop `id` (data/shops/<id>.tres); the sim waits while it is open.

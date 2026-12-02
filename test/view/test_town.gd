@@ -12,6 +12,8 @@ func after_each() -> void:
 	SaveGame.default_path = SaveGame.PATH
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE + ".other"))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE + ".new"))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE + ".tmp"))
 	for action: StringName in [&"interact", &"attack_z", &"attack_x", &"up", &"down"]:
 		Input.action_release(action)  # parse_input_event presses stay held
 
@@ -209,7 +211,7 @@ func test_the_elder_asks_and_the_choice_keys_pick_an_answer() -> void:
 	await get_tree().process_frame
 	assert_string_contains(view.shown_line(), "Break them")
 	view.interact()
-	view.move_choice(-1)  # wraps from the first option to Goodbye
+	view.move_choice(2)  # Goodbye (A hunt is last)
 	assert_eq(view.choice_index(), 2)
 	view.interact()
 	assert_string_contains(view.shown_line(), "east of the village")
@@ -236,7 +238,7 @@ func test_the_merchant_remembers_the_elder() -> void:
 	# elder set must carry across NPCs.
 	_talk_to(driver, view, view.town.npcs[0])
 	view.interact()
-	view.move_choice(-1)  # Goodbye
+	view.move_choice(2)  # Goodbye
 	view.interact()
 	view.interact()
 	assert_null(view.talking_to(), "the elder's talk is closed")
@@ -248,6 +250,221 @@ func _rich_save(ed: int) -> void:
 	var save: SaveGame = SaveGame.new()
 	save.ed = ed
 	assert_eq(save.save_to(SAVE), OK)
+
+
+func _playable_save() -> void:
+	var save: SaveGame = SaveGame.new()
+	save.character_name = "Asty"
+	assert_eq(save.save_to(SAVE), OK)
+
+
+func test_corrin_offers_a_hunt_and_accepting_it_is_saved() -> void:
+	_playable_save()
+	var driver: SimDriver = _driver()
+	var view: TownView = _town_view(driver)
+	view.save_path = SAVE
+	await get_tree().process_frame
+	_talk_to(driver, view, view.town.npcs[0])
+	view.interact()  # past the greeting, to the menu
+	view.move_choice(3)  # A hunt
+	view.interact()
+	assert_string_contains(view.shown_line(), "Five of them")
+	view.interact()
+	view.interact()  # I'll take it (first choice)
+	assert_string_contains(view.shown_line(), "Come back when five have fallen")
+	view.interact()  # back to the menu
+	view.move_choice(2)
+	view.interact()
+	view.interact()  # Goodbye
+	assert_null(view.talking_to())
+	var save: SaveGame = SaveGame.load_from(SAVE)
+	assert_eq(save.quest_id, QuestBook.PHORU_HUNT)
+	assert_eq(save.quest_count, 0)
+	# A second visit while the hunt is on does not offer it again.
+	_talk_to(driver, view, view.town.npcs[0])
+	assert_string_contains(view.shown_line(), "Back again")
+	view.interact()
+	view.move_choice(3)
+	view.interact()
+	assert_string_contains(view.shown_line(), "Keep at it")
+	view.interact()
+	view.move_choice(2)
+	view.interact()
+	view.interact()
+	# Five matching kills, then the board pays out.
+	for _i: int in 5:
+		assert_true(QuestBook.note_kill(save, &"phoru"))
+	assert_eq(save.save_to(SAVE), OK)
+	_talk_to(driver, view, view.town.npcs[0])
+	view.interact()
+	view.move_choice(3)
+	view.interact()
+	assert_string_contains(view.shown_line(), "The village owes you")
+	view.interact()  # turn in, then thanks
+	assert_string_contains(view.shown_line(), "200 ED")
+	view.interact()
+	view.move_choice(2)
+	view.interact()
+	view.interact()
+	save = SaveGame.load_from(SAVE)
+	assert_eq(save.ed, 200)
+	assert_eq(save.exp, 40)
+	assert_true(QuestBook.is_done(save, QuestBook.PHORU_HUNT))
+	assert_eq(save.quest_id, &"")
+
+
+
+func test_a_failed_quest_save_is_retried() -> void:
+	_playable_save()
+	var driver: SimDriver = _driver()
+	var view: TownView = _town_view(driver)
+	view.save_path = SAVE
+	await get_tree().process_frame
+	_talk_to(driver, view, view.town.npcs[0])
+	view.interact()
+	view.move_choice(3)
+	view.interact()
+	view.interact()
+	view.interact()  # I'll take it
+	assert_string_contains(view.shown_line(), "Come back when five have fallen")
+	view.interact()  # back to the menu
+	view.move_choice(2)
+	# Block the write the way other tests do: a directory where the staged file should go.
+	assert_eq(DirAccess.make_dir_absolute(ProjectSettings.globalize_path(SAVE + ".new")), OK)
+	view.interact()  # Goodbye
+	view.interact()  # applies accept_quest
+	assert_null(view.talking_to())
+	assert_eq(SaveGame.load_from(SAVE).quest_id, &"", "a failed write leaves the previous save")
+	assert_eq(view._pending_quest_actions[SAVE], &"accept_quest")
+	assert_eq(view._pending_quest_ids[SAVE], QuestBook.PHORU_HUNT)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE + ".new"))
+	view._retry_quest_write()
+	assert_false(view._pending_quest_actions.has(SAVE))
+	assert_eq(SaveGame.load_from(SAVE).quest_id, QuestBook.PHORU_HUNT)
+
+
+func test_a_retried_quest_save_keeps_a_later_purchase() -> void:
+	_playable_save()
+	var driver: SimDriver = _driver()
+	var view: TownView = _town_view(driver)
+	view.save_path = SAVE
+	await get_tree().process_frame
+	_talk_to(driver, view, view.town.npcs[0])
+	view.interact()
+	view.move_choice(3)
+	view.interact()
+	view.interact()
+	view.interact()
+	view.interact()
+	view.move_choice(2)
+	assert_eq(DirAccess.make_dir_absolute(ProjectSettings.globalize_path(SAVE + ".new")), OK)
+	view.interact()
+	view.interact()
+	assert_eq(view._pending_quest_actions[SAVE], &"accept_quest")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE + ".new"))
+	var mid: SaveGame = SaveGame.load_from(SAVE)
+	assert_eq(mid.quest_id, &"")
+	mid.ed = 80
+	mid.items[&"apple"] = 1
+	assert_eq(mid.save_to(SAVE), OK)
+	view._retry_quest_write()
+	var loaded: SaveGame = SaveGame.load_from(SAVE)
+	assert_eq(loaded.quest_id, QuestBook.PHORU_HUNT)
+	assert_eq(loaded.ed, 80, "the later purchase is kept")
+	assert_eq(loaded.items[&"apple"], 1)
+
+
+func test_the_gate_waits_until_a_pending_hunt_is_saved() -> void:
+	_playable_save()
+	var driver: SimDriver = _driver()
+	var view: TownView = _town_view(driver)
+	view.save_path = SAVE
+	await get_tree().process_frame
+	_talk_to(driver, view, view.town.npcs[0])
+	view.interact()
+	view.move_choice(3)
+	view.interact()
+	view.interact()
+	view.interact()
+	view.interact()
+	view.move_choice(2)
+	assert_eq(DirAccess.make_dir_absolute(ProjectSettings.globalize_path(SAVE + ".new")), OK)
+	view.interact()
+	view.interact()
+	assert_eq(view._pending_quest_actions[SAVE], &"accept_quest")
+	driver.world.fighters[0].x = view.town.gate_x
+	driver.step_once()
+	assert_true(view.select_open())
+	assert_false(view.confirm_dungeon(), "the gate waits for the hunt to be saved")
+	assert_eq(driver.setup, &"town")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE + ".new"))
+	assert_true(view.confirm_dungeon())
+	assert_eq(driver.setup, &"dungeon")
+	assert_eq(SaveGame.load_from(SAVE).quest_id, QuestBook.PHORU_HUNT)
+
+
+func test_a_shop_purchase_keeps_a_hunt_written_while_the_shop_is_open() -> void:
+	var seed: SaveGame = SaveGame.new()
+	seed.character_name = "Asty"
+	seed.ed = 200
+	assert_eq(seed.save_to(SAVE), OK)
+	var driver: SimDriver = _driver()
+	var view: TownView = _town_view(driver)
+	view.save_path = SAVE
+	await get_tree().process_frame
+	_talk_to(driver, view, view.town.npcs[0])
+	view.interact()
+	view.move_choice(3)
+	view.interact()
+	view.interact()
+	view.interact()
+	view.interact()
+	view.move_choice(2)
+	assert_eq(DirAccess.make_dir_absolute(ProjectSettings.globalize_path(SAVE + ".new")), OK)
+	view.interact()
+	view.interact()
+	assert_eq(view._pending_quest_actions[SAVE], &"accept_quest")
+	view.open_shop(&"pell")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE + ".new"))
+	view._retry_quest_write()
+	assert_false(view._pending_quest_actions.has(SAVE))
+	assert_eq(SaveGame.load_from(SAVE).quest_id, QuestBook.PHORU_HUNT)
+	assert_true(view.shop_view().confirm(), "the first item is an Apple")
+	var loaded: SaveGame = SaveGame.load_from(SAVE)
+	assert_eq(loaded.quest_id, QuestBook.PHORU_HUNT, "the purchase does not overwrite the hunt")
+	assert_eq(loaded.items[&"apple"], 1)
+	assert_eq(loaded.ed, 150)
+
+
+func test_a_pending_hunt_on_one_slot_survives_a_write_on_another() -> void:
+	_playable_save()
+	var other: String = SAVE + ".other"
+	var seed: SaveGame = SaveGame.new()
+	seed.character_name = "Asty"
+	assert_eq(seed.save_to(other), OK)
+	var driver: SimDriver = _driver()
+	var view: TownView = _town_view(driver)
+	view.save_path = SAVE
+	await get_tree().process_frame
+	_talk_to(driver, view, view.town.npcs[0])
+	view.interact()
+	view.move_choice(3)
+	view.interact()
+	view.interact()
+	view.interact()
+	view.interact()
+	view.move_choice(2)
+	assert_eq(DirAccess.make_dir_absolute(ProjectSettings.globalize_path(SAVE + ".new")), OK)
+	view.interact()
+	view.interact()
+	assert_eq(view._pending_quest_actions[SAVE], &"accept_quest")
+	view.save_path = other
+	view._apply_requests(PackedStringArray(["accept_quest:phoru_hunt"]))
+	assert_eq(SaveGame.load_from(other).quest_id, QuestBook.PHORU_HUNT)
+	assert_eq(view._pending_quest_actions[SAVE], &"accept_quest", "the first slot is still pending")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE + ".new"))
+	view._retry_quest_write()
+	assert_eq(SaveGame.load_from(SAVE).quest_id, QuestBook.PHORU_HUNT)
 
 
 func test_pell_opens_his_shop_and_a_purchase_is_saved() -> void:
