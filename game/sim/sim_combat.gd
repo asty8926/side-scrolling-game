@@ -855,7 +855,8 @@ static func apply_hits(world: SimWorld) -> void:
 		if not world.is_door(hit.target):
 			_awakening_charge(world, hit.attacker, 0)
 			_awakening_charge(world, hit.target, 1)
-		world.emit_hit(hit.attacker.id, hit.target.id, hit.move, damage, hit.target.is_down())
+		var finishing: bool = hit.target.hp > 0 and damage > 0 and hit.target.hp - damage <= 0
+		world.emit_hit(hit.attacker.id, hit.target.id, hit.move, damage, hit.target.is_down(), finishing)
 		_take_hit(world, hit.dir, hit.target, hit.move, damage)
 		_hit_mp(world, hit.attacker.id, hit.target, hit.move)
 		_apply_hitstop(hit.attacker, hit.target, hit.move)
@@ -1031,8 +1032,9 @@ static func _projectile_strike(world: SimWorld, projectile: SimProjectile, best:
 	if not world.is_door(best):
 		_awakening_charge(world, best, 1)
 	var was_down: bool = best.is_down()
+	var finishing: bool = best.hp > 0 and damage > 0 and best.hp - damage <= 0
 	_take_hit(world, projectile.dir, best, move, damage)
-	world.emit_hit(projectile.owner, best.id, move, damage, was_down)
+	world.emit_hit(projectile.owner, best.id, move, damage, was_down, finishing)
 	_hit_mp(world, projectile.owner, best, move)
 	_apply_hitstop(attacker, best, move)
 

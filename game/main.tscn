@@ -114,9 +114,10 @@ driver = NodePath("../SimDriver")
 script = ExtResource("34_town")
 driver = NodePath("../SimDriver")
 
-[node name="CombatFx" type="Node3D" parent="." node_paths=PackedStringArray("driver")]
+[node name="CombatFx" type="Node3D" parent="." node_paths=PackedStringArray("driver", "camera")]
 script = ExtResource("13_fx")
 driver = NodePath("../SimDriver")
+camera = NodePath("../SideCamera")
 
 [node name="SideCamera" type="Camera3D" parent="." node_paths=PackedStringArray("target", "driver")]
 transform = Transform3D(1, 0, 0, 0, 0.994522, 0.104528, 0, -0.104528, 0.994522, 0, 2.2, 11)
