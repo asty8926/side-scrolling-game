@@ -33,11 +33,10 @@ var _gate_used: bool = false
 ## After a failed transition, the player must step off the gate before it
 ## tries again (no retry every tick while standing on it).
 var _gate_wait_exit: bool = false
-## A quest accept or turn-in that has not been written yet (retried each frame).
-## The action and id are reapplied on a fresh load so a later shop purchase is kept.
-var _pending_quest_action: StringName = &""
-var _pending_quest_id: StringName = &""
-var _pending_quest_path: String = ""
+## Quest accept or turn-in writes that have not landed yet, keyed by save path
+## (retried each frame; reapplied on a fresh load so a later purchase is kept).
+var _pending_quest_actions: Dictionary[String, StringName] = {}
+var _pending_quest_ids: Dictionary[String, StringName] = {}
 
 
 func _ready() -> void:
@@ -174,7 +173,7 @@ func confirm_dungeon() -> bool:
 	if not select_open():
 		return false
 	_retry_quest_write()
-	if _has_pending_quest():
+	if _pending_quest_actions.has(_slot_path()):
 		push_warning("TownView: cannot enter a dungeon until the hunt is saved")
 		return false
 	var dungeon: DungeonData = _select.current()
@@ -208,38 +207,33 @@ func _slot_save() -> SaveGame:
 	return SaveGame.load_from(_slot_path())
 
 
-func _has_pending_quest() -> bool:
-	return _pending_quest_action != &"" and _pending_quest_path != ""
-
-
-func _clear_pending_quest() -> void:
-	_pending_quest_action = &""
-	_pending_quest_id = &""
-	_pending_quest_path = ""
-
-
-func _apply_pending_quest(save: SaveGame) -> bool:
-	if _pending_quest_action == &"accept_quest":
-		return QuestBook.accept(save, _pending_quest_id) or QuestBook.is_active(save, _pending_quest_id)
-	if _pending_quest_action == &"turn_in_quest":
-		return QuestBook.turn_in(save, _pending_quest_id) or QuestBook.is_done(save, _pending_quest_id)
-	return false
-
-
 func _retry_quest_write() -> void:
-	if not _has_pending_quest():
+	for path: String in _pending_quest_actions.keys():
+		_retry_quest_write_path(path)
+
+
+func _retry_quest_write_path(path: String) -> void:
+	if not _pending_quest_actions.has(path):
 		return
-	var save: SaveGame = SaveGame.load_from(_pending_quest_path)
+	var action: StringName = _pending_quest_actions[path]
+	var quest_id: StringName = _pending_quest_ids[path]
+	var save: SaveGame = SaveGame.load_from(path)
 	if save.rejected or not save.is_playable():
-		push_warning("TownView: cannot write quest to %s" % _pending_quest_path)
+		push_warning("TownView: cannot write quest to %s" % path)
 		return
-	if not _apply_pending_quest(save):
-		push_warning("TownView: cannot apply pending quest %s to %s" % [_pending_quest_id, _pending_quest_path])
+	var applied: bool = false
+	if action == &"accept_quest":
+		applied = QuestBook.accept(save, quest_id) or QuestBook.is_active(save, quest_id)
+	elif action == &"turn_in_quest":
+		applied = QuestBook.turn_in(save, quest_id) or QuestBook.is_done(save, quest_id)
+	if not applied:
+		push_warning("TownView: cannot apply pending quest %s to %s" % [quest_id, path])
 		return
-	if save.save_to(_pending_quest_path) != OK:
-		push_warning("TownView: cannot write quest to %s" % _pending_quest_path)
+	if save.save_to(path) != OK:
+		push_warning("TownView: cannot write quest to %s" % path)
 		return
-	_clear_pending_quest()
+	_pending_quest_actions.erase(path)
+	_pending_quest_ids.erase(path)
 
 
 func _process(_delta: float) -> void:
@@ -252,10 +246,16 @@ func _exit_tree() -> void:
 
 func _sync_quest_flags() -> void:
 	_retry_quest_write()
-	if _has_pending_quest() and _pending_quest_path == _slot_path():
-		var pending: SaveGame = SaveGame.load_from(_pending_quest_path)
+	var path: String = _slot_path()
+	if _pending_quest_actions.has(path):
+		var pending: SaveGame = SaveGame.load_from(path)
 		if not pending.rejected and pending.is_playable():
-			_apply_pending_quest(pending)
+			var action: StringName = _pending_quest_actions[path]
+			var quest_id: StringName = _pending_quest_ids[path]
+			if action == &"accept_quest":
+				QuestBook.accept(pending, quest_id)
+			elif action == &"turn_in_quest":
+				QuestBook.turn_in(pending, quest_id)
 			QuestBook.sync_flags(pending, flags)
 		return
 	var save: SaveGame = _slot_save()
@@ -266,7 +266,10 @@ func _sync_quest_flags() -> void:
 
 func _apply_requests(requests: PackedStringArray) -> void:
 	var wrote: bool = false
+	var path: String = _slot_path()
 	var save: SaveGame = _slot_save()
+	var quest_action: StringName = &""
+	var quest_id: StringName = &""
 	for request: String in requests:
 		if request.begins_with("open_shop:"):
 			open_shop(StringName(request.trim_prefix("open_shop:")))
@@ -276,25 +279,24 @@ func _apply_requests(requests: PackedStringArray) -> void:
 		if save.rejected or not save.is_playable():
 			continue
 		if request.begins_with("accept_quest:"):
-			var quest_id: StringName = StringName(request.trim_prefix("accept_quest:"))
+			quest_id = StringName(request.trim_prefix("accept_quest:"))
 			if QuestBook.accept(save, quest_id):
 				wrote = true
-				_pending_quest_action = &"accept_quest"
-				_pending_quest_id = quest_id
+				quest_action = &"accept_quest"
 		elif request.begins_with("turn_in_quest:"):
-			var quest_id: StringName = StringName(request.trim_prefix("turn_in_quest:"))
+			quest_id = StringName(request.trim_prefix("turn_in_quest:"))
 			if QuestBook.turn_in(save, quest_id):
 				wrote = true
-				_pending_quest_action = &"turn_in_quest"
-				_pending_quest_id = quest_id
+				quest_action = &"turn_in_quest"
 	if wrote:
-		var path: String = _slot_path()
 		if save.save_to(path) != OK:
-			_pending_quest_path = path
+			_pending_quest_actions[path] = quest_action
+			_pending_quest_ids[path] = quest_id
 			push_warning("TownView: cannot write quest to %s" % path)
 			QuestBook.sync_flags(save, flags)
 		else:
-			_clear_pending_quest()
+			_pending_quest_actions.erase(path)
+			_pending_quest_ids.erase(path)
 			_sync_quest_flags()
 
 

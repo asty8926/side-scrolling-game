@@ -335,11 +335,11 @@ func test_a_failed_quest_save_is_retried() -> void:
 	view.interact()  # applies accept_quest
 	assert_null(view.talking_to())
 	assert_eq(SaveGame.load_from(SAVE).quest_id, &"", "a failed write leaves the previous save")
-	assert_eq(view._pending_quest_action, &"accept_quest")
-	assert_eq(view._pending_quest_id, QuestBook.PHORU_HUNT)
+	assert_eq(view._pending_quest_actions[SAVE], &"accept_quest")
+	assert_eq(view._pending_quest_ids[SAVE], QuestBook.PHORU_HUNT)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE + ".new"))
 	view._retry_quest_write()
-	assert_eq(view._pending_quest_action, &"")
+	assert_false(view._pending_quest_actions.has(SAVE))
 	assert_eq(SaveGame.load_from(SAVE).quest_id, QuestBook.PHORU_HUNT)
 
 
@@ -360,7 +360,7 @@ func test_a_retried_quest_save_keeps_a_later_purchase() -> void:
 	assert_eq(DirAccess.make_dir_absolute(ProjectSettings.globalize_path(SAVE + ".new")), OK)
 	view.interact()
 	view.interact()
-	assert_eq(view._pending_quest_action, &"accept_quest")
+	assert_eq(view._pending_quest_actions[SAVE], &"accept_quest")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE + ".new"))
 	var mid: SaveGame = SaveGame.load_from(SAVE)
 	assert_eq(mid.quest_id, &"")
@@ -391,7 +391,7 @@ func test_the_gate_waits_until_a_pending_hunt_is_saved() -> void:
 	assert_eq(DirAccess.make_dir_absolute(ProjectSettings.globalize_path(SAVE + ".new")), OK)
 	view.interact()
 	view.interact()
-	assert_eq(view._pending_quest_action, &"accept_quest")
+	assert_eq(view._pending_quest_actions[SAVE], &"accept_quest")
 	driver.world.fighters[0].x = view.town.gate_x
 	driver.step_once()
 	assert_true(view.select_open())
@@ -400,6 +400,70 @@ func test_the_gate_waits_until_a_pending_hunt_is_saved() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE + ".new"))
 	assert_true(view.confirm_dungeon())
 	assert_eq(driver.setup, &"dungeon")
+	assert_eq(SaveGame.load_from(SAVE).quest_id, QuestBook.PHORU_HUNT)
+
+
+func test_a_shop_purchase_keeps_a_hunt_written_while_the_shop_is_open() -> void:
+	var seed: SaveGame = SaveGame.new()
+	seed.character_name = "Asty"
+	seed.ed = 200
+	assert_eq(seed.save_to(SAVE), OK)
+	var driver: SimDriver = _driver()
+	var view: TownView = _town_view(driver)
+	view.save_path = SAVE
+	await get_tree().process_frame
+	_talk_to(driver, view, view.town.npcs[0])
+	view.interact()
+	view.move_choice(3)
+	view.interact()
+	view.interact()
+	view.interact()
+	view.interact()
+	view.move_choice(2)
+	assert_eq(DirAccess.make_dir_absolute(ProjectSettings.globalize_path(SAVE + ".new")), OK)
+	view.interact()
+	view.interact()
+	assert_eq(view._pending_quest_actions[SAVE], &"accept_quest")
+	view.open_shop(&"pell")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE + ".new"))
+	view._retry_quest_write()
+	assert_false(view._pending_quest_actions.has(SAVE))
+	assert_eq(SaveGame.load_from(SAVE).quest_id, QuestBook.PHORU_HUNT)
+	assert_true(view.shop_view().confirm(), "the first item is an Apple")
+	var loaded: SaveGame = SaveGame.load_from(SAVE)
+	assert_eq(loaded.quest_id, QuestBook.PHORU_HUNT, "the purchase does not overwrite the hunt")
+	assert_eq(loaded.items[&"apple"], 1)
+	assert_eq(loaded.ed, 150)
+
+
+func test_a_pending_hunt_on_one_slot_survives_a_write_on_another() -> void:
+	_playable_save()
+	var other: String = SAVE + ".other"
+	var seed: SaveGame = SaveGame.new()
+	seed.character_name = "Asty"
+	assert_eq(seed.save_to(other), OK)
+	var driver: SimDriver = _driver()
+	var view: TownView = _town_view(driver)
+	view.save_path = SAVE
+	await get_tree().process_frame
+	_talk_to(driver, view, view.town.npcs[0])
+	view.interact()
+	view.move_choice(3)
+	view.interact()
+	view.interact()
+	view.interact()
+	view.interact()
+	view.move_choice(2)
+	assert_eq(DirAccess.make_dir_absolute(ProjectSettings.globalize_path(SAVE + ".new")), OK)
+	view.interact()
+	view.interact()
+	assert_eq(view._pending_quest_actions[SAVE], &"accept_quest")
+	view.save_path = other
+	view._apply_requests(PackedStringArray(["accept_quest:phoru_hunt"]))
+	assert_eq(SaveGame.load_from(other).quest_id, QuestBook.PHORU_HUNT)
+	assert_eq(view._pending_quest_actions[SAVE], &"accept_quest", "the first slot is still pending")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE + ".new"))
+	view._retry_quest_write()
 	assert_eq(SaveGame.load_from(SAVE).quest_id, QuestBook.PHORU_HUNT)
 
 
