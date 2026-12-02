@@ -128,6 +128,18 @@ None specific on ElWiki. Recommended: capture GIFs from our own builds for befor
 ![Phoru knocked down, F5 gauges](../evidence/m1-phoru-kd-gauge-down.png)
 ![Enemy HP bar](../evidence/m1-phoru-enemy-bar.png)
 
+
+
+## Finishing blows and boss-kill presentation (built)
+
+View-only punch on a finishing blow (a hit that leaves the target at 0 HP) and on a boss or mini-boss death (`stoic_hits > 0`). The sim keeps ticking at 60 Hz; `Engine.time_scale` is never changed, and `CameraParams.shake_amplitude` (0.08) and `shake_decay` (18.0) stay as they are.
+
+- The damage number is larger, paler gold, and pops before it floats up. Regular hits keep the usual 64-point gold number and get only a small scale pop. [ours]
+- A short cream flash covers the screen, CombatFx pieces run at 0.4 speed for 0.22 s (0.32 s on a boss kill), and the camera zooms in slightly with a stronger shake (`SideCamera.FINISH_SHAKE` 0.14 / `BOSS_SHAKE` 0.20, `FINISH_ZOOM` 0.92 / `BOSS_ZOOM` 0.86). [ours]
+- When the player's hit-stop starts, the camera does a smaller punch (`HITSTOP_SHAKE` 0.035, `HITSTOP_ZOOM` 0.975). The sim's `hitstop_ticks` are unchanged.
+
+![A finishing blow on a training dummy](../evidence/feel-finish.png)
+
 ## Placeholder sound effects (built)
 
 `game/audio/sfx_bank.gd` builds every sound in code from sine sweeps, square beeps and seeded noise. There are no audio files yet, so there is nothing to license. The bank is the same on every run. `SoundFx` (in main.tscn) plays a sound for these sim events:

@@ -21,6 +21,8 @@ var camera_shake: bool = false
 var hit_type: int = 0
 ## View-only: the target was already knocked down (an OTG hit). Not in to_text.
 var on_down: bool = false
+## View-only: this hit took the target from a positive HP to 0. Not in to_text.
+var finishing: bool = false
 
 
 func _init(event_tick: int = 0, event_type: StringName = &"", actor_id: int = 0, target_id: int = 0, move: StringName = &"") -> void:
