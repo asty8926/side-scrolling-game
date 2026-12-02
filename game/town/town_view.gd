@@ -24,7 +24,7 @@ var _runner: DialogueRunner = null
 var _shop: ShopView
 var _select: DungeonSelectView
 ## Where shop purchases are saved (tests point it at a scratch file).
-var save_path: String = SaveGame.default_path
+var save_path: String = ""
 var _choice: int = 0
 ## Dialogue flags set this session (set_flag actions); shared by every NPC.
 var flags: Dictionary[StringName, bool] = {}
@@ -211,6 +211,11 @@ func _show_node() -> void:
 	_line.text = text
 
 
+func _on_shop_closed() -> void:
+	# Automatic close (a character switch) must also release the talk pause.
+	_close()
+
+
 func _close() -> void:
 	_talking = null
 	_runner = null
@@ -363,6 +368,7 @@ func _build() -> void:
 	_box.visible = false
 	_ui.add_child(_box)
 	_shop = ShopView.new()
+	_shop.closed.connect(_on_shop_closed)
 	_ui.add_child(_shop)
 	_select = DungeonSelectView.new()
 	_ui.add_child(_select)
