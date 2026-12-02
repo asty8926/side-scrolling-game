@@ -200,7 +200,7 @@ func test_the_pause_menu_jumps_to_the_dungeon() -> void:
 	button.pressed.emit()
 	assert_false(menu.is_open())
 	assert_eq(driver.setup, &"dungeon")
-	assert_eq(TrainingHud.room_title(driver.setup), "Dungeon  -  Stage 1")
+	assert_eq(TrainingHud.room_title(driver.setup), "Forest Road  -  Stage 1")
 
 
 func test_breaking_the_stage_two_door_teleports_to_the_boss_room() -> void:

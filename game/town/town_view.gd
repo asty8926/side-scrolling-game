@@ -2,7 +2,7 @@ class_name TownView
 extends Node3D
 ## The town's view side (docs/systems/11): NPC placeholders with name and role
 ## labels, a "talk" prompt near an NPC, a dialogue box (one line per press;
-## the sim pauses while it is open), and the dungeon gate at the east end.
+## the sim pauses while it is open), and the dungeon gate at the east end, which opens the dungeon-select list.
 ## Only active in the town setup; never writes to the sim.
 
 @export var driver: SimDriver
@@ -22,6 +22,7 @@ var _talking: NpcData = null
 var _line_index: int = 0
 var _runner: DialogueRunner = null
 var _shop: ShopView
+var _select: DungeonSelectView
 ## Where shop purchases are saved (tests point it at a scratch file).
 var save_path: String = SaveGame.default_path
 var _choice: int = 0
@@ -87,6 +88,9 @@ func move_choice(step: int) -> void:
 func interact() -> void:
 	if town == null:
 		return
+	if select_open():
+		confirm_dungeon()
+		return
 	if _shop != null and _shop.is_open():
 		_shop.confirm()
 		if not _shop.is_open():
@@ -137,6 +141,55 @@ func shop_view() -> ShopView:
 	return _shop
 
 
+## The dungeon-select window (public for tests).
+func dungeon_select() -> DungeonSelectView:
+	return _select
+
+
+## Whether the dungeon-select list is on screen.
+func select_open() -> bool:
+	return _select != null and _select.is_open()
+
+
+## Opens the dungeon list; the sim waits while it is open.
+func open_dungeon_select() -> void:
+	var dungeons: Array[DungeonData] = SimSetup.list_dungeons()
+	if dungeons.is_empty():
+		push_warning("TownView: no dungeons to enter")
+		# Same retry rule as a failed transition: step off before trying again,
+		# so a missing catalog does not warn every tick while standing on the gate.
+		_gate_wait_exit = true
+		return
+	_select.open(dungeons)
+	_prompt.visible = false
+	driver.hold_pause(&"talk", true)
+
+
+## Confirms the highlighted dungeon and starts its first stage.
+func confirm_dungeon() -> bool:
+	if not select_open():
+		return false
+	var dungeon: DungeonData = _select.current()
+	if dungeon == null or dungeon.first_stage() == &"":
+		return false
+	_select.close()
+	_gate_used = true
+	driver.hold_pause(&"talk", false)
+	driver.discard_buffered_input()
+	driver.change_setup(dungeon.first_stage())
+	return true
+
+
+## Closes the list without entering; the player must step off the gate first.
+func close_dungeon_select() -> void:
+	if not select_open():
+		return
+	_select.close()
+	_gate_wait_exit = true
+	driver.hold_pause(&"talk", false)
+	driver.discard_buffered_input()
+
+
 ## Opens the shop `id` (data/shops/<id>.tres); the sim waits while it is open.
 func open_shop(id: StringName) -> void:
 	var stock: ShopData = ShopData.for_id(id)
@@ -172,6 +225,19 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if driver.is_paused_by(&"menu"):
 		return  # the pause menu is open: nothing reaches the talk below it
+	if select_open():
+		var handled: bool = true
+		if event.is_action_pressed(&"up") or event.is_action_pressed(&"down"):
+			_select.move(-1 if event.is_action_pressed(&"up") else 1)
+		elif event.is_action_pressed(&"attack_x"):
+			close_dungeon_select()
+		elif event.is_action_pressed(&"interact") or event.is_action_pressed(&"attack_z") or event.is_action_pressed(&"ui_accept"):
+			confirm_dungeon()
+		else:
+			handled = false
+		if handled:
+			get_viewport().set_input_as_handled()
+		return
 	if _shop != null and _shop.is_open():
 		var handled: bool = true
 		if event.is_action_pressed(&"up") or event.is_action_pressed(&"down"):
@@ -203,18 +269,17 @@ func _player_x() -> int:
 func _on_ticked(_tick: int) -> void:
 	var x: int = _player_x()
 	var npc: NpcData = town.npc_near(x)
-	var busy: bool = _talking != null or (_shop != null and _shop.is_open())
+	var busy: bool = _talking != null or (_shop != null and _shop.is_open()) or select_open()
 	_prompt.visible = not busy and (npc != null or town.at_gate(x))
 	if npc != null:
 		_prompt.text = "[%s]  Talk to %s" % [KeyLabel.for_action(&"interact"), npc.display_name]
 	elif town.at_gate(x):
-		_prompt.text = "Dungeon gate: Forest Road"
+		_prompt.text = "Dungeon gate"
 	if not town.at_gate(x):
 		_gate_wait_exit = false
-	if town.at_gate(x) and not _gate_used and not _gate_wait_exit:
-		# Walking into the gate starts the dungeon (StageBanner starts the run).
-		_gate_used = true
-		driver.change_setup(&"dungeon")
+	if town.at_gate(x) and not _gate_used and not _gate_wait_exit and not select_open():
+		# Walking into the gate opens the dungeon list.
+		open_dungeon_select()
 
 
 ## A failed gate transition re-arms the gate once the player steps off it.
@@ -224,7 +289,7 @@ func _on_setup_change_failed(_next: StringName) -> void:
 		_gate_wait_exit = true
 
 
-## True when walking into the gate starts the dungeon (public for tests).
+## True when walking into the gate opens dungeon select (public for tests).
 func gate_armed() -> bool:
 	return not _gate_used and not _gate_wait_exit
 
@@ -299,6 +364,8 @@ func _build() -> void:
 	_ui.add_child(_box)
 	_shop = ShopView.new()
 	_ui.add_child(_shop)
+	_select = DungeonSelectView.new()
+	_ui.add_child(_select)
 	var rows: VBoxContainer = VBoxContainer.new()
 	_box.add_child(rows)
 	_speaker = Label.new()

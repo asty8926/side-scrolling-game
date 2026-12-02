@@ -110,13 +110,43 @@ func test_nobody_near_means_no_dialogue() -> void:
 	assert_eq(view.prompt_text(), "")
 
 
-func test_the_gate_leads_to_the_dungeon() -> void:
+func test_the_gate_opens_dungeon_select_then_enters() -> void:
 	var driver: SimDriver = _driver()
 	var view: TownView = _town_view(driver)
 	await get_tree().process_frame
 	driver.world.fighters[0].x = view.town.gate_x
 	driver.step_once()
+	assert_eq(driver.setup, &"town", "the gate opens a list, it does not start the run yet")
+	assert_true(view.select_open())
+	var shown: DungeonData = view.dungeon_select().current()
+	assert_not_null(shown)
+	assert_eq(shown.id, &"forest_road")
+	assert_eq(shown.display_name, "Forest Road")
+	assert_eq(shown.stages.size(), 3)
+	assert_true(view.confirm_dungeon())
 	assert_eq(driver.setup, &"dungeon")
+
+
+func test_leaving_dungeon_select_requires_stepping_off_the_gate() -> void:
+	var driver: SimDriver = _driver()
+	var view: TownView = _town_view(driver)
+	await get_tree().process_frame
+	var gate: int = view.town.gate_x
+	driver.world.fighters[0].x = gate
+	driver.step_once()
+	assert_true(view.select_open())
+	view.close_dungeon_select()
+	assert_false(view.select_open())
+	assert_eq(driver.setup, &"town")
+	driver.world.fighters[0].x = gate
+	driver.step_once()
+	assert_false(view.select_open(), "no reopen while still standing on the gate")
+	driver.world.fighters[0].x = view.town.npcs[0].x
+	driver.step_once()
+	assert_true(view.gate_armed(), "stepping off re-arms the gate")
+	driver.world.fighters[0].x = gate
+	driver.step_once()
+	assert_true(view.select_open(), "the list opens again after stepping off")
 
 
 func test_a_failed_gate_transition_can_be_retried_after_stepping_off() -> void:
@@ -126,17 +156,21 @@ func test_a_failed_gate_transition_can_be_retried_after_stepping_off() -> void:
 	var gate: int = view.town.gate_x
 	driver.world.fighters[0].x = gate
 	driver.step_once()
+	assert_true(view.confirm_dungeon())
 	assert_false(view.gate_armed(), "the gate is used while the transition is pending")
 	driver.change_setup(&"town")  # back in town, as after a failed reload
 	driver.setup_change_failed.emit(&"dungeon")
 	driver.world.fighters[0].x = gate
 	driver.step_once()
 	assert_eq(driver.setup, &"town", "no retry while still standing on the gate")
+	assert_false(view.select_open())
 	driver.world.fighters[0].x = view.town.npcs[0].x
 	driver.step_once()
 	assert_true(view.gate_armed(), "stepping off re-arms the gate")
 	driver.world.fighters[0].x = gate
 	driver.step_once()
+	assert_true(view.select_open())
+	assert_true(view.confirm_dungeon())
 	assert_eq(driver.setup, &"dungeon", "the second attempt goes through")
 
 

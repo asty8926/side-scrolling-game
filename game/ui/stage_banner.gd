@@ -40,7 +40,7 @@ func _ready() -> void:
 		return
 	if not driver.is_node_ready():
 		await driver.ready
-	if SimSetup.STAGES.has(driver.setup) and not arriving:
+	if SimSetup.is_dungeon(driver.setup) and not arriving:
 		DungeonRun.start()  # a fresh entry (not a teleport from the last stage)
 	driver.ticked.connect(_on_ticked)
 	_on_ticked(driver.world.tick)
@@ -115,7 +115,7 @@ func _on_results_continued() -> void:
 
 func _on_ticked(tick: int) -> void:
 	var world: SimWorld = driver.world
-	var dungeon: bool = SimSetup.STAGES.has(driver.setup)
+	var dungeon: bool = SimSetup.is_dungeon(driver.setup)
 	_status.visible = dungeon and not is_cleared()
 	if not dungeon:
 		DungeonRun.active = null
