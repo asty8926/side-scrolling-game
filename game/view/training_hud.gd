@@ -293,7 +293,7 @@ static func _max_hp(world: SimWorld, fighter: SimFighter) -> int:
 func _refresh_exp() -> void:
 	if _exp_label == null:
 		return
-	var save: SaveGame = SaveGame.load_from(SaveGame.default_path)
+	var save: SaveGame = SaveGame.current()
 	var need: int = Progression.exp_to_next(save.level)
 	if need <= 0:
 		_exp_label.text = "Lv. %d    MAX" % save.level

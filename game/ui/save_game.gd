@@ -20,6 +20,24 @@ const CLASS_RANGER: StringName = &"ranger"
 
 ## Where the game saves (tests point it at a scratch file).
 static var default_path: String = PATH
+## Cached load of default_path for the HUD (invalidated on write or path change).
+static var _cache: SaveGame = null
+static var _cache_path: String = ""
+
+
+static func current() -> SaveGame:
+	if _cache != null and _cache_path == default_path:
+		return _cache
+	_cache = load_from(default_path)
+	_cache_path = default_path
+	return _cache
+
+
+static func invalidate() -> void:
+	_cache = null
+	_cache_path = ""
+
+
 
 ## Dungeon runs finished (results screen shown).
 var clears: int = 0
@@ -177,6 +195,7 @@ static func is_current_save(path: String) -> bool:
 ## new file is written next to it, read back and checked, then renamed over
 ## the old one, so a failed write never loses the previous save.
 func save_to(path: String = PATH) -> Error:
+	invalidate()
 	var config: ConfigFile = ConfigFile.new()
 	config.set_value("save", "version", VERSION)
 	config.set_value("dungeon", "clears", clears)
