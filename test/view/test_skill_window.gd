@@ -331,3 +331,39 @@ func test_a_skill_press_during_recording_survives_reopening_the_window() -> void
 		assert_eq(result.final_hash, driver.world.state_hash())
 	if path != "":
 		DirAccess.remove_absolute(path)
+
+
+
+func test_the_wired_main_scene_pauses_for_skills_and_k() -> void:
+	SaveGame.default_path = ROOT + "/absent_save.cfg"
+	CharacterSelectView.chosen_path = ""
+	var root: Node = (load("res://game/main.tscn") as PackedScene).instantiate()
+	var window: SkillWindow = root.get_node("SkillWindow") as SkillWindow
+	window.swallow_input = false
+	var driver: SimDriver = root.get_node("SimDriver") as SimDriver
+	driver.reload_on_change = false
+	driver.paused = true
+	var select: CharacterSelectView = root.get_node("CharacterSelect") as CharacterSelectView
+	select.swallow_input = false
+	var menu: PauseMenu = root.get_node("PauseMenu") as PauseMenu
+	add_child_autofree(root)
+	await get_tree().process_frame
+	if select.visible:
+		select.close()
+	menu.open()
+	menu.open_skill_window()
+	assert_true(window.is_open(), "the Skills button opens the wired window")
+	assert_true(driver.is_paused_by(&"skills"))
+	window.close()
+	assert_false(driver.is_paused_by(&"skills"))
+	var key: InputEventKey = InputEventKey.new()
+	key.physical_keycode = KEY_K
+	key.pressed = true
+	window._unhandled_input(key)
+	assert_true(window.is_open(), "K opens the wired window")
+	assert_true(driver.is_paused_by(&"skills"))
+	window.close()
+	select.visible = true
+	window.open()
+	assert_false(window.is_open(), "character select in the wired scene stays in front")
+	assert_false(driver.is_paused_by(&"skills"))
