@@ -16,7 +16,7 @@ const MIN_VERSION: int = 1
 ## Display name length (letters, digits, space, hyphen, apostrophe) [ours].
 const NAME_MIN: int = 2
 const NAME_MAX: int = 12
-## The only playable class for now (Rena).
+## Base class written on a new character (Rena). First jobs use ClassBook ids.
 const CLASS_RANGER: StringName = &"ranger"
 
 ## Where the game saves (tests point it at a scratch file).
@@ -52,7 +52,7 @@ var ed: int = 0
 var items: Dictionary[StringName, int] = {}
 ## The character's display name (empty on a fresh or unplayable save).
 var character_name: String = ""
-## Playable class; only ranger (Rena) for now.
+## Playable class: ranger, or a first job from ClassBook after level 15.
 var class_id: StringName = CLASS_RANGER
 ## Level, starting at 1.
 var level: int = 1
@@ -138,14 +138,15 @@ static func load_from(path: String = PATH) -> SaveGame:
 		var class_value: Variant = config.get_value("character", "class_id", String(CLASS_RANGER))
 		if class_value is String:
 			var class_text: String = class_value
-			if StringName(class_text) == CLASS_RANGER:
-				save.class_id = StringName(class_text)
+			var known: StringName = StringName(class_text)
+			if ClassBook.is_known(known):
+				save.class_id = known
 			else:
 				save.repaired = true
-				push_warning("SaveGame: character/class_id must be ranger in %s" % path)
+				push_warning("SaveGame: character/class_id must be a known class in %s" % path)
 		else:
 			save.repaired = true
-			push_warning("SaveGame: character/class_id must be ranger in %s" % path)
+			push_warning("SaveGame: character/class_id must be a known class in %s" % path)
 		var level_value: Variant = config.get_value("character", "level", 1)
 		if level_value is int:
 			var level_n: int = level_value
@@ -359,11 +360,9 @@ static func is_valid_name(text: String) -> bool:
 	return has_letter
 
 
-## Display label for `class_id` (Rena for the ranger).
+## Display label for `class_id` (Rena, or the first-job name).
 static func class_label(id: StringName) -> String:
-	if id == CLASS_RANGER:
-		return "Rena"
-	return String(id)
+	return ClassBook.label(id)
 
 
 ## A slot with a valid name can be selected and played.
