@@ -227,3 +227,30 @@ func test_the_skills_button_and_k_open_and_pause() -> void:
 	view._unhandled_input(key)
 	assert_true(view.is_open(), "K opens the window")
 	assert_true(driver.is_paused_by(&"skills"))
+
+
+
+func test_skills_cannot_change_while_recording() -> void:
+	_make_save(1)
+	var driver: SimDriver = SimDriver.new()
+	driver.setup = &"training"
+	driver.paused = true
+	var recorder: ReplayRecorder = ReplayRecorder.new()
+	driver.add_child(recorder)
+	add_child_autofree(driver)
+	await get_tree().process_frame
+	recorder.start()
+	assert_true(ReplayRecorder.is_active())
+	var view: SkillWindow = SkillWindow.new()
+	view.swallow_input = false
+	view.driver = driver
+	add_child_autofree(view)
+	view.open()
+	_press(view, &"left")
+	_press(view, &"attack_x")
+	assert_eq(view._slots[0], SkillBook.RAIL_STINGER)
+	assert_string_contains(view._error.text, "recording")
+	recorder.abort()
+	assert_false(ReplayRecorder.is_active())
+	_press(view, &"attack_x")
+	assert_eq(view._slots[0], &"")

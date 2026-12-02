@@ -129,6 +129,8 @@ func _move(delta: int) -> void:
 
 
 func _assign() -> void:
+	if _recording_blocks_edits():
+		return
 	var id: StringName = SkillBook.ORDER[_skill_index]
 	if not SkillBook.is_unlocked(_level, id):
 		_error.text = "Unlocks at level %d." % SkillBook.unlock_level(id)
@@ -152,12 +154,22 @@ func _assign() -> void:
 
 
 func _clear_slot() -> void:
+	if _recording_blocks_edits():
+		return
 	if _slot_cooling(_slot_index):
 		_error.text = "That key is still cooling down."
 		_refresh()
 		return
 	_slots[_slot_index] = &""
 	_commit()
+
+
+func _recording_blocks_edits() -> bool:
+	if ReplayRecorder.is_active():
+		_error.text = "Can't change skills while recording."
+		_refresh()
+		return true
+	return false
 
 
 ## Remaining cooldown ticks on a slot, or 0 when no live fighter is wired.
