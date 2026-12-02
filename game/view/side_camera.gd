@@ -135,7 +135,7 @@ func _on_sim_ticked(_tick: int) -> void:
 		return
 	for event: SimEvent in driver.world.events:
 		if event.type == &"hit" and event.camera_shake:
-			_shake = params.shake_amplitude
+			_shake = maxf(_shake, params.shake_amplitude)
 			return
 
 
@@ -162,6 +162,9 @@ func shake_amount() -> float:
 
 
 func _start_zoom(amount: float, duration: float) -> void:
+	# A smaller amount is a stronger punch (1 = none). Keep a stronger pulse.
+	if _zoom_duration > 0.0 and _zoom_from <= amount:
+		return
 	_zoom_from = amount
 	_zoom = amount
 	_zoom_time = 0.0

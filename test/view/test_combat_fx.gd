@@ -92,6 +92,7 @@ func test_a_finishing_blow_uses_a_larger_number_and_starts_view_slow() -> void:
 	target.hp = 0
 	var event: SimEvent = SimEvent.new(world.tick, &"hit", world.fighters[0].id, target.id, &"ranger_z4")
 	event.damage = 88
+	event.finishing = true
 	world.events.append(event)
 	var fx: CombatFx = CombatFx.new()
 	add_child_autofree(fx)
@@ -162,3 +163,41 @@ func test_hitstop_start_punches_the_camera_without_changing_sim_hitstop() -> voi
 	assert_lt(camera.zoom_amount(), 1.0)
 	assert_lt(camera.shake_amount(), SideCamera.FINISH_SHAKE, "hit-stop punch is weaker than a finishing blow")
 	assert_eq(Engine.time_scale, 1.0)
+
+
+
+func test_only_the_lethal_hit_of_a_tick_is_a_finishing_blow() -> void:
+	var world: SimWorld = _training_world()
+	var dummy: SimFighter = world.fighters[1]
+	var ranger: SimFighter = world.fighters[0]
+	var moves: MoveSet = world.characters[ranger.character].moveset
+	var move: MoveData = moves.moves[moves.index_of(&"ranger_z2")]
+	var per_hit: int = world.characters[ranger.character].attack * move.damage_percent / 100
+	assert_gt(per_hit, 0)
+	dummy.hp = per_hit + per_hit / 2
+	for _i: int in 2:
+		var contact: SimCombat.PendingHit = SimCombat.PendingHit.new()
+		contact.attacker = ranger
+		contact.dir = 1
+		contact.target = dummy
+		contact.move = move
+		world.pending_hits.append(contact)
+	SimCombat.apply_hits(world)
+	var flags: Array[bool] = []
+	for event: SimEvent in world.events:
+		if event.type == &"hit":
+			flags.append(event.finishing)
+	assert_eq(flags, [false, true], "the first contact is not lethal; the second is")
+	assert_eq(dummy.hp, 0)
+
+
+func test_a_stronger_camera_pulse_is_kept_over_a_weaker_one() -> void:
+	var camera: SideCamera = SideCamera.new()
+	camera.params = CameraParams.new()
+	add_child_autofree(camera)
+	camera.pulse_impact(&"finish")
+	assert_eq(camera.shake_amount(), SideCamera.FINISH_SHAKE)
+	assert_almost_eq(camera.zoom_amount(), SideCamera.FINISH_ZOOM, 0.0001)
+	camera.pulse_impact(&"hitstop")
+	assert_eq(camera.shake_amount(), SideCamera.FINISH_SHAKE, "hit-stop does not replace a stronger shake")
+	assert_almost_eq(camera.zoom_amount(), SideCamera.FINISH_ZOOM, 0.0001, "or a stronger zoom")

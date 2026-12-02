@@ -204,15 +204,8 @@ func _spawn_hit(world: SimWorld, event: SimEvent) -> void:
 
 
 ## True when this hit brought the target to 0 HP (a finishing blow).
-static func _is_finishing_hit(world: SimWorld, event: SimEvent) -> bool:
-	if event.type != &"hit" or event.damage <= 0:
-		return false
-	var target: SimFighter = null
-	for fighter: SimFighter in world.fighters:
-		if fighter.id == event.target:
-			target = fighter
-			break
-	return target != null and target.hp <= 0
+static func _is_finishing_hit(_world: SimWorld, event: SimEvent) -> bool:
+	return event.type == &"hit" and event.finishing
 
 
 static func _is_boss(world: SimWorld, actor_id: int) -> bool:
