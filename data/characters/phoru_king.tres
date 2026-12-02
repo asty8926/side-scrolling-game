@@ -32,4 +32,5 @@ ai_mid_move = &"phoru_king_jump"
 ai_mid_range = 4200
 ai_enrage_hp_pct = 50
 ai_enrage_move = &"phoru_king_shockwave"
+ai_enrage_range = 4000
 moveset = ExtResource("3_moves")
