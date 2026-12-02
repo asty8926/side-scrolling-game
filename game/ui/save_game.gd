@@ -1,12 +1,22 @@
 class_name SaveGame
 extends RefCounted
-## Player progress saved in user://save.cfg (view and app only, never the sim;
-## docs/systems/09 "Rank"): dungeon clears, the best overall rank and the
-## fastest clear. Validated at load like GameSettings: a missing or invalid
-## file or value keeps the default, with a warning, and never crashes.
+## Player progress saved in user://save.cfg or a character slot
+## (user://saves/slot_N.cfg; view and app only, never the sim;
+## docs/systems/12): the character's name, class, level and EXP, last room,
+## dungeon clears, the best overall rank and the fastest clear, ED and items.
+## Validated at load like GameSettings: a missing or invalid file or value
+## keeps the default, with a warning, and never crashes. Version 1 files
+## still load (no name, level 1) and are written back as version 2.
 
 const PATH: String = "user://save.cfg"
-const VERSION: int = 1
+const VERSION: int = 2
+## Version 1 has no character section; load_from still accepts it.
+const MIN_VERSION: int = 1
+## Display name length (letters, digits, space, hyphen, apostrophe) [ours].
+const NAME_MIN: int = 2
+const NAME_MAX: int = 12
+## The only playable class for now (Rena).
+const CLASS_RANGER: StringName = &"ranger"
 
 ## Where the game saves (tests point it at a scratch file).
 static var default_path: String = PATH
@@ -21,6 +31,16 @@ var best_ticks: int = 0
 var ed: int = 0
 ## Items bought: item id -> count (>= 1).
 var items: Dictionary[StringName, int] = {}
+## The character's display name (empty on a fresh or unplayable save).
+var character_name: String = ""
+## Playable class; only ranger (Rena) for now.
+var class_id: StringName = CLASS_RANGER
+## Level, starting at 1.
+var level: int = 1
+## EXP toward the next level (level-up is a later PR).
+var exp: int = 0
+## Last room to load after character select (town until mid-run saves exist).
+var last_setup: StringName = &"town"
 
 
 ## Set by load_from when a field was invalid and replaced by its default.
@@ -41,8 +61,9 @@ static func load_from(path: String = PATH) -> SaveGame:
 		push_warning("SaveGame: cannot read %s, starting fresh" % path)
 		return save
 	# A file without a version is not trusted: its fields may mean anything.
+	# Version 1 is the pre-character format and still loads.
 	var version: Variant = config.get_value("save", "version") if config.has_section_key("save", "version") else null
-	if not (version is int) or version != VERSION:
+	if not (version is int) or version < MIN_VERSION or version > VERSION:
 		push_warning("SaveGame: unknown save version in %s, starting fresh" % path)
 		return save
 	var clears_value: Variant = config.get_value("dungeon", "clears", 0)
@@ -77,6 +98,62 @@ static func load_from(path: String = PATH) -> SaveGame:
 			else:
 				save.rejected = true
 				push_warning("SaveGame: items/%s must be a whole number >= 1 in %s" % [key, path])
+	if version >= 2 or config.has_section("character"):
+		var name_value: Variant = config.get_value("character", "name", "")
+		if name_value is String:
+			var name_text: String = name_value
+			if name_text == "" or is_valid_name(name_text):
+				save.character_name = name_text.strip_edges()
+			else:
+				save.rejected = true
+				push_warning("SaveGame: character/name must be empty or %d-%d letters in %s" % [NAME_MIN, NAME_MAX, path])
+		else:
+			save.rejected = true
+			push_warning("SaveGame: character/name must be empty or %d-%d letters in %s" % [NAME_MIN, NAME_MAX, path])
+		var class_value: Variant = config.get_value("character", "class_id", String(CLASS_RANGER))
+		if class_value is String:
+			var class_text: String = class_value
+			if StringName(class_text) == CLASS_RANGER:
+				save.class_id = StringName(class_text)
+			else:
+				save.rejected = true
+				push_warning("SaveGame: character/class_id must be ranger in %s" % path)
+		else:
+			save.rejected = true
+			push_warning("SaveGame: character/class_id must be ranger in %s" % path)
+		var level_value: Variant = config.get_value("character", "level", 1)
+		if level_value is int:
+			var level_n: int = level_value
+			if level_n >= 1 and level_n <= 99:
+				save.level = level_n
+			else:
+				save.rejected = true
+				push_warning("SaveGame: character/level must be 1 to 99 in %s" % path)
+		else:
+			save.rejected = true
+			push_warning("SaveGame: character/level must be 1 to 99 in %s" % path)
+		var exp_value: Variant = config.get_value("character", "exp", 0)
+		if exp_value is int:
+			var exp_n: int = exp_value
+			if exp_n >= 0:
+				save.exp = exp_n
+			else:
+				save.rejected = true
+				push_warning("SaveGame: character/exp must be a whole number >= 0 in %s" % path)
+		else:
+			save.rejected = true
+			push_warning("SaveGame: character/exp must be a whole number >= 0 in %s" % path)
+		var setup_value: Variant = config.get_value("character", "last_setup", "town")
+		if setup_value is String:
+			var setup_text: String = setup_value
+			if SimSetup.has_setup(StringName(setup_text)):
+				save.last_setup = StringName(setup_text)
+			else:
+				save.rejected = true
+				push_warning("SaveGame: character/last_setup must be a known room in %s" % path)
+		else:
+			save.rejected = true
+			push_warning("SaveGame: character/last_setup must be a known room in %s" % path)
 	return save
 
 
@@ -102,6 +179,11 @@ func save_to(path: String = PATH) -> Error:
 	config.set_value("wallet", "ed", ed)
 	for id: StringName in items:
 		config.set_value("items", String(id), items[id])
+	config.set_value("character", "name", character_name)
+	config.set_value("character", "class_id", String(class_id))
+	config.set_value("character", "level", level)
+	config.set_value("character", "exp", exp)
+	config.set_value("character", "last_setup", String(last_setup))
 	# Staged writes go to <path>.new and only a verified save is ever kept as
 	# <path>.tmp, so load_from()'s .tmp fallback never shows an interrupted
 	# first write as saved.
@@ -117,7 +199,7 @@ func save_to(path: String = PATH) -> Error:
 	var error: Error = config.save(staged)
 	if error == OK:
 		var check: SaveGame = SaveGame.load_from(staged)
-		if check.clears != clears or check.best_rank != best_rank or check.best_ticks != best_ticks or check.ed != ed or check.items != items:
+		if check.clears != clears or check.best_rank != best_rank or check.best_ticks != best_ticks or check.ed != ed or check.items != items or check.character_name != character_name or check.class_id != class_id or check.level != level or check.exp != exp or check.last_setup != last_setup:
 			error = ERR_FILE_CORRUPT
 	if error != OK:
 		push_warning("SaveGame: could not save %s (error %d); the previous save is kept" % [path, error])
@@ -200,3 +282,35 @@ func best_text() -> String:
 		return "-"
 	var seconds: int = best_ticks / 60
 	return "%s  %d:%02d" % [RankRules.LETTERS[best_rank], seconds / 60, seconds % 60]
+
+
+
+## Whether `text` is a usable character name (2-12 letters, digits, spaces,
+## hyphens or apostrophes, at least one letter) [ours].
+static func is_valid_name(text: String) -> bool:
+	var trimmed: String = text.strip_edges()
+	if trimmed.length() < NAME_MIN or trimmed.length() > NAME_MAX:
+		return false
+	var has_letter: bool = false
+	for i: int in trimmed.length():
+		var code: int = trimmed.unicode_at(i)
+		var letter: bool = (code >= 65 and code <= 90) or (code >= 97 and code <= 122)
+		var digit: bool = code >= 48 and code <= 57
+		var extra: bool = code == 32 or code == 45 or code == 39
+		if not letter and not digit and not extra:
+			return false
+		if letter:
+			has_letter = true
+	return has_letter
+
+
+## Display label for `class_id` (Rena for the ranger).
+static func class_label(id: StringName) -> String:
+	if id == CLASS_RANGER:
+		return "Rena"
+	return String(id)
+
+
+## A slot with a valid name can be selected and played.
+func is_playable() -> bool:
+	return is_valid_name(character_name)
