@@ -90,10 +90,12 @@ func test_invalid_settings_keep_the_default() -> void:
 
 func test_the_controls_list_shows_the_bound_keys() -> void:
 	var text: String = PauseMenu.controls_text()
-	assert_string_contains(text, "Z      kick")
-	assert_string_contains(text, "X      arrows")
-	assert_string_contains(text, "A      skill 1")
+	assert_string_contains(text, "kick (Z strings)")
+	assert_string_contains(text, "arrows (X strings)")
+	assert_string_contains(text, "skill 1")
 	assert_string_contains(text, "F5")
+	assert_string_contains(text, "Start")
+	assert_string_contains(text, "LB")
 
 
 func test_debug_pause_and_step_cannot_run_the_sim_behind_the_menu() -> void:
