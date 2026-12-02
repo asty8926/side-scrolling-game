@@ -144,3 +144,59 @@ func test_equipping_applies_the_bonus_to_the_live_world() -> void:
 	assert_eq(view._save.equipped_weapon, GearBook.PINE_BOW)
 	assert_eq(SimSetup.bonus_attack, 12)
 	assert_eq(driver.world.characters[0].attack, original.attack + 12)
+
+
+func test_equipment_cannot_change_while_recording() -> void:
+	_make_save()
+	var driver: SimDriver = SimDriver.new()
+	driver.reload_on_change = false
+	driver.paused = true
+	driver.setup = &"training"
+	var recorder: ReplayRecorder = ReplayRecorder.new()
+	driver.add_child(recorder)
+	add_child_autofree(driver)
+	await get_tree().process_frame
+	recorder.start()
+	var view: InventoryWindow = InventoryWindow.new()
+	view.swallow_input = false
+	view.driver = driver
+	add_child_autofree(view)
+	view.open()
+	_press(view, &"down")
+	_press(view, &"attack_z")
+	assert_eq(view._save.equipped_weapon, &"")
+	assert_string_contains(view._error.text, "recording")
+	assert_eq(SaveGame.load_from(SaveSlots.path_for(0)).equipped_weapon, &"")
+	recorder.abort()
+
+
+func test_equipping_keeps_a_later_skill_edit() -> void:
+	_make_save()
+	var path: String = SaveSlots.path_for(0)
+	var view: InventoryWindow = _view()
+	var latest: SaveGame = SaveGame.load_from(path)
+	latest.skill_slots = SkillBook.default_slots(latest.level)
+	latest.skill_slots[0] = SkillBook.ASSAULT_KICK
+	assert_eq(latest.save_to(path), OK)
+	_press(view, &"down")
+	_press(view, &"attack_z")
+	var loaded: SaveGame = SaveGame.load_from(path)
+	assert_eq(loaded.equipped_weapon, GearBook.PINE_BOW)
+	assert_eq(loaded.skill_slots[0], SkillBook.ASSAULT_KICK)
+
+
+func test_character_select_does_not_force_show_the_inventory() -> void:
+	var inventory: InventoryWindow = InventoryWindow.new()
+	inventory.swallow_input = false
+	var select: CharacterSelectView = CharacterSelectView.new()
+	select.swallow_input = false
+	var root: Node = Node.new()
+	add_child_autofree(root)
+	root.add_child(select)
+	root.add_child(inventory)
+	await get_tree().process_frame
+	assert_false(inventory.is_open())
+	select.open()
+	select._set_chrome_visible(true)
+	assert_false(inventory.is_open())
+	assert_false(inventory.visible)

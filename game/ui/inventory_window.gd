@@ -160,6 +160,8 @@ func _activate() -> void:
 		_error.text = "This item cannot be used yet."
 		_refresh()
 		return
+	if _recording_blocks_edits():
+		return
 	var slot: StringName = GearBook.slot_of(id)
 	_set_equipped(slot, id)
 	_slot_index = SLOT_ORDER.find(slot)
@@ -167,22 +169,42 @@ func _activate() -> void:
 
 
 func _unequip() -> void:
+	if _recording_blocks_edits():
+		return
 	_set_equipped(SLOT_ORDER[_slot_index], &"")
 	_commit()
 
 
+func _recording_blocks_edits() -> bool:
+	if ReplayRecorder.is_active():
+		_error.text = "Can't change equipment while recording."
+		_refresh()
+		return true
+	return false
+
+
 func _commit() -> void:
+	if _recording_blocks_edits():
+		return
+	if _path != "":
+		var latest: SaveGame = SaveGame.load_from(_path)
+		if latest.rejected or not latest.is_playable():
+			_error.text = "Could not save the equipment."
+			_refresh()
+			return
+		latest.equipped_weapon = _save.equipped_weapon
+		latest.equipped_armor = _save.equipped_armor
+		latest.equipped_accessory = _save.equipped_accessory
+		var error: Error = latest.save_to(_path)
+		if error != OK:
+			_error.text = "Could not save the equipment."
+			_refresh()
+			return
+		_save = latest
+	_error.text = ""
 	GearBook.apply_save(_save)
 	if driver != null:
 		SimSetup.apply_gear_bonus(driver.world)
-	if _path != "":
-		var error: Error = _save.save_to(_path)
-		if error != OK:
-			_error.text = "Could not save the equipment."
-		else:
-			_error.text = ""
-	else:
-		_error.text = ""
 	_refresh()
 
 
