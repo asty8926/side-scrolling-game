@@ -247,6 +247,36 @@ func test_at_half_hp_the_king_uses_the_shockwave() -> void:
 	assert_eq(_move_id(world, king), &"phoru_king_jump", "phase 2 still anti-airs")
 
 
+func test_the_shockwave_reaches_a_far_target_after_it_travels() -> void:
+	# Eight 500-sub slices cover 4000 sub over the 16 active ticks. A target
+	# 3900 sub away is only in the last slice (ticks 38-39) and must not be
+	# hit when the wave starts (ticks 24-25).
+	var setup: Array = _arena(11500)
+	var world: SimWorld = setup[0]
+	var king: SimFighter = setup[1]
+	var ranger: SimFighter = world.fighters[0]
+	king.hp = king.hp / 2
+	ranger.x = king.x - 3900
+	var start_hp: int = ranger.hp
+	_idle(world, 2)
+	assert_eq(_move_id(world, king), &"phoru_king_shockwave")
+	var early: bool = false
+	var hit_tick: int = -1
+	for _i: int in 80:
+		world.step([InputFrame.from_held(0, 0, 0)] as Array[InputFrame])
+		for event: SimEvent in world.events:
+			if event.type == &"hit" and event.move_id == &"phoru_king_shockwave":
+				if hit_tick < 0:
+					hit_tick = king.move_tick
+				if hit_tick <= 31:
+					early = true
+		if hit_tick >= 0 and _move_id(world, king) != &"phoru_king_shockwave":
+			break
+	assert_false(early, "a far target is not hit when the wave starts")
+	assert_gte(hit_tick, 36, "the last slices reach the far target")
+	assert_lt(ranger.hp, start_hp)
+
+
 func test_far_move_and_stoic_settings_are_validated() -> void:
 	var king: CharacterData = (load(SimSetup.PHORU_KING) as CharacterData).duplicate() as CharacterData
 	king.ai_far_move = &"phoru_king_slam"
