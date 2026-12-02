@@ -45,7 +45,12 @@ static func think(world: SimWorld, f: SimFighter) -> int:
 		return _press_ai_move(f, data, data.ai_anti_air_move)
 	var same_height: bool = absi(target.y - f.y) < height
 	var enraged: bool = data.ai_enrage_move != &"" and data.ai_enrage_hp_pct > 0 and data.max_hp > 0 and f.hp * 100 <= data.max_hp * data.ai_enrage_hp_pct
-	if enraged and same_height and distance <= maxi(data.ai_far_range, data.ai_attack_range) and f.ai_ticks == 0:
+	var enrage_range: int = data.ai_attack_range
+	if data.ai_mid_move != &"":
+		enrage_range = maxi(enrage_range, data.ai_mid_range)
+	if data.ai_far_move != &"":
+		enrage_range = maxi(enrage_range, data.ai_far_range)
+	if enraged and same_height and distance <= enrage_range and f.ai_ticks == 0:
 		return _press_ai_move(f, data, data.ai_enrage_move)
 	if distance <= data.ai_attack_range and same_height and f.ai_ticks == 0:
 		return _press_ai_move(f, data, data.ai_attack_move)

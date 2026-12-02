@@ -162,6 +162,31 @@ func test_at_mid_range_the_king_jump_smashes_and_lands_a_hit() -> void:
 	assert_true(king.is_grounded())
 
 
+func test_the_jump_smash_hits_at_the_far_edge_of_mid_range() -> void:
+	# The jump travels 2790 sub (start_vx 90, 31 air ticks) and the landing
+	# box reaches 1200 sub past that, plus the player's 300-sub hurtbox half
+	# width, about 4290. Mid range is 4200 so the far edge still connects.
+	# Place the fight on the open floor past the right-hand platform (ends at
+	# 8500) so the jump does not land a tier early.
+	var setup: Array = _arena(11500)
+	var world: SimWorld = setup[0]
+	var king: SimFighter = setup[1]
+	var ranger: SimFighter = world.fighters[0]
+	var start_hp: int = ranger.hp
+	ranger.x = king.x - world.characters[king.character].ai_mid_range
+	_idle(world, 2)
+	assert_eq(_move_id(world, king), &"phoru_king_jump", "the far edge is still mid range")
+	var hit: bool = false
+	for _i: int in 60:
+		world.step([InputFrame.from_held(0, 0, 0)] as Array[InputFrame])
+		for event: SimEvent in world.events:
+			hit = hit or (event.type == &"hit" and event.move_id == &"phoru_king_jump_land")
+		if hit:
+			break
+	assert_true(hit, "the landing smash reaches the far edge of mid range")
+	assert_lt(ranger.hp, start_hp)
+
+
 func test_a_jump_in_gets_the_jump_smash() -> void:
 	var setup: Array = _arena(0)
 	var world: SimWorld = setup[0]
@@ -223,6 +248,9 @@ func test_far_move_and_stoic_settings_are_validated() -> void:
 	king.ai_enrage_hp_pct = 0
 	assert_false(king.validate().is_empty(), "enrage move with no HP percent")
 	king = (load(SimSetup.PHORU_KING) as CharacterData).duplicate() as CharacterData
+	king.ai_enrage_hp_pct = 101
+	assert_false(king.validate().is_empty(), "enrage percent above 100")
+	king = (load(SimSetup.PHORU_KING) as CharacterData).duplicate() as CharacterData
 	king.ai_enrage_move = &"phoru_king_slam"
 	assert_false(king.validate().is_empty(), "enrage move is also the slam")
 
@@ -244,3 +272,17 @@ func test_a_boss_fight_is_deterministic() -> void:
 			fail_test("diverged at tick %d" % i)
 			return
 	pass_test("600 ticks in lockstep")
+
+
+func test_enrage_uses_mid_range_when_there_is_no_far_move() -> void:
+	var setup: Array = _arena(0)
+	var world: SimWorld = setup[0]
+	var king: SimFighter = setup[1]
+	var data: CharacterData = (world.characters[king.character] as CharacterData).duplicate() as CharacterData
+	data.ai_far_move = &""
+	data.ai_far_range = 0
+	world.characters[king.character] = data
+	king.hp = data.max_hp / 2
+	world.fighters[0].x = king.x - 3000
+	_idle(world, 2)
+	assert_eq(_move_id(world, king), &"phoru_king_shockwave", "phase 2 mid range without a far move")
