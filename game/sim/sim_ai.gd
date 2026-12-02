@@ -9,6 +9,10 @@ extends RefCounted
 ## `ai_aggro_range` and farther than `ai_stop_range`; when it is within
 ## `ai_attack_range` on about the same height and the cooldown is over,
 ## press the attack move's button (its long startup is the telegraph).
+## With `ai_retreat_range` > 0, walk away while the player is closer than
+## that (a ranged monster keeping its pocket; default 0 leaves melee and
+## the Slinger standing). Facing still turns toward the player, so a throw
+## in range comes out toward them.
 ## With `ai_far_move`, a player farther than the attack range but within
 ## `ai_far_range` gets that move instead (a boss's charge). With
 ## `ai_mid_move`, a player in between the attack range and `ai_mid_range`
@@ -56,6 +60,8 @@ static func think(world: SimWorld, f: SimFighter) -> int:
 		return _press_ai_move(f, data, data.ai_far_move)
 	if distance > data.ai_stop_range:
 		return InputFrame.RIGHT if dir == SimFighter.RIGHT else InputFrame.LEFT
+	if data.ai_retreat_range > 0 and distance < data.ai_retreat_range:
+		return InputFrame.LEFT if dir == SimFighter.RIGHT else InputFrame.RIGHT
 	return 0
 
 

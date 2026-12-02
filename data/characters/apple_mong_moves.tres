@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="MoveSet" load_steps=5 format=3 uid="uid://crbwobpqg46o3"]
+
+[ext_resource type="Script" uid="uid://du5h0ty03rudi" path="res://game/sim/move_data.gd" id="1_move"]
+[ext_resource type="Script" uid="uid://benujdnqeunef" path="res://game/sim/projectile_data.gd" id="2_shot"]
+[ext_resource type="Script" uid="uid://cw2xu5p1cr50c" path="res://game/sim/move_set.gd" id="3_set"]
+
+[sub_resource type="Resource" id="apple"]
+script = ExtResource("2_shot")
+spawn_tick = 32
+offset_x = 350
+offset_y = 500
+speed = 120
+lifetime_ticks = 50
+width = 350
+height = 350
+
+[sub_resource type="Resource" id="move_throw"]
+script = ExtResource("1_move")
+id = &"apple_mong_throw"
+button = 0
+start = 1
+startup = 32
+active = 2
+recovery = 36
+projectiles = Array[ExtResource("2_shot")]([SubResource("apple")])
+damage_percent = 110
+hitstun_ticks = 20
+kd = 14
+pushback = 180
+
+[resource]
+script = ExtResource("3_set")
+moves = Array[ExtResource("1_move")]([SubResource("move_throw")])

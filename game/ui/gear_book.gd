@@ -103,7 +103,7 @@ static func bonuses(weapon: StringName, armor: StringName, accessory: StringName
 static func roll_drop(monster_id: StringName, roll: int) -> StringName:
 	# [ours] drop chances: regular 20%, chief 40%, king 60%.
 	match monster_id:
-		&"phoru", &"thief_phoru", &"slinger_phoru":
+		&"phoru", &"thief_phoru", &"slinger_phoru", &"tree_knight", &"apple_mong":
 			if roll < 20:
 				var pool: Array[StringName] = [PINE_BOW, FOREST_VEST, WIND_BAND]
 				return pool[roll % pool.size()]

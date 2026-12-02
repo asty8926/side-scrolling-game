@@ -9,6 +9,8 @@ extends Node3D
 @export var skill_color: Color = Color(0.15, 0.7, 1.0)
 ## Monster shots (Slinger Phoru stones).
 @export var stone_color: Color = Color(0.5, 0.47, 0.42)
+## Apple Mong throws.
+@export var apple_color: Color = Color(0.82, 0.18, 0.16)
 
 ## Projectile id -> [previous, current] positions in meters.
 var _tracks: Dictionary[int, PackedVector3Array] = {}
@@ -16,7 +18,8 @@ var _meshes: Dictionary[int, MeshInstance3D] = {}
 var _material: StandardMaterial3D
 var _skill_material: StandardMaterial3D
 var _stone_material: StandardMaterial3D
-## Projectile id -> look (&"arrow", &"skill" or &"stone").
+var _apple_material: StandardMaterial3D
+## Projectile id -> look (&"arrow", &"skill", &"stone" or &"apple").
 var _styles: Dictionary[int, StringName] = {}
 
 
@@ -32,6 +35,9 @@ func _ready() -> void:
 	_stone_material = StandardMaterial3D.new()
 	_stone_material.albedo_color = stone_color
 	_stone_material.roughness = 1.0
+	_apple_material = StandardMaterial3D.new()
+	_apple_material.albedo_color = apple_color
+	_apple_material.roughness = 0.7
 	if driver == null:
 		return
 	if not driver.is_node_ready():
@@ -59,7 +65,8 @@ static func style_of(world: SimWorld, projectile: SimProjectile) -> StringName:
 		return &"crescent" if shot.speed >= CRESCENT_MIN_SPEED else &"storm"
 	for f: SimFighter in world.fighters:
 		if f.id == projectile.owner and f.player == SimFighter.NO_PLAYER:
-			return &"stone"
+			var kind: StringName = world.characters[f.character].id if f.character < world.characters.size() else &""
+			return &"apple" if kind == &"apple_mong" else &"stone"
 	var moves: MoveSet = world.characters[projectile.character].moveset if projectile.character < world.characters.size() else null
 	if moves != null and projectile.move >= 0 and projectile.move < moves.moves.size() and moves.moves[projectile.move].start == MoveData.Start.SKILL:
 		return &"skill"
@@ -76,7 +83,7 @@ func _process(delta: float) -> void:
 	for id: int in _meshes:
 		var track: PackedVector3Array = _tracks[id]
 		_meshes[id].position = track[0].lerp(track[1], fraction)
-		if _styles.get(id, &"arrow") == &"stone":
+		if _styles.get(id, &"arrow") in [&"stone", &"apple"]:
 			_meshes[id].rotation.z -= delta * 14.0
 		elif _styles.get(id, &"arrow") == &"storm":
 			_meshes[id].rotation.y += delta * 9.0
@@ -137,14 +144,14 @@ func _make_mesh(style: StringName, shot: ProjectileData, dir: int) -> MeshInstan
 	var width: float = SimUnits.to_meters(shot.width)
 	var height: float = SimUnits.to_meters(shot.height)
 	match style:
-		&"stone":
+		&"stone", &"apple":
 			var ball: SphereMesh = SphereMesh.new()
 			ball.radius = minf(width, height) * 0.5
 			ball.height = ball.radius * 2.0
 			ball.radial_segments = 8
 			ball.rings = 4
 			mesh.mesh = ball
-			mesh.material_override = _stone_material
+			mesh.material_override = _apple_material if style == &"apple" else _stone_material
 		&"crescent":
 			# A cutting wind crescent: a thin translucent arc standing upright,
 			# facing the camera.
