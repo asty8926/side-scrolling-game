@@ -5,6 +5,22 @@ extends Node
 
 @export var driver: SimDriver
 var save_path: String = ""
+## Kill EXP and starting level for the current dungeon run (results screen).
+static var run_kill_exp: int = 0
+static var run_start_level: int = 1
+static var _run_setup: StringName = &""
+static var _run_path: String = ""
+
+
+static func has_run() -> bool:
+	return _run_setup != &""
+
+
+static func reset_run() -> void:
+	run_kill_exp = 0
+	run_start_level = 1
+	_run_setup = &""
+	_run_path = ""
 
 
 func _ready() -> void:
@@ -15,6 +31,14 @@ func _ready() -> void:
 	driver.ticked.connect(_on_ticked)
 
 
+func _begin_run(path: String, setup: StringName) -> void:
+	var save: SaveGame = SaveGame.load_from(path)
+	run_start_level = save.level
+	run_kill_exp = 0
+	_run_setup = setup
+	_run_path = path
+
+
 func _on_ticked(_tick: int) -> void:
 	if driver == null or driver.world == null:
 		return
@@ -23,6 +47,8 @@ func _on_ticked(_tick: int) -> void:
 	var path: String = save_path if save_path != "" else SaveGame.default_path
 	if path == "":
 		return
+	if driver.setup != _run_setup or path != _run_path:
+		_begin_run(path, driver.setup)
 	var gained: int = 0
 	for event: SimEvent in driver.world.events:
 		if event.type != &"death":
@@ -41,5 +67,6 @@ func _on_ticked(_tick: int) -> void:
 		return
 	var save: SaveGame = SaveGame.load_from(path)
 	Progression.grant(save, gained)
+	run_kill_exp += gained
 	if save.save_to(path) != OK:
 		push_warning("ProgressTracker: cannot write %s" % path)

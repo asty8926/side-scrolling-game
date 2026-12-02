@@ -145,6 +145,7 @@ func _confirm() -> void:
 func _play(save: SaveGame) -> void:
 	var path: String = _slot_path(_index)
 	SaveGame.default_path = path
+	SaveGame.invalidate()
 	chosen_path = path
 	SimSetup.set_skill_loadout(SkillBook.effective(save.skill_slots, save.level))
 	var next: StringName = save.last_setup
