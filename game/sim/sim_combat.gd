@@ -1335,7 +1335,12 @@ static func _button(move: MoveData) -> int:
 ## been immune since 2015-04-28; doors and regular monsters still freeze.
 static func _apply_skill_freeze(world: SimWorld, caster: SimFighter, skill: MoveData) -> void:
 	var ticks: int = skill.skill_freeze_ticks
+	# A later (or same-tick) blackout overwrites an earlier one: this caster
+	# must keep playing, so drop any hitstop a previous cast just applied.
+	caster.hitstop = 0
 	caster.invuln_ticks = maxi(caster.invuln_ticks, ticks)
+	world.skill_blackout_ticks = ticks
+	world.skill_blackout_caster = caster.id
 	world.emit_event(&"skill_freeze", caster.id, ticks, skill.id)
 	for other: SimFighter in world.fighters:
 		if other.id == caster.id:
@@ -1345,59 +1350,45 @@ static func _apply_skill_freeze(world: SimWorld, caster: SimFighter, skill: Move
 		var data: CharacterData = world.characters[other.character]
 		if data.stoic_hits > 0:
 			continue
-		# A later blackout overwrites an earlier one, even if it is shorter.
 		other.hitstop = ticks
 
 
-## True when `f` is the Special Active caster of an ongoing skill blackout
-## (the first move, or a follow-up while others still have freeze hitstop).
-## Ordinary hit-stop and the Awakening freeze must not use this path: everyone
-## is paused, including enemies mid-move.
+## True when `f` is the recorded caster of the world's active skill blackout.
+## Ordinary hit-stop and the Awakening freeze leave skill_blackout_ticks at 0.
 static func is_skill_blackout_caster(world: SimWorld, f: SimFighter) -> bool:
-	if f.hitstop > 0 or not f.is_in_move():
-		return false
+	return world.skill_blackout_ticks > 0 and f.id == world.skill_blackout_caster and f.hitstop == 0
+
+
+## Starts a multi-part skill's next_move once the current part has finished,
+## matching begin_tick so Assault Kick's rise still starts during the blackout.
+static func _complete_blackout_move(world: SimWorld, f: SimFighter) -> void:
 	var move: MoveData = current_move(world, f)
-	if move == null:
-		return false
-	if move.skill_freeze_ticks > 0:
-		return true
-	if f.character >= world.characters.size():
-		return false
+	if move == null or f.move_tick < move.length() or f.character >= world.characters.size():
+		return
 	var moveset: MoveSet = world.characters[f.character].moveset
-	if moveset == null or not _in_a_skill_chain(moveset, move.id):
-		return false
-	for other: SimFighter in world.fighters:
-		if other.id != f.id and other.hitstop > 0:
-			return true
-	return false
-
-
-static func _in_a_skill_chain(moveset: MoveSet, id: StringName) -> bool:
-	for skill: MoveData in moveset.moves:
-		if skill.skill_freeze_ticks <= 0:
-			continue
-		var next: StringName = skill.next_move
-		var guard: int = 0
-		while next != &"" and guard < 8:
-			if next == id:
-				return true
-			var i: int = moveset.index_of(next)
-			if i < 0:
-				break
-			next = moveset.moves[i].next_move
-			guard += 1
-	return false
+	if moveset == null:
+		return
+	_finish_pass(world, f)
+	if move.turn_at_end:
+		_face_hit_targets(world, f)
+	if move.next_move != &"" and moveset.index_of(move.next_move) >= 0:
+		_start(world, f, moveset.index_of(move.next_move))
+		return
+	f.move = SimFighter.NO_MOVE
+	f.move_tick = 0
+	f.idle_ticks = 0
+	f.pending_dir_cancel = 0
+	f.hit_keys.clear()
 
 
 ## During a skill blackout the caster (no hitstop) keeps playing the current
-## move. Phase 1 is invuln, motion and melee resolve; `finish_blackout` then
-## matches the unfrozen step order (apply hits, existing projectiles, fire,
-## advance) so a new shot cannot hit on the tick it appears.
+## move: complete a finished part, tick invuln, apply root motion. Hits are
+## resolved after the world has clamped the caster to closed barriers.
 static func tick_blackout(world: SimWorld, f: SimFighter) -> void:
+	_complete_blackout_move(world, f)
 	if f.invuln_ticks > 0:
 		f.invuln_ticks -= 1
 	apply_motion(world, f)
-	resolve_hits(world, f)
 
 
 ## Ends leftover blackout hitstop on everyone but the casters. Called before
@@ -1434,16 +1425,73 @@ static func _hit_event_from(world: SimWorld, casters: Array[SimFighter]) -> bool
 	return false
 
 
-static func finish_blackout(world: SimWorld, casters: Array[SimFighter]) -> void:
+static func _move_by_id(world: SimWorld, f: SimFighter, move_id: StringName) -> MoveData:
+	if f == null or f.character >= world.characters.size():
+		return null
+	var moveset: MoveSet = world.characters[f.character].moveset
+	if moveset == null:
+		return null
+	var i: int = moveset.index_of(move_id)
+	return moveset.moves[i] if i >= 0 else null
+
+
+## After a projectile hit ends the blackout, keep only the move's own hit-stop
+## on anyone the caster just hit (and on the caster). Everyone else is released.
+static func _apply_impact_hitstop(world: SimWorld, casters: Array[SimFighter]) -> void:
+	var impact: Dictionary[int, int] = {}
+	for event: SimEvent in world.events:
+		if event.type != &"hit":
+			continue
+		var caster: SimFighter = null
+		for f: SimFighter in casters:
+			if f.id == event.actor:
+				caster = f
+				break
+		if caster == null:
+			continue
+		var move: MoveData = _move_by_id(world, caster, event.move_id)
+		if move == null:
+			continue
+		impact[event.target] = move.hitstop_ticks
+		impact[event.actor] = move.hitstop_ticks
+	for other: SimFighter in world.fighters:
+		if impact.has(other.id):
+			other.hitstop = impact[other.id]
+			continue
+		var is_caster: bool = false
+		for caster: SimFighter in casters:
+			if caster.id == other.id:
+				is_caster = true
+				break
+		if not is_caster:
+			other.hitstop = 0
+
+
+static func _end_world_blackout(world: SimWorld) -> void:
+	world.skill_blackout_ticks = 0
+	world.skill_blackout_caster = -1
+
+
+static func finish_blackout(world: SimWorld, casters: Array[SimFighter], stoics: Array[SimFighter] = []) -> void:
+	for caster: SimFighter in casters:
+		resolve_hits(world, caster)
+	for stoic: SimFighter in stoics:
+		resolve_hits(world, stoic)
 	if _pending_from(world, casters):
+		# End leftover freeze before apply_hits assigns the move's own hit-stop.
 		_clear_blackout(world, casters)
+		_end_world_blackout(world)
 	apply_hits(world)
 	step_projectiles(world)
 	if _hit_event_from(world, casters):
-		_clear_blackout(world, casters)
+		_end_world_blackout(world)
+		_apply_impact_hitstop(world, casters)
 	for caster: SimFighter in casters:
 		fire_projectiles(world, caster)
 		advance(caster)
+	for stoic: SimFighter in stoics:
+		fire_projectiles(world, stoic)
+		advance(stoic)
 
 
 ## Skill slot (0..3) of a skill move's key, or -1.

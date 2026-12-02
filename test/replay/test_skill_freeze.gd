@@ -85,13 +85,17 @@ func test_the_first_hit_ends_the_freeze_early() -> void:
 	phoru.x = ranger.x + 400  # close enough for a melee skill to connect
 	_step(world, S)
 	assert_eq(phoru.hitstop, 16)
+	var assault: MoveData = SimCombat.current_move(world, ranger)
 	var unfreeze_tick: int = -1
+	var impact_hitstop: int = -1
 	for _i: int in 20:
 		_step(world)
-		if phoru.hitstop == 0:
+		if world.skill_blackout_ticks == 0:
 			unfreeze_tick = ranger.move_tick
+			impact_hitstop = phoru.hitstop
 			break
-	assert_eq(phoru.hitstop, 0, "a landing hit clears the blackout")
+	assert_eq(world.skill_blackout_ticks, 0, "a landing hit clears the blackout")
+	assert_eq(impact_hitstop, assault.hitstop_ticks, "the target keeps the move's own hit-stop")
 	assert_between(unfreeze_tick, 1, 15, "it ended before the full freeze elapsed")
 
 
@@ -193,4 +197,92 @@ func test_a_well_timed_awakening_dodges_an_incoming_hit_from_the_keyboard() -> v
 	for _i: int in 40:
 		driver.step_once()
 	assert_eq(ranger.hp, start_hp, "the well-timed Awakening dodged the scratch")
+
+func test_assault_kick_starts_its_rise_during_the_blackout() -> void:
+	var world: SimWorld = SimSetup.create(&"test_room", 1)
+	world.fighters[0].mp = 200 * SimFighter.MP_UNIT
+	_step(world, S)
+	assert_eq(world.skill_blackout_ticks, 16)
+	var started_rise: bool = false
+	for _i: int in 20:
+		if world.skill_blackout_ticks <= 0:
+			break
+		_step(world)
+		if _move_id(world, world.fighters[0]) == &"ranger_assault_kick_rise":
+			started_rise = world.skill_blackout_ticks > 0
+			break
+	assert_true(started_rise, "the next part starts before the blackout ends")
+
+
+func test_ordinary_hitstop_does_not_advance_an_unrelated_move() -> void:
+	var setup: Array = _world_with_phoru()
+	var world: SimWorld = setup[0]
+	var phoru: SimFighter = setup[2]
+	for _i: int in 200:
+		_step(world)
+		if _move_id(world, phoru) == &"phoru_scratch" and phoru.move_tick >= 10:
+			break
+	assert_eq(_move_id(world, phoru), &"phoru_scratch")
+	var tick: int = phoru.move_tick
+	var x: int = phoru.x
+	world.fighters[0].hitstop = 3
+	assert_eq(world.skill_blackout_ticks, 0)
+	_step(world)
+	assert_eq(phoru.move_tick, tick, "ordinary hit-stop pauses everyone mid-move")
+	assert_eq(phoru.x, x)
+
+
+func test_a_later_same_tick_cast_keeps_its_caster_playing() -> void:
+	var world: SimWorld = SimSetup.create(&"test_room", 1)
+	var first: SimFighter = world.fighters[0]
+	first.mp = 200 * SimFighter.MP_UNIT
+	assert_gt(world.add_fighter(1, first.character), 0)
+	var second: SimFighter = world.fighters[world.fighters.size() - 1]
+	second.x = first.x - 2000
+	second.mp = 200 * SimFighter.MP_UNIT
+	world.step([
+		InputFrame.from_held(0, 0, A),
+		InputFrame.from_held(1, 0, A),
+	] as Array[InputFrame])
+	assert_eq(_move_id(world, first), &"ranger_rail_stinger")
+	assert_eq(_move_id(world, second), &"ranger_rail_stinger")
+	assert_eq(world.skill_blackout_caster, second.id, "the later cast overwrites")
+	assert_eq(second.hitstop, 0, "the later caster is not frozen")
+	assert_gt(first.hitstop, 0, "the earlier caster is frozen")
+	var second_tick: int = second.move_tick
+	var first_tick: int = first.move_tick
+	world.step([InputFrame.from_held(0, A, 0), InputFrame.from_held(1, A, 0)] as Array[InputFrame])
+	assert_gt(second.move_tick, second_tick, "the later caster keeps playing")
+	assert_eq(first.move_tick, first_tick, "the earlier caster stays frozen")
+
+
+func test_a_stoic_boss_keeps_acting_during_a_blackout() -> void:
+	var world: SimWorld = SimSetup.create(&"test_room", 1)
+	world.fighters[0].mp = 200 * SimFighter.MP_UNIT
+	var king: SimFighter = SimSetup.add_monster_at(world, SimSetup.PHORU_KING, world.fighters[0].x + 4000)
+	var start_x: int = king.x
+	_step(world, A)
+	assert_eq(king.hitstop, 0)
+	assert_gt(world.skill_blackout_ticks, 0)
+	for _i: int in 10:
+		_step(world)
+	assert_true(king.x != start_x or king.is_in_move(), "the boss still acts during the blackout")
+
+
+func test_a_blackout_cannot_carry_the_caster_through_a_closed_barrier() -> void:
+	var world: SimWorld = SimSetup.create(&"dungeon", 1)
+	var ranger: SimFighter = world.fighters[0]
+	ranger.mp = 300 * SimFighter.MP_UNIT
+	for fighter: SimFighter in world.fighters:
+		if fighter != ranger:
+			fighter.x = world.room.left + 600
+	var bx: int = world.room.barriers[0]
+	ranger.x = bx + 400
+	ranger.facing = SimFighter.RIGHT  # backflip goes left, toward the barrier
+	assert_true(world.barrier_closed(0))
+	_step(world, InputFrame.SKILL_3)
+	assert_eq(_move_id(world, ranger), &"ranger_perfect_storm")
+	for _i: int in 24:
+		_step(world)
+	assert_gte(ranger.x, bx + world.movement.half_width, "the backflip stops at the barrier")
 

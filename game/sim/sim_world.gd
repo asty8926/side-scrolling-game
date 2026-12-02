@@ -13,7 +13,7 @@ extends RefCounted
 
 ## Snapshot header. Bump SNAPSHOT_VERSION whenever the field list changes.
 const SNAPSHOT_MAGIC: int = 0x57534D53  # "SMSW"
-const SNAPSHOT_VERSION: int = 23
+const SNAPSHOT_VERSION: int = 24
 ## Players a world accepts input from (party of up to 4).
 const MAX_PLAYERS: int = 4
 ## Most fighters (players + dummies/mobs) a world and its snapshot hold.
@@ -70,6 +70,10 @@ var characters: Array[CharacterData] = []
 ## Entities in stable insertion order.
 var entities: Array[SimEntity] = []
 var _next_entity_id: int = 1
+## Remaining ticks of a Special Active blackout (0 = none). Part of the snapshot.
+var skill_blackout_ticks: int = 0
+## Fighter id of the current blackout caster, or -1.
+var skill_blackout_caster: int = -1
 
 
 func _init(seed_value: int = 1) -> void:
@@ -331,16 +335,24 @@ func step(inputs: Array[InputFrame]) -> void:
 	empty_history.push(InputFrame.new())
 	# Hit-stop is a short global tick pause (default 2 ticks, not a long freeze):
 	# inputs are already recorded above, so a press during the pause is buffered.
-	var frozen: bool = false
-	for fighter: SimFighter in fighters:
-		if fighter.hitstop > 0:
-			frozen = true
-			break
+	var frozen: bool = skill_blackout_ticks > 0
+	if not frozen:
+		for fighter: SimFighter in fighters:
+			if fighter.hitstop > 0:
+				frozen = true
+				break
 	if frozen:
+		var blackout: bool = skill_blackout_ticks > 0
 		var blackout_casters: Array[SimFighter] = []
+		var stoics: Array[SimFighter] = []
 		# Record dash / reverse / recovery-cancel input during the pause so a
 		# `>` or `<<` pressed on a frozen tick still takes effect. Position
-		# and move ticks stay frozen.
+		# and move ticks stay frozen unless this is a skill blackout (caster
+		# and stoic bosses keep playing).
+		tick_start_x = PackedInt64Array()
+		if blackout:
+			for fighter: SimFighter in fighters:
+				tick_start_x.append(fighter.x)
 		for fighter: SimFighter in fighters:
 			var history: InputHistory = histories[fighter.player] if fighter.player >= 0 and fighter.player < histories.size() else empty_history
 			# A button during the pause restarts the MP stance delay (no regen
@@ -366,15 +378,28 @@ func step(inputs: Array[InputFrame]) -> void:
 			if (held & InputFrame.LEFT) != 0:
 				dir -= 1
 			SimMovement.apply_dash_intent(self, fighter, history, attacking, pressed, dir, window)
-			if fighter.hitstop > 0:
-				fighter.hitstop -= 1
-			elif SimCombat.is_skill_blackout_caster(self, fighter):
-				# Skill blackout only (not Awakening or ordinary hit-stop).
+			if blackout and SimCombat.is_skill_blackout_caster(self, fighter):
 				SimCombat.tick_blackout(self, fighter)
 				blackout_casters.append(fighter)
-		if not blackout_casters.is_empty():
-			# Existing shots move; new ones are fired after, as on a live tick.
-			SimCombat.finish_blackout(self, blackout_casters)
+			elif blackout and _is_stoic(fighter) and fighter.hitstop == 0:
+				# Bosses have been immune to blackout restraint since 2015-04-28.
+				if fighter.player == SimFighter.NO_PLAYER and fighter.character < characters.size() and characters[fighter.character].ai != CharacterData.AiKind.NONE:
+					history = SimAI.history_for(SimAI.think(self, fighter))
+				SimCombat.begin_tick(self, fighter, history)
+				SimMovement.step_fighter(self, fighter, history)
+				SimCombat.apply_motion(self, fighter)
+				stoics.append(fighter)
+			elif fighter.hitstop > 0:
+				fighter.hitstop -= 1
+		if blackout:
+			SimCombat.separate(self)
+			clamp_to_barriers(tick_start_x)
+			SimCombat.finish_blackout(self, blackout_casters, stoics)
+			clamp_to_barriers(tick_start_x)
+			if skill_blackout_ticks > 0:
+				skill_blackout_ticks -= 1
+				if skill_blackout_ticks == 0:
+					skill_blackout_caster = -1
 		# Presses made during the pause stay fresh until it ends: frozen
 		# frames do not count toward the buffer's age (after the dash reads
 		# above, since marking may fold this frame into the previous one).
@@ -422,6 +447,10 @@ func step(inputs: Array[InputFrame]) -> void:
 ## A fighter run by SimAI (not a player, not a training dummy).
 func is_monster(f: SimFighter) -> bool:
 	return f.player == SimFighter.NO_PLAYER and f.character >= 0 and f.character < characters.size() and characters[f.character].ai != CharacterData.AiKind.NONE
+
+
+func _is_stoic(f: SimFighter) -> bool:
+	return f.character >= 0 and f.character < characters.size() and characters[f.character].stoic_hits > 0
 
 
 ## Monsters in a room with monsters_respawn off stay dead (the room can be cleared).
@@ -718,6 +747,8 @@ func snapshot() -> PackedByteArray:
 		buf.put_64(entity.y)
 		buf.put_64(entity.vx)
 		buf.put_64(entity.vy)
+	buf.put_64(skill_blackout_ticks)
+	buf.put_64(skill_blackout_caster)
 	return buf.data_array
 
 
@@ -749,7 +780,7 @@ func restore(data: PackedByteArray) -> Error:
 		push_error("SimWorld.restore: not a SimWorld snapshot (bad magic)")
 		return ERR_INVALID_DATA
 	var version: int = buf.get_32()
-	if version != SNAPSHOT_VERSION:
+	if version != SNAPSHOT_VERSION and version != 23:
 		push_error("SimWorld.restore: snapshot version %d, expected %d" % [version, SNAPSHOT_VERSION])
 		return ERR_INVALID_DATA
 
@@ -831,7 +862,8 @@ func restore(data: PackedByteArray) -> Error:
 		push_error("SimWorld.restore: snapshot truncated before the entity list")
 		return ERR_INVALID_DATA
 	var count: int = buf.get_32()
-	if count < 0 or buf.get_available_bytes() != count * 5 * 8:
+	var tail: int = 16 if version >= 24 else 0
+	if count < 0 or buf.get_available_bytes() != count * 5 * 8 + tail:
 		push_error("SimWorld.restore: entity count %d does not match snapshot size %d" % [count, data.size()])
 		return ERR_INVALID_DATA
 	var new_entities: Array[SimEntity] = []
@@ -884,6 +916,17 @@ func restore(data: PackedByteArray) -> Error:
 	if new_next_id <= maxi(last_id, last_fighter_id):
 		push_error("SimWorld.restore: next entity id %d is not above the last id %d" % [new_next_id, last_id])
 		return ERR_INVALID_DATA
+	var new_blackout_ticks: int = 0
+	var new_blackout_caster: int = -1
+	if version >= 24:
+		if buf.get_available_bytes() < 16:
+			push_error("SimWorld.restore: snapshot truncated before the skill blackout")
+			return ERR_INVALID_DATA
+		new_blackout_ticks = buf.get_64()
+		new_blackout_caster = buf.get_64()
+		if new_blackout_ticks < 0 or new_blackout_ticks > 120:
+			push_error("SimWorld.restore: invalid skill_blackout_ticks %d" % new_blackout_ticks)
+			return ERR_INVALID_DATA
 
 	var new_rng: SimRng = SimRng.new()
 	if not new_rng.set_state(rng_words):
@@ -900,6 +943,8 @@ func restore(data: PackedByteArray) -> Error:
 	pickups = new_pickups
 	auras = new_auras
 	entities = new_entities
+	skill_blackout_ticks = new_blackout_ticks
+	skill_blackout_caster = new_blackout_caster
 	return OK
 
 
