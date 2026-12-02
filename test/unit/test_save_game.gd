@@ -6,6 +6,9 @@ const PATH: String = "user://test_save_game.cfg"
 
 
 func after_each() -> void:
+	ProgressTracker.reset_run()
+	ProgressTracker.reset_pending()
+	SaveGame.invalidate()
 	SaveGame.default_path = SaveGame.PATH
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH + ".tmp"))
