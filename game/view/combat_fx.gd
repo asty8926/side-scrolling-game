@@ -1,12 +1,16 @@
 class_name CombatFx
 extends Node3D
 ## View-only hit sparks (styled per hit type), damage numbers, knockdown /
-## down / death / respawn effects, dust puffs and dash trails.
+## down / death / respawn effects, dust puffs and dash trails. Finishing
+## blows and boss kills also get a short flash, slower sparks, and a camera
+## punch (the sim keeps ticking at 60 Hz; Engine.time_scale is never changed).
 ##
 ## Reads SimWorld.events and fighter positions after each tick. Never writes
 ## to the sim, and does not emit new sim events.
 
 @export var driver: SimDriver
+## Optional: punched on a finishing blow or boss death.
+@export var camera: SideCamera
 ## Motion trail behind a running or sliding fighter. Off by default (t25u):
 ## it is kept for a future speed-pickup buff (Elsword's speed item from boxes
 ## and chests shows a whitish trail while the buff lasts). A pickup only has
@@ -47,6 +51,15 @@ var _pieces: Array[FxPiece] = []
 var _trail_ticks: Dictionary[int, int] = {}
 ## Screen darken during a Special Active or Awakening freeze (view only).
 var _veil: ColorRect
+## Brief flash on a finishing blow or boss kill (view only).
+var _impact_flash: ColorRect
+## Real-time seconds of slowed FX left (does not slow the sim).
+var _slow_left: float = 0.0
+const SLOW_SCALE: float = 0.4
+const SLOW_TIME: float = 0.22
+const BOSS_SLOW_TIME: float = 0.32
+const FINISH_NUMBER_COLOR: Color = Color(1.0, 0.98, 0.82)
+const IMPACT_FLASH_COLOR: Color = Color(1.0, 0.92, 0.75, 0.28)
 
 
 func _ready() -> void:
@@ -59,6 +72,12 @@ func _ready() -> void:
 	_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_veil.color = Color(0.02, 0.02, 0.08, 0.0)
 	layer.add_child(_veil)
+	_impact_flash = ColorRect.new()
+	_impact_flash.name = "ImpactFlash"
+	_impact_flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_impact_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_impact_flash.color = Color(1.0, 0.92, 0.75, 0.0)
+	layer.add_child(_impact_flash)
 	add_child(layer)
 	if driver == null:
 		return
@@ -69,9 +88,13 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_update_blackout_veil()
+	_update_impact_flash(delta)
+	var fx_delta: float = delta * SLOW_SCALE if _slow_left > 0.0 else delta
+	if _slow_left > 0.0:
+		_slow_left = maxf(0.0, _slow_left - delta)
 	var remaining: Array[FxPiece] = []
 	for piece: FxPiece in _pieces:
-		if piece.advance(delta):
+		if piece.advance(fx_delta):
 			remaining.append(piece)
 		else:
 			piece.node.queue_free()
@@ -109,6 +132,8 @@ func present(world: SimWorld) -> void:
 		match event.type:
 			&"hit":
 				_spawn_hit(world, event)
+				if _is_finishing_hit(world, event):
+					_play_finish(world, event.target)
 			&"dash", &"land":
 				_spawn_dust(world, event.actor)
 			&"knockdown":
@@ -116,7 +141,10 @@ func present(world: SimWorld) -> void:
 			&"down":
 				_spawn_dust(world, event.actor, 1.6)
 			&"death":
-				_spawn_ring(world, event.actor, DEATH_COLOR, 1.4)
+				var boss: bool = _is_boss(world, event.actor)
+				_spawn_ring(world, event.actor, DEATH_COLOR, 2.0 if boss else 1.4)
+				if boss:
+					_play_finish(world, event.actor, true)
 			&"respawn":
 				_spawn_column(world, event.actor)
 	for fighter: SimFighter in world.fighters:
@@ -156,19 +184,73 @@ func _spawn_hit(world: SimWorld, event: SimEvent) -> void:
 	if event.hit_type == MoveData.HitType.KNOCKDOWN and not event.on_down:
 		_spawn_flash(origin, KNOCKDOWN_COLOR)
 	if event.damage > 0:
+		var finishing: bool = _is_finishing_hit(world, event)
 		var label: Label3D = Label3D.new()
 		label.name = "DamageNumber"
 		label.text = str(event.damage)
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		label.no_depth_test = true
 		label.pixel_size = 0.008
-		label.font_size = 64
-		label.outline_size = 16
-		label.modulate = Color(1.0, 0.92, 0.45)
+		label.font_size = 92 if finishing else 64
+		label.outline_size = 22 if finishing else 16
+		label.modulate = FINISH_NUMBER_COLOR if finishing else Color(1.0, 0.92, 0.45)
 		label.outline_modulate = Color(0.18, 0.08, 0.02, 0.9)
-		label.position = origin + Vector3(0.0, 0.45, 0.15)
+		var drift: float = 0.12 if finishing else 0.06
+		label.position = origin + Vector3(drift * (1.0 if (event.target % 2) == 0 else -1.0), 0.45, 0.15)
 		add_child(label)
-		_pieces.append(FxPiece.new(label, Vector3(0.0, 1.6, 0.0), 0.0, 0.7, label.modulate, Vector3(1.0, 1.0, 1.0), Vector3(0.7, 0.7, 0.7)))
+		var life: float = 1.05 if finishing else 0.75
+		var from_scale: Vector3 = Vector3(1.55, 1.55, 1.55) if finishing else Vector3(1.18, 1.18, 1.18)
+		_pieces.append(FxPiece.new(label, Vector3(0.0, 1.85 if finishing else 1.6, 0.0), 0.0, life, label.modulate, from_scale, Vector3(0.7, 0.7, 0.7)))
+
+
+## True when this hit brought the target to 0 HP (a finishing blow).
+static func _is_finishing_hit(world: SimWorld, event: SimEvent) -> bool:
+	if event.type != &"hit" or event.damage <= 0:
+		return false
+	var target: SimFighter = null
+	for fighter: SimFighter in world.fighters:
+		if fighter.id == event.target:
+			target = fighter
+			break
+	return target != null and target.hp <= 0
+
+
+static func _is_boss(world: SimWorld, actor_id: int) -> bool:
+	for fighter: SimFighter in world.fighters:
+		if fighter.id == actor_id and fighter.character >= 0 and fighter.character < world.characters.size():
+			return world.characters[fighter.character].stoic_hits > 0
+	return false
+
+
+func _play_finish(world: SimWorld, _actor_id: int, boss: bool = false) -> void:
+	_slow_left = maxf(_slow_left, BOSS_SLOW_TIME if boss else SLOW_TIME)
+	if _impact_flash != null:
+		_impact_flash.color = IMPACT_FLASH_COLOR
+	if camera != null:
+		camera.pulse_impact(&"boss" if boss else &"finish")
+	if boss:
+		_spawn_flash(_fighter_origin(world, _actor_id), DEATH_COLOR)
+
+
+func _fighter_origin(world: SimWorld, actor_id: int) -> Vector3:
+	var fighter: SimFighter = _fighter_by_id(world, actor_id)
+	if fighter == null:
+		return Vector3.ZERO
+	return SimUnits.to_vector3(fighter.x, fighter.y) + Vector3(0.0, _body_height(world) * 0.62, 0.0)
+
+
+func _update_impact_flash(delta: float) -> void:
+	if _impact_flash == null:
+		return
+	var color: Color = _impact_flash.color
+	if color.a <= 0.0:
+		return
+	color.a = maxf(0.0, color.a - delta * 2.2)
+	_impact_flash.color = color
+
+
+func slow_left() -> float:
+	return _slow_left
 
 
 ## Spark look for a hit event (public for tests): color, size, speed, how
