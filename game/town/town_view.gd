@@ -33,6 +33,9 @@ var _gate_used: bool = false
 ## After a failed transition, the player must step off the gate before it
 ## tries again (no retry every tick while standing on it).
 var _gate_wait_exit: bool = false
+## A quest accept or turn-in that has not been written yet (retried each frame).
+var _pending_quest_save: SaveGame = null
+var _pending_quest_path: String = ""
 
 
 func _ready() -> void:
@@ -189,7 +192,6 @@ func close_dungeon_select() -> void:
 	driver.discard_buffered_input()
 
 
-## Opens the shop `id` (data/shops/<id>.tres); the sim waits while it is open.
 func _slot_path() -> String:
 	return save_path if save_path != "" else SaveGame.default_path
 
@@ -200,7 +202,26 @@ func _slot_save() -> SaveGame:
 	return SaveGame.load_from(_slot_path())
 
 
+func _retry_quest_write() -> void:
+	if _pending_quest_save == null or _pending_quest_path == "":
+		return
+	if _pending_quest_save.save_to(_pending_quest_path) != OK:
+		push_warning("TownView: cannot write quest to %s" % _pending_quest_path)
+		return
+	_pending_quest_save = null
+	_pending_quest_path = ""
+
+
+func _process(_delta: float) -> void:
+	_retry_quest_write()
+
+
 func _sync_quest_flags() -> void:
+	_retry_quest_write()
+	if _pending_quest_save != null and _pending_quest_path == _slot_path():
+		if not _pending_quest_save.rejected and _pending_quest_save.is_playable():
+			QuestBook.sync_flags(_pending_quest_save, flags)
+		return
 	var save: SaveGame = _slot_save()
 	if save.rejected or not save.is_playable():
 		return
@@ -225,10 +246,19 @@ func _apply_requests(requests: PackedStringArray) -> void:
 			if QuestBook.turn_in(save, StringName(request.trim_prefix("turn_in_quest:"))):
 				wrote = true
 	if wrote:
-		save.save_to(_slot_path())
-		_sync_quest_flags()
+		var path: String = _slot_path()
+		if save.save_to(path) != OK:
+			_pending_quest_save = save
+			_pending_quest_path = path
+			push_warning("TownView: cannot write quest to %s" % path)
+			QuestBook.sync_flags(save, flags)
+		else:
+			_pending_quest_save = null
+			_pending_quest_path = ""
+			_sync_quest_flags()
 
 
+## Opens the shop `id` (data/shops/<id>.tres); the sim waits while it is open.
 func open_shop(id: StringName) -> void:
 	var stock: ShopData = ShopData.for_id(id)
 	if stock == null or not stock.validate().is_empty():

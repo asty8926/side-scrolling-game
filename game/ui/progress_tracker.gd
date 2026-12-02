@@ -29,7 +29,9 @@ static var last_drop_roll: int = -1
 static var last_drops: Array[StringName] = []
 static var pending_drops: Array[StringName] = []
 ## Monster ids whose kills still need to count toward the slot's quest.
+## Only kills that already counted on the active hunt are queued, with that hunt's id.
 static var pending_quest_kills: Array[StringName] = []
+static var pending_quest_id: StringName = &""
 
 
 static func has_run() -> bool:
@@ -53,6 +55,7 @@ static func reset_pending() -> void:
 	pending_run_exp = 0
 	pending_drops = []
 	pending_quest_kills = []
+	pending_quest_id = &""
 
 
 func _ready() -> void:
@@ -96,8 +99,9 @@ func _retry_pending() -> void:
 			save.items[drop_id] += 1
 		else:
 			save.items[drop_id] = 1
-	for monster_id: StringName in pending_quest_kills:
-		QuestBook.note_kill(save, monster_id)
+	if pending_quest_id != &"" and save.quest_id == pending_quest_id:
+		for monster_id: StringName in pending_quest_kills:
+			QuestBook.note_kill(save, monster_id)
 	if save.save_to(pending_path) != OK:
 		push_warning("ProgressTracker: cannot write %s" % pending_path)
 		return
@@ -157,16 +161,20 @@ func _on_ticked(_tick: int) -> void:
 			save.items[drop_id] += 1
 		else:
 			save.items[drop_id] = 1
+	var counted_kills: Array[StringName] = []
 	for monster_id: StringName in quest_kills:
-		QuestBook.note_kill(save, monster_id)
+		if QuestBook.note_kill(save, monster_id):
+			counted_kills.append(monster_id)
 	if save.save_to(path) != OK:
 		if gained > 0:
 			_hold_pending(path, gained)
-		if not drops.is_empty() or not quest_kills.is_empty():
+		if not drops.is_empty() or not counted_kills.is_empty():
 			if pending_path == "" or pending_path == path:
 				pending_path = path
 				pending_drops.append_array(drops)
-				pending_quest_kills.append_array(quest_kills)
+				if not counted_kills.is_empty():
+					pending_quest_kills.append_array(counted_kills)
+					pending_quest_id = save.quest_id
 		push_warning("ProgressTracker: cannot write %s" % path)
 		return
 	if gained > 0:

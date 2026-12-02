@@ -12,6 +12,8 @@ func after_each() -> void:
 	SaveGame.default_path = SaveGame.PATH
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE + ".other"))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE + ".new"))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE + ".tmp"))
 	for action: StringName in [&"interact", &"attack_z", &"attack_x", &"up", &"down"]:
 		Input.action_release(action)  # parse_input_event presses stay held
 
@@ -309,6 +311,35 @@ func test_corrin_offers_a_hunt_and_accepting_it_is_saved() -> void:
 	assert_eq(save.exp, 40)
 	assert_true(QuestBook.is_done(save, QuestBook.PHORU_HUNT))
 	assert_eq(save.quest_id, &"")
+
+
+
+func test_a_failed_quest_save_is_retried() -> void:
+	_playable_save()
+	var driver: SimDriver = _driver()
+	var view: TownView = _town_view(driver)
+	view.save_path = SAVE
+	await get_tree().process_frame
+	_talk_to(driver, view, view.town.npcs[0])
+	view.interact()
+	view.move_choice(3)
+	view.interact()
+	view.interact()
+	view.interact()  # I'll take it
+	assert_string_contains(view.shown_line(), "Come back when five have fallen")
+	view.interact()  # back to the menu
+	view.move_choice(2)
+	# Block the write the way other tests do: a directory where the staged file should go.
+	assert_eq(DirAccess.make_dir_absolute(ProjectSettings.globalize_path(SAVE + ".new")), OK)
+	view.interact()  # Goodbye
+	view.interact()  # applies accept_quest
+	assert_null(view.talking_to())
+	assert_eq(SaveGame.load_from(SAVE).quest_id, &"", "a failed write leaves the previous save")
+	assert_eq(view._pending_quest_save.quest_id, QuestBook.PHORU_HUNT)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE + ".new"))
+	view._retry_quest_write()
+	assert_eq(view._pending_quest_save, null)
+	assert_eq(SaveGame.load_from(SAVE).quest_id, QuestBook.PHORU_HUNT)
 
 
 func test_pell_opens_his_shop_and_a_purchase_is_saved() -> void:

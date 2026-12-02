@@ -386,3 +386,82 @@ func test_a_pending_kill_is_not_shown_on_a_later_run_of_the_same_slot() -> void:
 	assert_eq(ProgressTracker.pending_kill_exp, 0)
 	assert_eq(SaveGame.load_from(PATH).exp, amount)
 	assert_eq(ProgressTracker.run_kill_exp, 0, "a write from a previous run is not shown on this run")
+
+
+func test_kills_before_the_hunt_are_not_queued_for_it() -> void:
+	var save: SaveGame = SaveGame.new()
+	save.character_name = "Asty"
+	assert_eq(save.save_to(PATH), OK)
+	var driver: SimDriver = SimDriver.new()
+	driver.reload_on_change = false
+	driver.paused = true
+	driver.setup = &"dungeon"
+	add_child_autofree(driver)
+	var tracker: ProgressTracker = ProgressTracker.new()
+	tracker.driver = driver
+	tracker.save_path = PATH
+	add_child_autofree(tracker)
+	await get_tree().process_frame
+	var world: SimWorld = driver.world
+	var monster: SimFighter = null
+	for f: SimFighter in world.fighters:
+		if world.is_monster(f):
+			monster = f
+			break
+	assert_not_null(monster)
+	var data: CharacterData = world.characters[monster.character]
+	monster.hp = 0
+	SimCombat._die(world, monster, data)
+	assert_eq(DirAccess.make_dir_absolute(ProjectSettings.globalize_path(PATH + ".new")), OK)
+	driver.ticked.emit(world.tick)
+	assert_eq(ProgressTracker.pending_quest_kills, [] as Array[StringName])
+	assert_eq(ProgressTracker.pending_quest_id, &"")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH + ".new"))
+	# Accept the hunt only after those kills, then retry the failed write.
+	save = SaveGame.load_from(PATH)
+	assert_true(QuestBook.accept(save, QuestBook.PHORU_HUNT))
+	assert_eq(save.save_to(PATH), OK)
+	world.events.clear()
+	driver.ticked.emit(world.tick)
+	var loaded: SaveGame = SaveGame.load_from(PATH)
+	assert_eq(loaded.quest_id, QuestBook.PHORU_HUNT)
+	assert_eq(loaded.quest_count, 0, "kills from before the hunt stay uncounted")
+
+
+func test_a_failed_hunt_kill_save_is_retried_on_the_same_quest() -> void:
+	var save: SaveGame = SaveGame.new()
+	save.character_name = "Asty"
+	assert_true(QuestBook.accept(save, QuestBook.PHORU_HUNT))
+	assert_eq(save.save_to(PATH), OK)
+	var driver: SimDriver = SimDriver.new()
+	driver.reload_on_change = false
+	driver.paused = true
+	driver.setup = &"dungeon"
+	add_child_autofree(driver)
+	var tracker: ProgressTracker = ProgressTracker.new()
+	tracker.driver = driver
+	tracker.save_path = PATH
+	add_child_autofree(tracker)
+	await get_tree().process_frame
+	var world: SimWorld = driver.world
+	var monster: SimFighter = null
+	for f: SimFighter in world.fighters:
+		if world.is_monster(f):
+			monster = f
+			break
+	assert_not_null(monster)
+	var data: CharacterData = world.characters[monster.character]
+	assert_true(QuestBook.entry(QuestBook.PHORU_HUNT).targets.has(data.id), data.id)
+	monster.hp = 0
+	SimCombat._die(world, monster, data)
+	assert_eq(DirAccess.make_dir_absolute(ProjectSettings.globalize_path(PATH + ".new")), OK)
+	driver.ticked.emit(world.tick)
+	assert_eq(ProgressTracker.pending_quest_kills, [data.id] as Array[StringName])
+	assert_eq(ProgressTracker.pending_quest_id, QuestBook.PHORU_HUNT)
+	assert_eq(SaveGame.load_from(PATH).quest_count, 0)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH + ".new"))
+	world.events.clear()
+	driver.ticked.emit(world.tick)
+	assert_eq(ProgressTracker.pending_quest_kills, [] as Array[StringName])
+	assert_eq(SaveGame.load_from(PATH).quest_count, 1)
+
