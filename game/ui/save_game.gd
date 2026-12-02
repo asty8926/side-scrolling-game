@@ -43,8 +43,10 @@ var exp: int = 0
 var last_setup: StringName = &"town"
 
 
-## Set by load_from when a field was invalid and replaced by its default.
+## Unreadable file or unknown version: do not migrate or treat as current.
 var rejected: bool = false
+## A field was invalid and reset to its default. The rest of the save still loads.
+var repaired: bool = false
 
 
 ## Loads `path` (default PATH); defaults for anything missing or invalid.
@@ -72,25 +74,25 @@ static func load_from(path: String = PATH) -> SaveGame:
 	if clears_value is int and clears_value >= 0:
 		save.clears = clears_value
 	else:
-		save.rejected = true
+		save.repaired = true
 		push_warning("SaveGame: dungeon/clears must be a whole number >= 0 in %s" % path)
 	var rank_value: Variant = config.get_value("dungeon", "best_rank", -1)
 	if rank_value is int and rank_value >= -1 and rank_value < RankRules.LETTERS.size():
 		save.best_rank = rank_value
 	else:
-		save.rejected = true
+		save.repaired = true
 		push_warning("SaveGame: dungeon/best_rank must be -1 to %d in %s" % [RankRules.LETTERS.size() - 1, path])
 	var ticks_value: Variant = config.get_value("dungeon", "best_ticks", 0)
 	if ticks_value is int and ticks_value >= 0:
 		save.best_ticks = ticks_value
 	else:
-		save.rejected = true
+		save.repaired = true
 		push_warning("SaveGame: dungeon/best_ticks must be a whole number >= 0 in %s" % path)
 	var ed_value: Variant = config.get_value("wallet", "ed", 0)
 	if ed_value is int and ed_value >= 0:
 		save.ed = ed_value
 	else:
-		save.rejected = true
+		save.repaired = true
 		push_warning("SaveGame: wallet/ed must be a whole number >= 0 in %s" % path)
 	if config.has_section("items"):
 		for key: String in config.get_section_keys("items"):
@@ -98,7 +100,7 @@ static func load_from(path: String = PATH) -> SaveGame:
 			if count is int and count >= 1:
 				save.items[StringName(key)] = count
 			else:
-				save.rejected = true
+				save.repaired = true
 				push_warning("SaveGame: items/%s must be a whole number >= 1 in %s" % [key, path])
 	if version >= 2 or config.has_section("character"):
 		var name_value: Variant = config.get_value("character", "name", "")
@@ -107,10 +109,10 @@ static func load_from(path: String = PATH) -> SaveGame:
 			if name_text == "" or is_valid_name(name_text):
 				save.character_name = name_text.strip_edges()
 			else:
-				save.rejected = true
+				save.repaired = true
 				push_warning("SaveGame: character/name must be empty or %d-%d letters in %s" % [NAME_MIN, NAME_MAX, path])
 		else:
-			save.rejected = true
+			save.repaired = true
 			push_warning("SaveGame: character/name must be empty or %d-%d letters in %s" % [NAME_MIN, NAME_MAX, path])
 		var class_value: Variant = config.get_value("character", "class_id", String(CLASS_RANGER))
 		if class_value is String:
@@ -118,10 +120,10 @@ static func load_from(path: String = PATH) -> SaveGame:
 			if StringName(class_text) == CLASS_RANGER:
 				save.class_id = StringName(class_text)
 			else:
-				save.rejected = true
+				save.repaired = true
 				push_warning("SaveGame: character/class_id must be ranger in %s" % path)
 		else:
-			save.rejected = true
+			save.repaired = true
 			push_warning("SaveGame: character/class_id must be ranger in %s" % path)
 		var level_value: Variant = config.get_value("character", "level", 1)
 		if level_value is int:
@@ -129,10 +131,10 @@ static func load_from(path: String = PATH) -> SaveGame:
 			if level_n >= 1 and level_n <= 99:
 				save.level = level_n
 			else:
-				save.rejected = true
+				save.repaired = true
 				push_warning("SaveGame: character/level must be 1 to 99 in %s" % path)
 		else:
-			save.rejected = true
+			save.repaired = true
 			push_warning("SaveGame: character/level must be 1 to 99 in %s" % path)
 		var exp_value: Variant = config.get_value("character", "exp", 0)
 		if exp_value is int:
@@ -140,10 +142,10 @@ static func load_from(path: String = PATH) -> SaveGame:
 			if exp_n >= 0:
 				save.exp = exp_n
 			else:
-				save.rejected = true
+				save.repaired = true
 				push_warning("SaveGame: character/exp must be a whole number >= 0 in %s" % path)
 		else:
-			save.rejected = true
+			save.repaired = true
 			push_warning("SaveGame: character/exp must be a whole number >= 0 in %s" % path)
 		var setup_value: Variant = config.get_value("character", "last_setup", "town")
 		if setup_value is String:
@@ -151,28 +153,29 @@ static func load_from(path: String = PATH) -> SaveGame:
 			if SimSetup.has_setup(StringName(setup_text)):
 				save.last_setup = StringName(setup_text)
 			else:
-				save.rejected = true
+				save.repaired = true
 				push_warning("SaveGame: character/last_setup must be a known room in %s" % path)
 		else:
-			save.rejected = true
+			save.repaired = true
 			push_warning("SaveGame: character/last_setup must be a known room in %s" % path)
 	return save
 
 
-## Whether `path` is a readable save of this VERSION with every field valid
-## (anything else is backed up before it is replaced).
 ## True when `path` or its recoverable `.tmp` sibling exists (an interrupted
 ## replacement can leave only the temporary file; load_from still reads it).
 static func exists(path: String) -> bool:
 	return FileAccess.file_exists(path) or FileAccess.file_exists(path + ".tmp")
 
 
+## Whether `path` is a readable save of this VERSION with every field valid
+## (anything else is backed up before it is replaced).
 static func is_current_save(path: String) -> bool:
 	var config: ConfigFile = ConfigFile.new()
 	if config.load(path) != OK or not config.has_section_key("save", "version"):
 		return false
 	var version: Variant = config.get_value("save", "version")
-	return version is int and version == VERSION and not load_from(path).rejected
+	var loaded: SaveGame = load_from(path)
+	return version is int and version == VERSION and not loaded.rejected and not loaded.repaired
 
 
 ## Writes the progress to `path` (default PATH). Returns the error code. The
