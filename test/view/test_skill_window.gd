@@ -254,3 +254,30 @@ func test_skills_cannot_change_while_recording() -> void:
 	assert_false(ReplayRecorder.is_active())
 	_press(view, &"attack_x")
 	assert_eq(view._slots[0], &"")
+
+
+
+func test_opening_during_recording_keeps_the_live_loadout() -> void:
+	# No playable save: the window would otherwise apply default slots on open.
+	var driver: SimDriver = SimDriver.new()
+	driver.setup = &"training"
+	driver.paused = true
+	var recorder: ReplayRecorder = ReplayRecorder.new()
+	driver.add_child(recorder)
+	add_child_autofree(driver)
+	await get_tree().process_frame
+	var view: SkillWindow = SkillWindow.new()
+	view.swallow_input = false
+	view.driver = driver
+	add_child_autofree(view)
+	view.open()
+	_press(view, &"left")
+	_press(view, &"attack_x")
+	assert_eq(SimSetup.skill_loadout[0], &"")
+	view.close()
+	recorder.start()
+	view.open()
+	assert_true(view.is_open())
+	assert_eq(SimSetup.skill_loadout[0], &"", "open must not restore defaults during a recording")
+	assert_eq(view._slots[0], &"")
+	recorder.abort()

@@ -208,6 +208,11 @@ func _load_from_save() -> void:
 			_path = path
 			_level = save.level
 			_slots = SkillBook.effective(save.skill_slots, save.level)
+	if ReplayRecorder.is_active():
+		# Opening must not change the live loadout a recording is using.
+		if SimSetup.skill_loadout.size() == SkillBook.SLOT_COUNT:
+			_slots = SimSetup.skill_loadout.duplicate()
+		return
 	SimSetup.set_skill_loadout(_slots)
 
 
