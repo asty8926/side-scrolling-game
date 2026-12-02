@@ -270,6 +270,8 @@ func test_opening_during_recording_keeps_the_live_loadout() -> void:
 	view.swallow_input = false
 	view.driver = driver
 	add_child_autofree(view)
+	SaveGame.default_path = ROOT + "/absent_save.cfg"
+	CharacterSelectView.chosen_path = ""
 	view.open()
 	_press(view, &"left")
 	_press(view, &"attack_x")
@@ -299,6 +301,8 @@ func test_a_skill_press_during_recording_survives_reopening_the_window() -> void
 	view.swallow_input = false
 	view.driver = driver
 	add_child_autofree(view)
+	SaveGame.default_path = ROOT + "/absent_save.cfg"
+	CharacterSelectView.chosen_path = ""
 	view.open()
 	_press(view, &"left")
 	_press(view, &"attack_x")
