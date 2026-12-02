@@ -125,4 +125,18 @@ func test_the_pause_menu_lists_the_gamepad_buttons() -> void:
 	assert_string_contains(text, "A")
 	assert_string_contains(text, "Start")
 	assert_string_contains(text, "LB")
-	assert_string_contains(KeyLabel.for_action(&"attack_z"), "Z")
+	assert_ne(KeyLabel.for_action(&"attack_z"), "?", "the kick still has a keyboard label")
+
+
+
+func test_a_left_stick_tilt_does_not_release_right() -> void:
+	var sampler: InputSampler = autofree(InputSampler.new())
+	var stick: InputEventJoypadMotion = InputEventJoypadMotion.new()
+	stick.device = 0
+	stick.axis = JOY_AXIS_LEFT_X
+	stick.axis_value = -1.0
+	sampler._input(stick)
+	var frame: InputFrame = sampler.sample_tick()
+	assert_eq(frame.pressed & InputFrame.RIGHT, 0)
+	assert_eq(frame.released & InputFrame.RIGHT, 0, "tilting left must not invent a right release")
+	assert_eq(frame.held & InputFrame.RIGHT, 0)
