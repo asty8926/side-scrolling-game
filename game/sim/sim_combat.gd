@@ -460,6 +460,9 @@ static func _start(world: SimWorld, f: SimFighter, index: int) -> void:
 	elif move.start_vx >= 0:
 		# Air attacks keep their momentum unless the move sets a speed.
 		f.vx = move.start_vx * f.facing
+		# Monsters aim a jump attack so the landing smash meets the player.
+		if f.player == SimFighter.NO_PLAYER:
+			SimAI.aim_jump_velocity(world, f, move)
 	world.emit_event(&"move_start", f.id, 0, move.id)
 
 

@@ -62,3 +62,17 @@ func single_jump_height() -> int:
 		vy -= gravity
 		y += maxi(vy, 0)
 	return y
+
+
+## Ticks in the air after a takeoff at `start_vy`, using the same gravity step
+## as the sim, until the feet meet the takeoff height again.
+func air_ticks_to_land(start_vy: int) -> int:
+	var y: int = 0
+	var vy: int = start_vy
+	for t: int in range(1, 301):
+		vy = maxi(vy - gravity, -max_fall_speed)
+		var new_y: int = y + vy
+		if vy <= 0 and new_y <= 0:
+			return t
+		y = new_y
+	return 0

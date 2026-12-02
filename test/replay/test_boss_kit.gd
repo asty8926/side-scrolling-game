@@ -187,6 +187,31 @@ func test_the_jump_smash_hits_at_the_far_edge_of_mid_range() -> void:
 	assert_lt(ranger.hp, start_hp)
 
 
+func test_the_jump_smash_hits_at_the_near_edge_of_mid_range() -> void:
+	# A fixed start_vx 90 would land about 2790 sub ahead and overshoot a
+	# target just outside slam range (1501). The jump aims its landing smash
+	# at the player, so the near edge still connects. Same open floor as the
+	# far-edge test.
+	var setup: Array = _arena(11500)
+	var world: SimWorld = setup[0]
+	var king: SimFighter = setup[1]
+	var ranger: SimFighter = world.fighters[0]
+	var start_hp: int = ranger.hp
+	assert_eq(world.movement.air_ticks_to_land(280), 31)
+	ranger.x = king.x - (world.characters[king.character].ai_attack_range + 1)
+	_idle(world, 2)
+	assert_eq(_move_id(world, king), &"phoru_king_jump", "just outside slam range is mid range")
+	var hit: bool = false
+	for _i: int in 60:
+		world.step([InputFrame.from_held(0, 0, 0)] as Array[InputFrame])
+		for event: SimEvent in world.events:
+			hit = hit or (event.type == &"hit" and event.move_id == &"phoru_king_jump_land")
+		if hit:
+			break
+	assert_true(hit, "the aimed landing smash reaches the near edge of mid range")
+	assert_lt(ranger.hp, start_hp)
+
+
 func test_a_jump_in_gets_the_jump_smash() -> void:
 	var setup: Array = _arena(0)
 	var world: SimWorld = setup[0]
