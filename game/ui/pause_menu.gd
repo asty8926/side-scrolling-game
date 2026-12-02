@@ -1,8 +1,9 @@
 class_name PauseMenu
 extends CanvasLayer
-## Esc: pauses the sim and shows Resume, Fullscreen on/off, the controls
-## (labels of the bound physical keys, so AZERTY shows W) and Quit. Esc or
-## Resume closes it. Presses made in the menu never reach the sim.
+## Esc or Start: pauses the sim and shows Resume, Fullscreen on/off, the
+## controls (physical key labels, so AZERTY shows W, plus the gamepad
+## buttons) and Quit. Esc, Start or Resume closes it. Presses made in the
+## menu never reach the sim.
 
 @export var driver: SimDriver
 @export var display_mode: DisplayMode
@@ -28,6 +29,7 @@ const CONTROLS: Array[Array] = [
 ]
 ## Rooms the menu can jump to: [setup, button text].
 const ROOMS: Array[Array] = [
+	[&"training", "Practice"],
 	[&"arena", "Training room"],
 	[&"town", "Town"],
 	[&"dungeon", "Dungeon: stage 1"],
@@ -143,7 +145,7 @@ static func controls_text() -> String:
 		for row: Array in DEBUG_CONTROLS:
 			lines.append(_row(row))
 	lines.append("")
-	lines.append("F11 / Alt+Enter  fullscreen     Esc  this menu")
+	lines.append("F11 / Alt+Enter  fullscreen     Esc / Start  this menu")
 	return "\n".join(lines)
 
 
@@ -151,7 +153,10 @@ static func _row(row: Array) -> String:
 	var action: StringName = row[0]
 	var what: String = row[1]
 	var key: String = KeyLabel.for_action(action) if InputMap.has_action(action) else "?"
-	return "%-6s %s" % [key, what]
+	var pad: String = GamepadMap.for_action(action)
+	if pad == "":
+		return "%-6s %s" % [key, what]
+	return "%-6s %-14s %s" % [key, pad, what]
 
 
 func _refresh() -> void:
@@ -177,8 +182,8 @@ func _build() -> void:
 	panel.set_anchors_preset(Control.PRESET_CENTER)
 	panel.offset_left = -330
 	panel.offset_right = 330
-	panel.offset_top = -400
-	panel.offset_bottom = 400
+	panel.offset_top = -460
+	panel.offset_bottom = 460
 	var style: StyleBoxFlat = StyleBoxFlat.new()
 	style.bg_color = Color(0.07, 0.08, 0.11, 0.94)
 	style.set_corner_radius_all(10)
@@ -214,7 +219,7 @@ func _build() -> void:
 	column.add_child(heading)
 	_controls_label = Label.new()
 	_controls_label.name = "Controls"
-	_controls_label.add_theme_font_size_override("font_size", 17)
+	_controls_label.add_theme_font_size_override("font_size", 16)
 	_controls_label.add_theme_color_override("font_color", Color(0.86, 0.86, 0.82))
 	column.add_child(_controls_label)
 

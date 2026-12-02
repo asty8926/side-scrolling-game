@@ -14,7 +14,7 @@ Boot opens an Elsword-style character list, not a Continue / New Game title. You
 ## What is built
 
 - Six slots in `user://saves/slot_N.cfg`, format `SaveGame` version 2.
-- Version 1 `user://save.cfg` files still load. The first time the list is opened, a readable legacy file is copied into the first empty slot and named Rena. The original file is kept. A recoverable `.tmp` leftover from an interrupted write counts as a present file, both for the legacy save and for an already-occupied slot.
+- Version 1 `user://save.cfg` files still load. The first time the list is opened, a readable legacy file is copied into the first empty slot and named Rena. The original file is kept. A recoverable `.tmp` leftover from an interrupted write counts as a present file, both for the legacy save and for an already-occupied slot. An unreadable or unknown-version legacy file is skipped and the migration flag is left unset, so a later valid load can still be copied. A readable file with one invalid field still migrates: that field is reset to its default and the rest of the progress is kept.
 - Create: pick an empty slot, type a name (2–12 letters, digits, spaces, hyphens or apostrophes, at least one letter) [ours], confirm with Enter. The only class for now is Rena (Ranger). Play starts in town.
 - Select a named slot with Z to enter that character's last room (town until mid-run saves exist).
 - X on a named slot asks to delete it; Z confirms, X cancels. This cannot be undone.
@@ -22,8 +22,8 @@ Boot opens an Elsword-style character list, not a Continue / New Game title. You
 - `--setup=` and GUT skip the overlay so tests and debug jumps still start in the requested room.
 - Shop purchases and dungeon results write to the active slot (`SaveGame.default_path`), even if the town was not rebuilt after a character switch.
 - Levels and EXP are stored on the slot. Killing a dungeon monster awards EXP (Phoru 10, Thief 14, Slinger 16, Chief 40, King 80) [ours]; a dungeon clear adds 100 EXP minus 15 per rank letter below the best [ours]. The curve to the next level is 80 + 40 × current level [ours]. Combat stats do not scale with level yet.
-- The player panel shows `Lv. N    EXP  a / b`. The results screen shows EXP gained (kills from every stage plus the clear bonus) and a level-up note.
 - The skill window (pause menu Skills, or K) assigns unlocked Special Actives to the four skill keys (A/S/D/C). Unlock levels [ours]: Rail Stinger and Assault Kick at 1, Perfect Storm at 5, Crescent Kick at 10. A new level-1 character starts with Rail Stinger and Assault Kick assigned and the last two slots empty. Locked skills cannot be assigned. The sim never reads the save; `SimSetup.skill_loadout` is applied when the character is selected.
+- The player panel shows `Lv. N    EXP  a / b`. The results screen shows EXP gained (kills from every stage plus the clear bonus) and a level-up note.
 
 ## Files
 

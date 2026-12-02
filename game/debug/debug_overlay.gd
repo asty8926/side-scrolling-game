@@ -120,14 +120,27 @@ static func _fighter_line(world: SimWorld, f: SimFighter) -> String:
 	return text
 
 
-## One column per frame (oldest first): the buttons pressed on that frame,
-## with attack/skill keys shown as the label of the physical key on this
-## keyboard (W on AZERTY, Z on QWERTY), or "·" for no press.
+## One column per simulation tick (oldest first): the buttons pressed on
+## that tick, with attack/skill keys shown as the label of the physical key
+## on this keyboard (W on AZERTY, Z on QWERTY), or "·" for no press. A
+## folded hit-stop run occupies as many columns as the ticks it covers.
+## Those columns are wrapped in [brackets] because the sim stores one
+## combined press set, not the exact press of each tick. Single-tick
+## entries are unchanged.
 static func input_row(history: InputHistory, columns: int) -> String:
 	var cells: PackedStringArray = PackedStringArray()
-	for ago: int in range(mini(columns, history.size()) - 1, -1, -1):
+	var ago: int = 0
+	while cells.size() < columns and ago < history.size():
 		var pressed: int = history.pressed_ago(ago)
-		cells.append(symbols(pressed) if pressed != 0 else "·")
+		var cell: String = symbols(pressed) if pressed != 0 else "·"
+		var span: int = history.span_ago(ago)
+		if span > 1:
+			cell = "[%s]" % cell
+		var take: int = mini(span, columns - cells.size())
+		for _i: int in take:
+			cells.append(cell)
+		ago += 1
+	cells.reverse()
 	return " ".join(cells)
 
 

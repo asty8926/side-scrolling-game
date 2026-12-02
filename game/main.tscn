@@ -1,4 +1,4 @@
-[gd_scene load_steps=32 format=3 uid="uid://ct4vh1ogesovc"]
+[gd_scene load_steps=33 format=3 uid="uid://ct4vh1ogesovc"]
 
 [ext_resource type="Script" uid="uid://dlr0ckqydok58" path="res://game/sim_driver.gd" id="1_driver"]
 [ext_resource type="Script" uid="uid://dmgaipp6eaeby" path="res://game/input/input_hint.gd" id="2_hint"]
@@ -19,6 +19,7 @@
 [ext_resource type="Script" uid="uid://cdd5twjj3h8np" path="res://game/view/display_mode.gd" id="12_display"]
 [ext_resource type="Script" uid="uid://culjax8cyho0f" path="res://game/view/combat_fx.gd" id="13_fx"]
 [ext_resource type="Script" uid="uid://dn4v6yt64n3qk" path="res://game/view/training_hud.gd" id="14_hud"]
+[ext_resource type="Script" uid="uid://btxf0lypkwm7l" path="res://game/view/practice_hud.gd" id="35_practice"]
 [ext_resource type="Script" uid="uid://c2l1xt0xav7ft" path="res://game/ui/pause_menu.gd" id="15_pause"]
 [ext_resource type="Resource" uid="uid://ca3pskopkg48x" path="res://data/view/side_camera.tres" id="11_cam"]
 [ext_resource type="Script" uid="uid://cej256m60jc4n" path="res://game/ui/minimap.gd" id="31_minimap"]
@@ -115,9 +116,10 @@ driver = NodePath("../SimDriver")
 script = ExtResource("34_town")
 driver = NodePath("../SimDriver")
 
-[node name="CombatFx" type="Node3D" parent="." node_paths=PackedStringArray("driver")]
+[node name="CombatFx" type="Node3D" parent="." node_paths=PackedStringArray("driver", "camera")]
 script = ExtResource("13_fx")
 driver = NodePath("../SimDriver")
+camera = NodePath("../SideCamera")
 
 [node name="SideCamera" type="Camera3D" parent="." node_paths=PackedStringArray("target", "driver")]
 transform = Transform3D(1, 0, 0, 0, 0.994522, 0.104528, 0, -0.104528, 0.994522, 0, 2.2, 11)
@@ -209,6 +211,10 @@ driver = NodePath("../SimDriver")
 script = ExtResource("32_bossbar")
 driver = NodePath("../SimDriver")
 
+[node name="PracticeHud" type="CanvasLayer" parent="." node_paths=PackedStringArray("driver")]
+script = ExtResource("35_practice")
+driver = NodePath("../SimDriver")
+
 [node name="CharacterSelect" type="CanvasLayer" parent="." node_paths=PackedStringArray("driver")]
 script = ExtResource("35_chars")
 driver = NodePath("../SimDriver")
@@ -217,7 +223,5 @@ driver = NodePath("../SimDriver")
 script = ExtResource("36_progress")
 driver = NodePath("../SimDriver")
 
-[node name="SkillWindow" type="CanvasLayer" parent="." node_paths=PackedStringArray("driver", "character_select")]
+[node name="SkillWindow" type="CanvasLayer" parent="."]
 script = ExtResource("37_skills")
-driver = NodePath("../SimDriver")
-character_select = NodePath("../CharacterSelect")
