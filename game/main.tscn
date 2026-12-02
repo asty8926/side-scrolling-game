@@ -1,4 +1,4 @@
-[gd_scene load_steps=30 format=3 uid="uid://ct4vh1ogesovc"]
+[gd_scene load_steps=31 format=3 uid="uid://ct4vh1ogesovc"]
 
 [ext_resource type="Script" uid="uid://dlr0ckqydok58" path="res://game/sim_driver.gd" id="1_driver"]
 [ext_resource type="Script" uid="uid://dmgaipp6eaeby" path="res://game/input/input_hint.gd" id="2_hint"]
@@ -26,6 +26,7 @@
 [ext_resource type="Script" uid="uid://drvuvxukb3sl7" path="res://game/ui/boss_bar.gd" id="32_bossbar"]
 [ext_resource type="Script" uid="uid://dbyaya3iepw67" path="res://game/view/aura_view.gd" id="33_auras"]
 [ext_resource type="Script" uid="uid://dijujhubiepo5" path="res://game/town/town_view.gd" id="34_town"]
+[ext_resource type="Script" uid="uid://tp64y5umr2d" path="res://game/ui/character_select.gd" id="35_chars"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_material"]
 sky_top_color = Color(0.32, 0.55, 0.85, 1)
@@ -187,11 +188,12 @@ script = ExtResource("12_display")
 script = ExtResource("17_sound")
 driver = NodePath("../SimDriver")
 
-[node name="PauseMenu" type="CanvasLayer" parent="." node_paths=PackedStringArray("driver", "display_mode", "sound_fx")]
+[node name="PauseMenu" type="CanvasLayer" parent="." node_paths=PackedStringArray("driver", "display_mode", "sound_fx", "character_select")]
 script = ExtResource("15_pause")
 driver = NodePath("../SimDriver")
 display_mode = NodePath("../DisplayMode")
 sound_fx = NodePath("../SoundFx")
+character_select = NodePath("../CharacterSelect")
 
 [node name="StageBanner" type="CanvasLayer" parent="." node_paths=PackedStringArray("driver")]
 script = ExtResource("16_stage")
@@ -207,4 +209,8 @@ driver = NodePath("../SimDriver")
 
 [node name="PracticeHud" type="CanvasLayer" parent="." node_paths=PackedStringArray("driver")]
 script = ExtResource("35_practice")
+driver = NodePath("../SimDriver")
+
+[node name="CharacterSelect" type="CanvasLayer" parent="." node_paths=PackedStringArray("driver")]
+script = ExtResource("35_chars")
 driver = NodePath("../SimDriver")

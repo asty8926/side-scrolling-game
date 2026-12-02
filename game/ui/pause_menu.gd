@@ -7,6 +7,7 @@ extends CanvasLayer
 @export var driver: SimDriver
 @export var display_mode: DisplayMode
 @export var sound_fx: SoundFx
+@export var character_select: CharacterSelectView
 
 ## Gameplay actions and what they do, in the order shown.
 const CONTROLS: Array[Array] = [
@@ -87,6 +88,13 @@ func close() -> void:
 	if driver != null:
 		driver.hold_pause(&"menu", false)
 		driver.discard_buffered_input()
+
+
+## Closes the pause menu and opens character select (pick or create a slot).
+func open_character_select() -> void:
+	close()
+	if character_select != null:
+		character_select.open()
 
 
 ## Leaves the menu and loads another room (a restart when it is the current one).
@@ -181,6 +189,7 @@ func _build() -> void:
 	_resume_button = _button(column, "Resume", "ResumeButton", close)
 	_fullscreen_button = _button(column, "Fullscreen", "FullscreenButton", toggle_fullscreen)
 	_sound_button = _button(column, "Sound", "SoundButton", cycle_volume)
+	_button(column, "Characters", "CharactersButton", open_character_select)
 	var rooms: HBoxContainer = HBoxContainer.new()
 	rooms.name = "Rooms"
 	rooms.add_theme_constant_override("separation", 12)
