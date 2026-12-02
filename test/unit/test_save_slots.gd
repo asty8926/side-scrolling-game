@@ -153,3 +153,24 @@ func test_a_slot_tmp_is_not_overwritten_by_migration() -> void:
 	assert_eq(slots[0].ed, 50)
 	assert_eq(slots[1].ed, 1500)
 	assert_eq(slots[1].character_name, "Rena")
+
+
+func test_an_unreadable_legacy_file_is_not_migrated() -> void:
+	var file: FileAccess = FileAccess.open(LEGACY, FileAccess.WRITE)
+	file.store_string("this is not a config file")
+	file.close()
+	var slots: Array[SaveGame] = SaveSlots.load_all()
+	assert_false(slots[0].is_playable())
+	assert_false(FileAccess.file_exists(SaveSlots.migrated_flag))
+	assert_eq(slots[0].character_name, "")
+
+
+func test_an_unknown_version_legacy_file_is_not_migrated() -> void:
+	var legacy: ConfigFile = ConfigFile.new()
+	legacy.set_value("save", "version", 99)
+	legacy.set_value("wallet", "ed", 1500)
+	assert_eq(legacy.save(LEGACY), OK)
+	var slots: Array[SaveGame] = SaveSlots.load_all()
+	assert_false(slots[0].is_playable())
+	assert_false(FileAccess.file_exists(SaveSlots.migrated_flag))
+	assert_eq(SaveGame.load_from(LEGACY).rejected, true)
