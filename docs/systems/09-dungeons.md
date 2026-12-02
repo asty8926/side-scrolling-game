@@ -223,7 +223,7 @@ Monsters are added in list order, so fighter ids (and replays) stay stable.
 - a monster outside the room;
 - a monster at or right of the door.
 
-The stage order (`SimSetup.STAGES`) stays in code for now. To make a room, copy a `.tres` file and edit it in the Godot inspector.
+Each dungeon is a `DungeonData` file under `data/dungeons/` (Forest Road is first). The town gate opens a select list of those files. Stage order lives on the dungeon; `SimSetup.next_stage` follows it. To make a room, copy a `.tres` file and edit it in the Godot inspector.
 
 ## Room editor, first version (built)
 

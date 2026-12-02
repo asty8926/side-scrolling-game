@@ -318,7 +318,7 @@ func test_stage_two_ends_with_the_phoru_chief() -> void:
 	assert_eq(SimSetup.next_stage(&"dungeon"), &"dungeon_2")
 	assert_eq(SimSetup.next_stage(&"dungeon_2"), &"dungeon_3")
 	assert_eq(SimSetup.next_stage(&"dungeon_3"), &"", "the boss room is the last")
-	assert_eq(TrainingHud.room_title(&"dungeon_2"), "Dungeon  -  Stage 2")
+	assert_eq(TrainingHud.room_title(&"dungeon_2"), "Forest Road  -  Stage 2")
 
 
 func test_the_chief_hits_hard_and_knocks_down() -> void:
@@ -364,7 +364,7 @@ func test_the_boss_room_has_no_door_and_no_barriers_and_the_king() -> void:
 	assert_not_null(king)
 	assert_eq(king.hp, 30000)
 	assert_eq(world.monsters_left(), 3)
-	assert_eq(TrainingHud.room_title(&"dungeon_3"), "Dungeon  -  Boss")
+	assert_eq(TrainingHud.room_title(&"dungeon_3"), "Forest Road  -  Boss")
 	assert_eq(StageBanner.status_text(world), "BOSS  -  monsters left: 3")
 	for f: SimFighter in _monsters(world):
 		_kill(world, f)

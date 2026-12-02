@@ -375,12 +375,16 @@ static func room_title(setup: StringName) -> String:
 	if setup == &"town":
 		var town: TownData = load(SimSetup.TOWN) as TownData
 		return town.title if town != null else "Town"
-	var stage: int = SimSetup.STAGES.find(setup)
+	var dungeon: DungeonData = SimSetup.dungeon_for(setup)
+	var stage: int = SimSetup.stage_index(setup)
 	if stage < 0:
 		return "Training Room"
-	if stage == SimSetup.STAGES.size() - 1:
+	var title: String = dungeon.display_name if dungeon != null else "Dungeon"
+	if dungeon != null and dungeon.is_last_stage(setup):
+		return "%s  -  Boss" % title
+	if dungeon == null and stage == SimSetup.STAGES.size() - 1:
 		return "Dungeon  -  Boss"
-	return "Dungeon  -  Stage %d" % (stage + 1)
+	return "%s  -  Stage %d" % [title, stage + 1]
 
 
 ## "KO" banner while the player is dead, with the respawn countdown.

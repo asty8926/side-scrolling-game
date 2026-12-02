@@ -18,13 +18,16 @@ extends RefCounted
 ## - dungeon_2: data/rooms/dungeon_2.tres, stage 2: three sub-rooms, the
 ##   Phoru Chief in the last one, and a large door.
 ## - dungeon_3: data/rooms/dungeon_3.tres, the boss room: no barriers and no
-##   door; the Phoru King (a placeholder boss) and two Phorus. Beating them
+##   door; the Phoru King and two Phorus. Beating them
 ##   ends the dungeon.
 ## - town: data/rooms/town.tres with the ranger only; NPCs, dialogue and the
 ##   dungeon gate come from data/town/town.tres on the view side (TownView).
 const SETUPS: Array[StringName] = [&"empty", &"test_room", &"training", &"arena", &"dungeon", &"dungeon_2", &"dungeon_3", &"town"]
-## Dungeon stages in order; clearing one loads the next (the last returns to the arena).
+## Dungeon stages in order for Forest Road (kept for older callers). Prefer
+## DungeonData.stages via list_dungeons() / dungeon_for().
 const STAGES: Array[StringName] = [&"dungeon", &"dungeon_2", &"dungeon_3"]
+## Dungeon catalog shown at the town gate (docs/systems/09, 11).
+const DUNGEON_PATHS: Array[String] = ["res://data/dungeons/forest_road.tres"]
 const TEST_ROOM: String = "res://data/rooms/test_room.tres"
 ## The town (docs/systems/11): its room alone is the sim; NPCs and the gate are view data.
 const TOWN: String = "res://data/town/town.tres"
@@ -122,8 +125,49 @@ static func _arena(world_seed: int) -> SimWorld:
 	return world
 
 
-## The stage after `setup` in STAGES, or &"" after the last (or outside a dungeon).
+## Every valid dungeon in catalog order.
+static func list_dungeons() -> Array[DungeonData]:
+	var listed: Array[DungeonData] = []
+	for path: String in DUNGEON_PATHS:
+		var dungeon: DungeonData = load(path) as DungeonData
+		if dungeon == null:
+			push_error("SimSetup: cannot load dungeon %s" % path)
+			continue
+		var problems: Array[String] = dungeon.validate()
+		if not problems.is_empty():
+			push_error("SimSetup: invalid dungeon %s: %s" % [path, "; ".join(problems)])
+			continue
+		listed.append(dungeon)
+	return listed
+
+
+## The dungeon that contains `setup`, or null.
+static func dungeon_for(setup: StringName) -> DungeonData:
+	for dungeon: DungeonData in list_dungeons():
+		if dungeon.stage_index(setup) >= 0:
+			return dungeon
+	return null
+
+
+## True when `setup` is a dungeon stage.
+static func is_dungeon(setup: StringName) -> bool:
+	return dungeon_for(setup) != null or STAGES.has(setup)
+
+
+## 0-based index of `setup` in its dungeon, or -1.
+static func stage_index(setup: StringName) -> int:
+	var dungeon: DungeonData = dungeon_for(setup)
+	if dungeon != null:
+		return dungeon.stage_index(setup)
+	return STAGES.find(setup)
+
+
+## The stage after `setup` in its dungeon, or &"" after the last (or outside a dungeon).
 static func next_stage(setup: StringName) -> StringName:
+	var dungeon: DungeonData = dungeon_for(setup)
+	if dungeon != null:
+		var i: int = dungeon.stage_index(setup)
+		return dungeon.stages[i + 1] if i >= 0 and i + 1 < dungeon.stages.size() else &""
 	var i: int = STAGES.find(setup)
 	return STAGES[i + 1] if i >= 0 and i + 1 < STAGES.size() else &""
 
