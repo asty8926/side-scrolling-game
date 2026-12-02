@@ -43,9 +43,9 @@ static func migrate_legacy() -> bool:
 		return false
 	var legacy: SaveGame = SaveGame.load_from(legacy_path)
 	# A v1 file (or a v2 with no name) still has the wallet and dungeon
-	# records; only a rejected file is skipped.
+	# records. An unreadable or unknown-version file is not migrated and
+	# the flag is left unset so a later successful load can still be copied.
 	if legacy.rejected:
-		_write_flag()
 		return false
 	ensure_dir()
 	for i: int in SLOT_COUNT:

@@ -47,7 +47,9 @@ func _on_ticked(_tick: int) -> void:
 	var path: String = save_path if save_path != "" else SaveGame.default_path
 	if path == "":
 		return
-	if driver.setup != _run_setup or path != _run_path:
+	# Start a run when entering a dungeon, or when the character slot
+	# changes. Do not reset across stages of the same dungeon.
+	if not has_run() or path != _run_path:
 		_begin_run(path, driver.setup)
 	var gained: int = 0
 	for event: SimEvent in driver.world.events:

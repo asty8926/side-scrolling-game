@@ -114,3 +114,37 @@ func test_results_include_kill_exp_and_level_ups() -> void:
 	var loaded: SaveGame = SaveGame.load_from(PATH)
 	assert_eq(loaded.level, 2)
 	assert_false(ProgressTracker.has_run())
+
+
+func test_kill_exp_is_kept_across_dungeon_stages() -> void:
+	var save: SaveGame = SaveGame.new()
+	save.character_name = "Asty"
+	assert_eq(save.save_to(PATH), OK)
+	var driver: SimDriver = SimDriver.new()
+	driver.reload_on_change = false
+	driver.paused = true
+	driver.setup = &"dungeon"
+	add_child_autofree(driver)
+	var tracker: ProgressTracker = ProgressTracker.new()
+	tracker.driver = driver
+	tracker.save_path = PATH
+	add_child_autofree(tracker)
+	await get_tree().process_frame
+	var world: SimWorld = driver.world
+	var monster: SimFighter = null
+	for f: SimFighter in world.fighters:
+		if world.is_monster(f):
+			monster = f
+			break
+	assert_not_null(monster)
+	var data: CharacterData = world.characters[monster.character]
+	monster.hp = 0
+	SimCombat._die(world, monster, data)
+	driver.ticked.emit(world.tick)
+	var first: int = Progression.kill_exp(data.id)
+	assert_eq(ProgressTracker.run_kill_exp, first)
+	world.events.clear()
+	driver.setup = &"dungeon_2"
+	driver.ticked.emit(world.tick)
+	assert_eq(ProgressTracker.run_kill_exp, first, "a later stage does not drop earlier kills")
+	assert_eq(ProgressTracker.run_start_level, 1)
