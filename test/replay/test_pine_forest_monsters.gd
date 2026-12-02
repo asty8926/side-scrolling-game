@@ -23,6 +23,12 @@ func test_both_monsters_have_valid_data() -> void:
 		assert_not_null(data, path)
 		assert_eq(data.validate(), [] as Array[String], path)
 		assert_eq(data.ai, CharacterData.AiKind.WALKER)
+	var mong: CharacterData = load(SimSetup.APPLE_MONG) as CharacterData
+	assert_eq(mong.ai_retreat_range, 4200)
+	var knight: CharacterData = load(SimSetup.TREE_KNIGHT) as CharacterData
+	assert_eq(knight.ai_retreat_range, 0)
+	var slinger: CharacterData = load("res://data/characters/slinger_phoru.tres") as CharacterData
+	assert_eq(slinger.ai_retreat_range, 0, "the Slinger still stands in its pocket")
 
 
 func test_pine_hollow_spawns_the_new_monsters() -> void:
@@ -79,6 +85,18 @@ func test_the_apple_mong_keeps_its_distance_and_hits_with_an_apple() -> void:
 	assert_gt(hits, 0, "the apple lands")
 	assert_lt(ranger.hp, hp)
 	assert_eq(apple_style, &"apple")
+
+
+func test_the_apple_mong_walks_away_when_the_player_steps_in() -> void:
+	var world: SimWorld = _room_with(SimSetup.APPLE_MONG, 1500)
+	var ranger: SimFighter = world.fighters[0]
+	var mong: SimFighter = world.fighters[1]
+	var start: int = absi(mong.x - ranger.x)
+	assert_lt(start, 2000)
+	_run(world, 180)
+	var distance: int = absi(mong.x - ranger.x)
+	assert_gt(distance, start, "backs off")
+	assert_gte(distance, 3500, "returns to its pocket")
 
 
 func test_an_apple_flies_through_another_monster() -> void:

@@ -103,6 +103,9 @@ enum AiKind { NONE, WALKER }
 @export_range(0, 10000, 50, "suffix:sub") var ai_attack_range: int = 900
 ## Stops walking this close (so it does not walk through the player). # ours
 @export_range(0, 10000, 50, "suffix:sub") var ai_stop_range: int = 700
+## Walk away while the player is closer than this (0 = stand still). Used
+## by ranged monsters that keep a pocket; melee and the Slinger leave it 0. # ours
+@export_range(0, 10000, 50, "suffix:sub") var ai_retreat_range: int = 0
 ## Ticks between two attacks (counted from the attack's start). # ours
 @export_range(0, 3600, 1, "suffix:ticks") var ai_cooldown_ticks: int = 90
 ## NEUTRAL move the AI starts to attack (its button is pressed for it).
@@ -175,6 +178,8 @@ func validate() -> Array[String]:
 	if ai != AiKind.NONE:
 		if ai_attack_range < ai_stop_range:
 			problems.append("ai_attack_range must be >= ai_stop_range (else it stops out of reach)")
+		if ai_retreat_range < 0 or (ai_retreat_range > 0 and ai_retreat_range > ai_stop_range):
+			problems.append("ai_retreat_range must be 0 or <= ai_stop_range")
 		if ai_cooldown_ticks < 0:
 			problems.append("ai_cooldown_ticks must be >= 0")
 		if moveset == null or moveset.index_of(ai_attack_move) < 0:
