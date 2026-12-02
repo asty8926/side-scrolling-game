@@ -10,6 +10,7 @@ const S: int = InputFrame.SKILL_2
 func after_each() -> void:
 	Input.action_release(&"skill_1")
 	Input.action_release(&"skill_2")
+	Input.action_release(&"awaken")
 
 
 func _step(world: SimWorld, held: int = 0, previous: int = 0) -> void:
@@ -153,3 +154,43 @@ func test_a_well_timed_cast_dodges_an_incoming_hit_from_the_keyboard() -> void:
 		driver.step_once()
 	assert_eq(ranger.hp, start_hp, "the well-timed cast dodged the scratch")
 	assert_eq(ranger.is_invulnerable() or ranger.hp == start_hp, true)
+
+
+func test_a_well_timed_awakening_dodges_an_incoming_hit_from_the_keyboard() -> void:
+	var driver: SimDriver = SimDriver.new()
+	driver.setup = &"test_room"
+	driver.paused = true
+	add_child_autofree(driver)
+	var world: SimWorld = driver.world
+	var ranger: SimFighter = world.fighters[0]
+	ranger.awk_beads = 2
+	var start_hp: int = ranger.hp
+	var phoru: SimFighter = SimSetup.add_monster_at(world, SimSetup.PHORU, ranger.x + 700)
+	var reached: bool = false
+	for _i: int in 200:
+		driver.step_once()
+		if _move_id(world, phoru) == &"phoru_scratch" and phoru.move_tick >= 29:
+			reached = true
+			break
+	assert_true(reached, "the Phoru reached the last startup tick")
+	# The binding is Left Ctrl (physical KEY_CTRL, location LEFT).
+	var template: InputEventKey = InputMap.action_get_events(&"awaken")[0] as InputEventKey
+	var press: InputEventKey = template.duplicate() as InputEventKey
+	press.pressed = true
+	press.echo = false
+	Input.parse_input_event(press)
+	Input.flush_buffered_events()
+	driver.step_once()
+	var release: InputEventKey = template.duplicate() as InputEventKey
+	release.pressed = false
+	Input.parse_input_event(release)
+	Input.flush_buffered_events()
+	Input.action_release(&"awaken")
+	assert_true(ranger.is_awakened(), "Ctrl awakens")
+	assert_eq(ranger.awk_stacks, 2)
+	assert_eq(ranger.hitstop, world.characters[ranger.character].awk_freeze_ticks)
+	assert_gt(ranger.invuln_ticks, 0)
+	for _i: int in 40:
+		driver.step_once()
+	assert_eq(ranger.hp, start_hp, "the well-timed Awakening dodged the scratch")
+

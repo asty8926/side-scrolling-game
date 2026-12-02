@@ -233,6 +233,8 @@ static func _tick_awakening(world: SimWorld, f: SimFighter, data: CharacterData,
 	f.awk_stacks = mini(f.awk_stacks + f.awk_beads, SimFighter.MAX_BEADS)
 	f.awk_ticks += f.awk_beads * data.awk_ticks_per_bead
 	f.awk_beads = 0
+	# The freeze and the invuln dodge are awk_freeze_ticks for 1, 2 or 3 beads
+	# (only the awakened duration and stack count scale with beads spent).
 	f.hitstop = maxi(f.hitstop, data.awk_freeze_ticks)  # a global pause
 	f.invuln_ticks = maxi(f.invuln_ticks, data.awk_freeze_ticks)
 	if data.nf_max > 0:
@@ -1345,6 +1347,46 @@ static func _apply_skill_freeze(world: SimWorld, caster: SimFighter, skill: Move
 			continue
 		# A later blackout overwrites an earlier one, even if it is shorter.
 		other.hitstop = ticks
+
+
+## True when `f` is the Special Active caster of an ongoing skill blackout
+## (the first move, or a follow-up while others still have freeze hitstop).
+## Ordinary hit-stop and the Awakening freeze must not use this path: everyone
+## is paused, including enemies mid-move.
+static func is_skill_blackout_caster(world: SimWorld, f: SimFighter) -> bool:
+	if f.hitstop > 0 or not f.is_in_move():
+		return false
+	var move: MoveData = current_move(world, f)
+	if move == null:
+		return false
+	if move.skill_freeze_ticks > 0:
+		return true
+	if f.character >= world.characters.size():
+		return false
+	var moveset: MoveSet = world.characters[f.character].moveset
+	if moveset == null or not _in_a_skill_chain(moveset, move.id):
+		return false
+	for other: SimFighter in world.fighters:
+		if other.id != f.id and other.hitstop > 0:
+			return true
+	return false
+
+
+static func _in_a_skill_chain(moveset: MoveSet, id: StringName) -> bool:
+	for skill: MoveData in moveset.moves:
+		if skill.skill_freeze_ticks <= 0:
+			continue
+		var next: StringName = skill.next_move
+		var guard: int = 0
+		while next != &"" and guard < 8:
+			if next == id:
+				return true
+			var i: int = moveset.index_of(next)
+			if i < 0:
+				break
+			next = moveset.moves[i].next_move
+			guard += 1
+	return false
 
 
 ## During a skill blackout the caster (no hitstop) keeps playing the current

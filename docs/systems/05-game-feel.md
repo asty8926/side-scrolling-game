@@ -73,6 +73,9 @@ Asty (t32u): a well-timed Special Active freezes the world so you can dodge an i
 - A later blackout overwrites an earlier one (wikiwiki).
 - Values [est], a little longer than each skill's startup, in the post-2021 Awakening-freeze ballpark (~0.3 s) and varied by skill: Rail Stinger 18, Assault Kick 16 (70 MP, still freezes), Crescent Kick 20, Perfect Storm 24. Options to disable come later.
 
+Awakening uses the same freeze-dodge (wikiwiki: 暗転停止 also applies to Awakening). The freeze and the invulnerability are `CharacterData.awk_freeze_ticks` (18, ~0.3 s [doc] ElWiki KR 07/2021), **the same whether 1, 2 or 3 beads are spent**. Only the awakened duration (30 s per bead) and the stack count change with beads.
+
+
 
 **Impact**
 - [ ] Per-hit VFX spawn at the hitbox/hurtbox overlap point, hit sounds per hit type, knockback vector + hitstun ticks per hit (data).

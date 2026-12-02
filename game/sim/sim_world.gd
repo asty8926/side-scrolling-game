@@ -368,8 +368,8 @@ func step(inputs: Array[InputFrame]) -> void:
 			SimMovement.apply_dash_intent(self, fighter, history, attacking, pressed, dir, window)
 			if fighter.hitstop > 0:
 				fighter.hitstop -= 1
-			elif fighter.is_in_move():
-				# Skill blackout: the caster has no hitstop and keeps playing.
+			elif SimCombat.is_skill_blackout_caster(self, fighter):
+				# Skill blackout only (not Awakening or ordinary hit-stop).
 				SimCombat.tick_blackout(self, fighter)
 				blackout_casters.append(fighter)
 		if not blackout_casters.is_empty():
