@@ -162,3 +162,68 @@ func test_clear_empties_the_selected_slot() -> void:
 	assert_eq(view._slots[0], &"")
 	var loaded: SaveGame = SaveGame.load_from(SaveSlots.path_for(0))
 	assert_eq(loaded.skill_slots[0], &"")
+
+
+
+func test_the_main_scene_wires_the_skill_window() -> void:
+	var root: Node = (load("res://game/main.tscn") as PackedScene).instantiate()
+	var window: SkillWindow = root.get_node("SkillWindow") as SkillWindow
+	var driver: SimDriver = root.get_node("SimDriver") as SimDriver
+	var select: CharacterSelectView = root.get_node("CharacterSelect") as CharacterSelectView
+	var menu: PauseMenu = root.get_node("PauseMenu") as PauseMenu
+	assert_eq(window.driver, driver)
+	assert_eq(window.character_select, select)
+	assert_eq(menu.skill_window, window)
+	root.free()
+
+
+func test_open_pauses_the_sim_and_character_select_blocks_it() -> void:
+	var driver: SimDriver = SimDriver.new()
+	driver.setup = &"training"
+	driver.paused = true
+	add_child_autofree(driver)
+	var view: SkillWindow = SkillWindow.new()
+	view.swallow_input = false
+	view.driver = driver
+	add_child_autofree(view)
+	view.open()
+	assert_true(view.is_open())
+	assert_true(driver.is_paused_by(&"skills"))
+	view.close()
+	assert_false(driver.is_paused_by(&"skills"))
+	var select: CharacterSelectView = CharacterSelectView.new()
+	add_child_autofree(select)
+	select.visible = true
+	view.character_select = select
+	view.open()
+	assert_false(view.is_open(), "character select stays in front")
+	assert_false(driver.is_paused_by(&"skills"))
+
+
+func test_the_skills_button_and_k_open_and_pause() -> void:
+	var driver: SimDriver = SimDriver.new()
+	driver.setup = &"training"
+	driver.paused = true
+	add_child_autofree(driver)
+	var view: SkillWindow = SkillWindow.new()
+	view.swallow_input = false
+	view.driver = driver
+	add_child_autofree(view)
+	var menu: PauseMenu = PauseMenu.new()
+	menu.driver = driver
+	menu.skill_window = view
+	add_child_autofree(menu)
+	await get_tree().process_frame
+	menu.open()
+	menu.open_skill_window()
+	assert_false(menu.is_open())
+	assert_true(view.is_open())
+	assert_true(driver.is_paused_by(&"skills"))
+	view.close()
+	assert_false(driver.is_paused_by(&"skills"))
+	var key: InputEventKey = InputEventKey.new()
+	key.physical_keycode = KEY_K
+	key.pressed = true
+	view._unhandled_input(key)
+	assert_true(view.is_open(), "K opens the window")
+	assert_true(driver.is_paused_by(&"skills"))
