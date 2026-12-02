@@ -129,22 +129,54 @@ func _move(delta: int) -> void:
 
 
 func _assign() -> void:
+	if _recording_blocks_edits():
+		return
 	var id: StringName = SkillBook.ORDER[_skill_index]
 	if not SkillBook.is_unlocked(_level, id):
 		_error.text = "Unlocks at level %d." % SkillBook.unlock_level(id)
 		_refresh()
 		return
-	# Move the skill if it already sits in another slot.
+	if _slots[_slot_index] == id:
+		_error.text = ""
+		_refresh()
+		return
 	for i: int in SkillBook.SLOT_COUNT:
-		if _slots[i] == id:
-			_slots[i] = &""
+		if i != _slot_index and _slots[i] == id:
+			_error.text = "Already assigned to another key."
+			_refresh()
+			return
+	if _slot_cooling(_slot_index):
+		_error.text = "That key is still cooling down."
+		_refresh()
+		return
 	_slots[_slot_index] = id
 	_commit()
 
 
 func _clear_slot() -> void:
+	if _recording_blocks_edits():
+		return
+	if _slot_cooling(_slot_index):
+		_error.text = "That key is still cooling down."
+		_refresh()
+		return
 	_slots[_slot_index] = &""
 	_commit()
+
+
+func _recording_blocks_edits() -> bool:
+	if ReplayRecorder.is_active():
+		_error.text = "Can't change skills while recording."
+		_refresh()
+		return true
+	return false
+
+
+## Remaining cooldown ticks on a slot, or 0 when no live fighter is wired.
+func _slot_cooling(slot: int) -> bool:
+	if driver == null or driver.world == null or driver.world.fighters.is_empty():
+		return false
+	return driver.world.fighters[0].skill_cooldown(slot) > 0
 
 
 func _commit() -> void:
@@ -176,6 +208,11 @@ func _load_from_save() -> void:
 			_path = path
 			_level = save.level
 			_slots = SkillBook.effective(save.skill_slots, save.level)
+	if ReplayRecorder.is_active():
+		# Opening must not change the live loadout a recording is using.
+		if SimSetup.skill_loadout.size() == SkillBook.SLOT_COUNT:
+			_slots = SimSetup.skill_loadout.duplicate()
+		return
 	SimSetup.set_skill_loadout(_slots)
 
 

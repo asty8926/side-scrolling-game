@@ -245,6 +245,20 @@ func _set_chrome_visible(on: bool) -> void:
 	for child: Node in parent_node.get_children():
 		if child == self or not (child is CanvasLayer):
 			continue
+		# Modal overlays have their own open/close. Hiding them with the
+		# HUD is fine; forcing them visible would skip SkillWindow.open().
+		if child is SkillWindow:
+			if not on:
+				(child as SkillWindow).close()
+			continue
+		if child is PauseMenu:
+			if not on:
+				(child as PauseMenu).close()
+			continue
+		if child is ClassWindow:
+			if not on:
+				(child as ClassWindow).close()
+			continue
 		(child as CanvasLayer).visible = on
 
 
