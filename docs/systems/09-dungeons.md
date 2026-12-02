@@ -223,7 +223,7 @@ Monsters are added in list order, so fighter ids (and replays) stay stable.
 - a monster outside the room;
 - a monster at or right of the door.
 
-Each dungeon is a `DungeonData` file under `data/dungeons/` (Forest Road is first). The town gate opens a select list of those files. Stage order lives on the dungeon; `SimSetup.next_stage` follows it. To make a room, copy a `.tres` file and edit it in the Godot inspector.
+Each dungeon is a `DungeonData` file under `data/dungeons/` (Forest Road, recommended level 1, then Pine Hollow, recommended level 3 [ours]). The town gate opens a select list of those files. Pine Hollow reuses the same monsters; its last stage is a Phoru Chief fight, with no door. Stage order lives on the dungeon; `SimSetup.next_stage` follows it. To make a room, copy a `.tres` file and edit it in the Godot inspector.
 
 ## Room editor, first version (built)
 
