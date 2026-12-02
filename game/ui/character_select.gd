@@ -255,6 +255,10 @@ func _set_chrome_visible(on: bool) -> void:
 			if not on:
 				(child as PauseMenu).close()
 			continue
+		if child is ClassWindow:
+			if not on:
+				(child as ClassWindow).close()
+			continue
 		(child as CanvasLayer).visible = on
 
 

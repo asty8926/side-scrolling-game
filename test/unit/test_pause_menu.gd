@@ -173,3 +173,22 @@ func test_a_fighter_view_never_steps_back_when_the_menu_closes_between_ticks() -
 	view._process(0.0)
 	assert_eq(view.position, held, "same picture until a new tick")
 	assert_eq(held, view._current, "the picture is the last tick")
+
+
+
+func test_class_opens_the_class_window() -> void:
+	var parts: Array[Node] = _menu()
+	var menu: PauseMenu = parts[2] as PauseMenu
+	var window: ClassWindow = ClassWindow.new()
+	window.swallow_input = false
+	window.auto_offer = false
+	add_child_autofree(window)
+	menu.class_window = window
+	await get_tree().process_frame
+	menu.open()
+	var button: Button = menu.find_child("ClassButton", true, false) as Button
+	assert_not_null(button)
+	assert_eq(button.text, "Class")
+	menu.open_class_window()
+	assert_false(menu.is_open())
+	assert_true(window.is_open())

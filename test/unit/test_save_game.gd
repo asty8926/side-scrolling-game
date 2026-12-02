@@ -320,3 +320,29 @@ func test_skill_slots_are_saved_and_loaded() -> void:
 	var loaded: SaveGame = SaveGame.load_from(PATH)
 	assert_eq(loaded.skill_slots, SkillBook.effective(save.skill_slots, 10))
 	assert_false(loaded.repaired)
+
+
+
+func test_a_first_job_is_saved_and_loaded() -> void:
+	var save: SaveGame = SaveGame.new()
+	save.character_name = "Asty"
+	save.level = 16
+	save.class_id = ClassBook.COMBAT_RANGER
+	assert_eq(save.save_to(PATH), OK)
+	var loaded: SaveGame = SaveGame.load_from(PATH)
+	assert_eq(loaded.class_id, ClassBook.COMBAT_RANGER)
+	assert_eq(SaveGame.class_label(loaded.class_id), "Combat Ranger")
+	assert_false(loaded.repaired)
+
+
+func test_an_unknown_class_is_repaired_to_ranger() -> void:
+	var config: ConfigFile = ConfigFile.new()
+	config.set_value("save", "version", SaveGame.VERSION)
+	config.set_value("character", "name", "Asty")
+	config.set_value("character", "class_id", "night_watcher")
+	config.set_value("character", "level", 16)
+	config.save(PATH)
+	var loaded: SaveGame = SaveGame.load_from(PATH)
+	assert_eq(loaded.class_id, SaveGame.CLASS_RANGER)
+	assert_true(loaded.repaired)
+	assert_false(loaded.rejected)

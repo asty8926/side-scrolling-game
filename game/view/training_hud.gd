@@ -295,10 +295,13 @@ func _refresh_exp() -> void:
 		return
 	var save: SaveGame = SaveGame.current()
 	var need: int = Progression.exp_to_next(save.level)
+	var job: String = ""
+	if ClassBook.is_first_job(save.class_id):
+		job = "%s    " % ClassBook.label(save.class_id)
 	if need <= 0:
-		_exp_label.text = "Lv. %d    MAX" % save.level
+		_exp_label.text = "%sLv. %d    MAX" % [job, save.level]
 	else:
-		_exp_label.text = "Lv. %d    EXP  %d / %d" % [save.level, save.exp, need]
+		_exp_label.text = "%sLv. %d    EXP  %d / %d" % [job, save.level, save.exp, need]
 
 
 func _refresh_enemy(world: SimWorld, player: SimFighter) -> void:
