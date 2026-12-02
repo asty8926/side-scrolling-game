@@ -4,9 +4,16 @@ extends PanelContainer
 ## counter, ↑/↓ to choose, Interact/Z to buy, the last row (or X) leaves.
 ## Every purchase is written to the save at once.
 
-var save_path: String = SaveGame.default_path
+## Emitted when a visible shop closes (including an automatic slot-change close).
+signal closed
+
+## Empty: use SaveGame.default_path at open/buy time (so a character
+## switch in town charges the new slot). Tests set a scratch path.
+var save_path: String = ""
 var shop: ShopData = null
 var save: SaveGame = null
+## Path the open shop loaded; if the active slot changes, the shop closes.
+var _loaded_path: String = ""
 var _selected: int = 0
 var _title: Label
 var _wallet: Label
@@ -37,6 +44,11 @@ func _init() -> void:
 	hint.text = "%s / %s  -  choose     %s / Z  -  buy     X  -  leave" % [KeyLabel.for_action(&"up"), KeyLabel.for_action(&"down"), KeyLabel.for_action(&"interact")]
 
 
+
+func _active_path() -> String:
+	return save_path if save_path != "" else SaveGame.default_path
+
+
 func is_open() -> bool:
 	return visible
 
@@ -48,15 +60,20 @@ func selected() -> int:
 
 func open(stock: ShopData) -> void:
 	shop = stock
-	save = SaveGame.load_from(save_path)
+	_loaded_path = _active_path()
+	save = SaveGame.load_from(_loaded_path)
 	_selected = 0
 	visible = true
 	_refresh()
 
 
 func close() -> void:
+	var was_open: bool = visible
 	visible = false
 	shop = null
+	_loaded_path = ""
+	if was_open:
+		closed.emit()
 
 
 ## Moves the highlight by `step`, wrapping over the items and "Leave".
@@ -72,6 +89,9 @@ func move(step: int) -> void:
 func confirm() -> bool:
 	if not visible:
 		return false
+	if _active_path() != _loaded_path:
+		close()
+		return false
 	if _selected >= shop.items.size():
 		close()
 		return false
@@ -81,12 +101,12 @@ func confirm() -> bool:
 	if not save.buy(item):
 		_info.text = "Not enough ED for %s." % item.display_name
 		return false
-	var error: Error = save.save_to(save_path)
+	var error: Error = save.save_to(_active_path())
 	if error != OK:
 		# Not saved, not bought: undo it so the window matches the save.
 		save.ed = ed_before
 		save.items = items_before
-		push_warning("ShopView: cannot write %s (error %d)" % [save_path, error])
+		push_warning("ShopView: cannot write %s (error %d)" % [_active_path(), error])
 		_refresh()
 		_info.text = "Could not save - %s was not bought." % item.display_name
 		return false
@@ -119,3 +139,8 @@ static func _label(parent: Control, id: String, font_size: int, color: Color) ->
 	label.add_theme_color_override("font_color", color)
 	parent.add_child(label)
 	return label
+
+
+func _process(_delta: float) -> void:
+	if visible and _loaded_path != "" and _active_path() != _loaded_path:
+		close()

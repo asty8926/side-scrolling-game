@@ -205,7 +205,7 @@ Overall: the average letter, rounded toward the worse one, and never more than 2
 
 Evidence: `docs/evidence/dungeon-results.png`.
 
-**Saved progress (built).** Each results screen writes `user://save.cfg` through `SaveGame`: the number of clears, the best overall rank and the fastest clear time. It then shows them under the rank as "Best  A  4:05   (clears: 3)", or "NEW BEST!" in gold when this run beat the rank or the time. This is the first piece of the M3 save file. It is view-side only, never read by the sim, and validated like `settings.cfg`: a missing, invalid or unknown-version file starts fresh with a warning. Tests point `SaveGame.default_path` at a scratch file.
+**Saved progress (built).** Each results screen writes the active character slot (see [14-characters.md](14-characters.md)) through `SaveGame`: the number of clears, the best overall rank and the fastest clear time, plus ED. It then shows them under the rank as "Best  A  4:05   (clears: 3)", or "NEW BEST!" in gold when this run beat the rank or the time. It is view-side only, never read by the sim, and validated like `settings.cfg`: a missing, invalid or unknown-version file starts fresh with a warning. Tests point `SaveGame.default_path` at a scratch file.
 
 ## Dungeon room format (built)
 

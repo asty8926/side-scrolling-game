@@ -6,10 +6,12 @@ const PATH: String = "user://test_save_game.cfg"
 
 
 func after_each() -> void:
+	SaveGame.default_path = SaveGame.PATH
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH + ".tmp"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH + ".new"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH + ".bak"))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH + ".b"))
 	for n: int in range(2, 10):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path("%s.bak.%d" % [PATH, n]))
 
@@ -186,7 +188,8 @@ func test_a_save_with_bad_fields_is_backed_up_before_it_is_replaced() -> void:
 	config.set_value("dungeon", "clears", "lots")
 	config.save(PATH)
 	var save: SaveGame = SaveGame.load_from(PATH)
-	assert_true(save.rejected)
+	assert_true(save.repaired, "the bad field was reset")
+	assert_false(save.rejected, "the file was still readable")
 	save.record_clear(1, 300 * 60)
 	assert_eq(save.save_to(PATH), OK)
 	var kept: ConfigFile = ConfigFile.new()
@@ -194,6 +197,7 @@ func test_a_save_with_bad_fields_is_backed_up_before_it_is_replaced() -> void:
 	var clears: String = kept.get_value("dungeon", "clears", "")
 	assert_eq(clears, "lots")
 	assert_false(SaveGame.load_from(PATH).rejected)
+	assert_false(SaveGame.load_from(PATH).repaired)
 
 
 func test_the_results_screen_says_when_the_clear_and_ed_were_not_saved() -> void:
@@ -211,8 +215,10 @@ func test_a_bad_wallet_value_marks_the_save_for_backup() -> void:
 	config.set_value("save", "version", SaveGame.VERSION)
 	config.set_value("wallet", "ed", "rich")
 	config.save(PATH)
-	assert_true(SaveGame.load_from(PATH).rejected)
-	assert_false(SaveGame.is_current_save(PATH))
+	var loaded: SaveGame = SaveGame.load_from(PATH)
+	assert_true(loaded.repaired)
+	assert_false(loaded.rejected)
+	assert_false(SaveGame.is_current_save(PATH), "a repaired file is backed up before it is replaced")
 
 
 func test_a_purchase_that_cannot_be_saved_is_not_bought() -> void:
@@ -264,3 +270,38 @@ func test_a_failed_replace_with_no_primary_left_is_still_saved() -> void:
 	assert_true(FileAccess.file_exists(PATH + ".tmp"), "the verified save stays readable")
 	assert_false(FileAccess.file_exists(PATH + ".new"))
 	assert_eq(SaveGame.load_from(PATH).clears, 1, "load_from reads the kept .tmp")
+
+
+func test_the_shop_follows_the_active_character_path() -> void:
+	var first: SaveGame = SaveGame.new()
+	first.ed = 100
+	assert_eq(first.save_to(PATH), OK)
+	var second: SaveGame = SaveGame.new()
+	second.ed = 999
+	assert_eq(second.save_to(PATH + ".b"), OK)
+	SaveGame.default_path = PATH + ".b"
+	var shop: ShopView = ShopView.new()
+	add_child_autofree(shop)
+	shop.open(ShopData.for_id(&"pell"))
+	assert_eq(shop.save.ed, 999, "the shop reads the selected character, not a snapped path")
+
+
+func test_a_shop_does_not_write_after_a_character_switch() -> void:
+	var first: SaveGame = SaveGame.new()
+	first.ed = 500
+	assert_eq(first.save_to(PATH), OK)
+	var second: SaveGame = SaveGame.new()
+	second.character_name = "Mira"
+	second.ed = 20
+	assert_eq(second.save_to(PATH + ".b"), OK)
+	SaveGame.default_path = PATH
+	var shop: ShopView = ShopView.new()
+	add_child_autofree(shop)
+	shop.open(ShopData.for_id(&"pell"))
+	assert_eq(shop.save.ed, 500)
+	SaveGame.default_path = PATH + ".b"
+	assert_false(shop.confirm(), "the shop must not buy after the slot changes")
+	assert_false(shop.is_open())
+	assert_eq(SaveGame.load_from(PATH).ed, 500)
+	assert_eq(SaveGame.load_from(PATH + ".b").ed, 20)
+	assert_eq(SaveGame.load_from(PATH + ".b").character_name, "Mira")
