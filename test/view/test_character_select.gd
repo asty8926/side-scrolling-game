@@ -80,7 +80,7 @@ func test_an_empty_list_opens_create_and_play_saves_the_slot() -> void:
 func test_a_playable_slot_is_selected_with_z() -> void:
 	SaveSlots.ensure_dir()
 	var save: SaveGame = SaveGame.new()
-	save.character_name = "Lena"
+	save.character_name = "Asty"
 	save.last_setup = &"town"
 	assert_eq(save.save_to(SaveSlots.path_for(1)), OK)
 	var view: CharacterSelectView = _view()
@@ -121,7 +121,7 @@ func test_an_invalid_name_is_rejected() -> void:
 func test_playing_a_slot_in_the_same_room_replaces_gear_bonuses() -> void:
 	SaveSlots.ensure_dir()
 	var save: SaveGame = SaveGame.new()
-	save.character_name = "Lena"
+	save.character_name = "Asty"
 	save.last_setup = &"town"
 	save.equipped_weapon = GearBook.PINE_BOW
 	assert_eq(save.save_to(SaveSlots.path_for(0)), OK)

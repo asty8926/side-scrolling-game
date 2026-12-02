@@ -173,6 +173,8 @@ func _unequip() -> void:
 
 func _commit() -> void:
 	GearBook.apply_save(_save)
+	if driver != null:
+		SimSetup.apply_gear_bonus(driver.world)
 	if _path != "":
 		var error: Error = _save.save_to(_path)
 		if error != OK:

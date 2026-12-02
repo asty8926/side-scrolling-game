@@ -121,3 +121,26 @@ func test_opening_the_inventory_releases_pause_menu_focus() -> void:
 	assert_false(resume.has_focus(), "Enter must not activate Resume under the inventory")
 	view.close()
 	assert_true(resume.has_focus(), "focus returns to Resume when pause stays open")
+
+
+func test_equipping_applies_the_bonus_to_the_live_world() -> void:
+	_make_save()
+	var driver: SimDriver = SimDriver.new()
+	driver.reload_on_change = false
+	driver.paused = true
+	driver.setup = &"training"
+	add_child_autofree(driver)
+	await get_tree().process_frame
+	var original: CharacterData = load("res://data/characters/ranger.tres") as CharacterData
+	assert_eq(driver.world.characters[0].attack, original.attack)
+	var view: InventoryWindow = InventoryWindow.new()
+	view.swallow_input = false
+	view.driver = driver
+	add_child_autofree(view)
+	view.open()
+	# Bag is sorted by id: forest_vest, pine_bow.
+	_press(view, &"down")
+	_press(view, &"attack_z")
+	assert_eq(view._save.equipped_weapon, GearBook.PINE_BOW)
+	assert_eq(SimSetup.bonus_attack, 12)
+	assert_eq(driver.world.characters[0].attack, original.attack + 12)

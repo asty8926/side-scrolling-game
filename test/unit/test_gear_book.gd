@@ -159,3 +159,27 @@ func test_playback_uses_the_recorded_gear_bonus_not_the_process_loadout() -> voi
 	assert_eq(bare_result.world.characters[0].attack, original.attack)
 	assert_eq(SimSetup.bonus_attack, 12, "the caller's process bonus is restored")
 	SimSetup.reset_gear_bonus()
+
+
+func test_recording_stores_the_worlds_applied_gear_bonus_not_a_pending_loadout() -> void:
+	var driver: SimDriver = SimDriver.new()
+	driver.reload_on_change = false
+	driver.paused = true
+	driver.setup = &"training"
+	var recorder: ReplayRecorder = ReplayRecorder.new()
+	driver.add_child(recorder)
+	add_child_autofree(driver)
+	await get_tree().process_frame
+	SimSetup.set_gear_bonus(12, 800)
+	assert_eq(SimSetup.applied_gear_bonus(driver.world), Vector2i.ZERO)
+	recorder.start()
+	assert_eq(recorder._replay.bonus_attack, 0)
+	assert_eq(recorder._replay.bonus_max_hp, 0)
+	SimSetup.apply_gear_bonus(driver.world)
+	assert_eq(SimSetup.applied_gear_bonus(driver.world), Vector2i(12, 800))
+	recorder.abort()
+	recorder.start()
+	assert_eq(recorder._replay.bonus_attack, 12)
+	assert_eq(recorder._replay.bonus_max_hp, 800)
+	recorder.abort()
+	SimSetup.reset_gear_bonus()

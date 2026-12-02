@@ -57,6 +57,19 @@ static func reset_gear_bonus() -> void:
 	bonus_max_hp = 0
 
 
+## Attack and max HP already added to the ranger in `world` (0 if none).
+static func applied_gear_bonus(world: SimWorld) -> Vector2i:
+	if world == null:
+		return Vector2i.ZERO
+	var base: CharacterData = load(RANGER) as CharacterData
+	if base == null:
+		return Vector2i.ZERO
+	for data: CharacterData in world.characters:
+		if data.id == &"ranger":
+			return Vector2i(data.attack - base.attack, data.max_hp - base.max_hp)
+	return Vector2i.ZERO
+
+
 static func apply_gear_bonus(world: SimWorld) -> void:
 	if world == null:
 		return
