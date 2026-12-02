@@ -1,0 +1,57 @@
+[gd_resource type="Resource" script_class="MoveSet" load_steps=9 format=3 uid="uid://bl8e6qoh0uak7"]
+
+[ext_resource type="Script" uid="uid://du5h0ty03rudi" path="res://game/sim/move_data.gd" id="1_move"]
+[ext_resource type="Script" uid="uid://cnyj8ycuh8wsn" path="res://game/sim/hitbox_data.gd" id="2_hit"]
+[ext_resource type="Script" uid="uid://cw2xu5p1cr50c" path="res://game/sim/move_set.gd" id="3_set"]
+
+[sub_resource type="Resource" id="hit_slash"]
+script = ExtResource("2_hit")
+offset_x = 550
+offset_y = 200
+width = 900
+height = 800
+from_tick = 28
+to_tick = 35
+
+[sub_resource type="Resource" id="move_slash"]
+script = ExtResource("1_move")
+id = &"tree_knight_slash"
+button = 0
+start = 1
+startup = 28
+active = 8
+recovery = 32
+hitboxes = Array[ExtResource("2_hit")]([SubResource("hit_slash")])
+damage_percent = 110
+hitstun_ticks = 26
+kd = 22
+pushback = 200
+
+[sub_resource type="Resource" id="hit_leap"]
+script = ExtResource("2_hit")
+offset_x = 400
+offset_y = 100
+width = 850
+height = 1100
+from_tick = 18
+to_tick = 33
+
+[sub_resource type="Resource" id="move_leap"]
+script = ExtResource("1_move")
+id = &"tree_knight_leap"
+button = 1
+start = 1
+startup = 18
+active = 16
+recovery = 28
+hitboxes = Array[ExtResource("2_hit")]([SubResource("hit_leap")])
+damage_percent = 90
+hitstun_ticks = 24
+kd = 0
+hit_type = 1
+pushback = 350
+root_motion = PackedInt32Array(0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90)
+
+[resource]
+script = ExtResource("3_set")
+moves = Array[ExtResource("1_move")]([SubResource("move_slash"), SubResource("move_leap")])

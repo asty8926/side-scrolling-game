@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="RoomLayout" load_steps=17 format=3 uid="uid://djdyw3pdvhvgh"]
+[gd_resource type="Resource" script_class="RoomLayout" load_steps=19 format=3 uid="uid://djdyw3pdvhvgh"]
 
 [ext_resource type="Script" uid="uid://xfw6qighy7hi" path="res://game/sim/room_layout.gd" id="1_room"]
 [ext_resource type="Script" uid="uid://b3ditnhlsoiya" path="res://game/sim/room_platform.gd" id="2_platform"]
@@ -6,6 +6,8 @@
 [ext_resource type="Resource" uid="uid://btnmt1pbxyysh" path="res://data/characters/phoru.tres" id="m_phoru"]
 [ext_resource type="Resource" uid="uid://b40g88ymmopml" path="res://data/characters/thief_phoru.tres" id="m_thief_phoru"]
 [ext_resource type="Resource" uid="uid://deodrqysj33q3" path="res://data/characters/slinger_phoru.tres" id="m_slinger_phoru"]
+[ext_resource type="Resource" uid="uid://cl6atpfnnr3tb" path="res://data/characters/tree_knight.tres" id="m_tree_knight"]
+[ext_resource type="Resource" uid="uid://dd7iw1msqp8b7" path="res://data/characters/apple_mong.tres" id="m_apple_mong"]
 [ext_resource type="Script" uid="uid://cbi3v2ex3rp2a" path="res://game/sim/monster_spawn.gd" id="m_spawn"]
 
 [sub_resource type="Resource" id="Platform_a"]
@@ -28,7 +30,7 @@ width = 3000
 
 [sub_resource type="Resource" id="Monster_0"]
 script = ExtResource("m_spawn")
-character = ExtResource("m_phoru")
+character = ExtResource("m_tree_knight")
 x = 2800
 
 [sub_resource type="Resource" id="Monster_1"]
@@ -38,12 +40,12 @@ x = 7200
 
 [sub_resource type="Resource" id="Monster_2"]
 script = ExtResource("m_spawn")
-character = ExtResource("m_slinger_phoru")
+character = ExtResource("m_apple_mong")
 x = 14500
 
 [sub_resource type="Resource" id="Monster_3"]
 script = ExtResource("m_spawn")
-character = ExtResource("m_phoru")
+character = ExtResource("m_tree_knight")
 x = 16800
 
 [sub_resource type="Resource" id="Monster_4"]
@@ -53,7 +55,7 @@ x = 24000
 
 [sub_resource type="Resource" id="Monster_5"]
 script = ExtResource("m_spawn")
-character = ExtResource("m_slinger_phoru")
+character = ExtResource("m_apple_mong")
 x = 26800
 
 [resource]

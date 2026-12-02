@@ -1,9 +1,11 @@
-[gd_resource type="Resource" script_class="RoomLayout" load_steps=11 format=3 uid="uid://cb7yja6103dqk"]
+[gd_resource type="Resource" script_class="RoomLayout" load_steps=13 format=3 uid="uid://cb7yja6103dqk"]
 
 [ext_resource type="Script" uid="uid://xfw6qighy7hi" path="res://game/sim/room_layout.gd" id="1_room"]
 [ext_resource type="Script" uid="uid://b3ditnhlsoiya" path="res://game/sim/room_platform.gd" id="2_platform"]
 [ext_resource type="Resource" uid="uid://bh2f66fxwvgt5" path="res://data/characters/phoru_chief.tres" id="m_phoru_chief"]
 [ext_resource type="Resource" uid="uid://deodrqysj33q3" path="res://data/characters/slinger_phoru.tres" id="m_slinger_phoru"]
+[ext_resource type="Resource" uid="uid://cl6atpfnnr3tb" path="res://data/characters/tree_knight.tres" id="m_tree_knight"]
+[ext_resource type="Resource" uid="uid://dd7iw1msqp8b7" path="res://data/characters/apple_mong.tres" id="m_apple_mong"]
 [ext_resource type="Script" uid="uid://cbi3v2ex3rp2a" path="res://game/sim/monster_spawn.gd" id="m_spawn"]
 
 [sub_resource type="Resource" id="Platform_a"]
@@ -25,12 +27,12 @@ x = 10000
 
 [sub_resource type="Resource" id="Monster_1"]
 script = ExtResource("m_spawn")
-character = ExtResource("m_slinger_phoru")
+character = ExtResource("m_apple_mong")
 x = 3500
 
 [sub_resource type="Resource" id="Monster_2"]
 script = ExtResource("m_spawn")
-character = ExtResource("m_slinger_phoru")
+character = ExtResource("m_tree_knight")
 x = 15500
 
 [resource]

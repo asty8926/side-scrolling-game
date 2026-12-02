@@ -23,6 +23,8 @@ func test_the_exp_curve_and_kill_values() -> void:
 	assert_eq(Progression.exp_to_next(2), 160)
 	assert_eq(Progression.exp_to_next(99), 0)
 	assert_eq(Progression.kill_exp(&"phoru"), 10)
+	assert_eq(Progression.kill_exp(&"tree_knight"), 18)
+	assert_eq(Progression.kill_exp(&"apple_mong"), 15)
 	assert_eq(Progression.kill_exp(&"phoru_chief"), 40)
 	assert_eq(Progression.kill_exp(&"phoru_king"), 80)
 	assert_eq(Progression.kill_exp(&"dummy"), 0)

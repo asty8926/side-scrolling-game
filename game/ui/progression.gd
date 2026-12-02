@@ -23,6 +23,10 @@ static func kill_exp(id: StringName) -> int:
 			return 14
 		&"slinger_phoru":
 			return 16
+		&"tree_knight":
+			return 18
+		&"apple_mong":
+			return 15
 		&"phoru_chief":
 			return 40
 		&"phoru_king":

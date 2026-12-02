@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="CharacterData" load_steps=8 format=3 uid="uid://dd7iw1msqp8b7"]
+
+[ext_resource type="Script" uid="uid://ds2k12w7pdeit" path="res://game/sim/character_data.gd" id="1_char"]
+[ext_resource type="Script" uid="uid://ddag74xu1hrpo" path="res://game/sim/hurtbox_data.gd" id="2_hurt"]
+[ext_resource type="Resource" uid="uid://crbwobpqg46o3" path="res://data/characters/apple_mong_moves.tres" id="3_moves"]
+[ext_resource type="Script" uid="uid://d1gkp8xcyjdr6" path="res://game/sim/pickup_data.gd" id="pickup_script"]
+[ext_resource type="Resource" uid="uid://disvifm42kmca" path="res://data/pickups/egg.tres" id="drop_egg"]
+[ext_resource type="Resource" uid="uid://bujdgho27jqvg" path="res://data/pickups/pear.tres" id="drop_pear"]
+
+[sub_resource type="Resource" id="hurtbox"]
+script = ExtResource("2_hurt")
+width = 550
+height = 800
+
+[resource]
+script = ExtResource("1_char")
+id = &"apple_mong"
+max_hp = 2800
+attack = 240
+hurtbox = SubResource("hurtbox")
+respawn_ticks = 300
+ai = 1
+walk_speed = 28
+ai_aggro_range = 9000
+ai_attack_range = 5500
+ai_stop_range = 4200
+ai_cooldown_ticks = 140
+ai_attack_move = &"apple_mong_throw"
+moveset = ExtResource("3_moves")
+drops = Array[ExtResource("pickup_script")]([ExtResource("drop_egg"), ExtResource("drop_pear")])
+drop_chance_pct = 35
