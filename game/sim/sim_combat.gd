@@ -866,9 +866,14 @@ static func apply_hits(world: SimWorld) -> void:
 ## overlap (fighters in id order) or vanish at a wall / end of lifetime. A
 ## piercing arrow flies on after a hit, `pierce` times; a multi-hit one
 ## re-hits everything it overlaps every `rehit_ticks`.
-static func step_projectiles(world: SimWorld) -> void:
+## Advances projectiles. When `owners` is not empty, only those owners' shots
+## move, age, and hit; everyone else's stay frozen in place (skill blackout).
+static func step_projectiles(world: SimWorld, owners: Array[int] = []) -> void:
 	var alive: Array[SimProjectile] = []
 	for projectile: SimProjectile in world.projectiles:
+		if not owners.is_empty() and owners.find(projectile.owner) < 0:
+			alive.append(projectile)
+			continue
 		var shot: ProjectileData = projectile_data(world, projectile)
 		var from_x: int = projectile.x
 		projectile.x += projectile.dir * shot.speed
@@ -1437,6 +1442,14 @@ static func _hit_event_from(world: SimWorld, casters: Array[SimFighter]) -> bool
 	return false
 
 
+
+static func _fighter(world: SimWorld, id: int) -> SimFighter:
+	for f: SimFighter in world.fighters:
+		if f.id == id:
+			return f
+	return null
+
+
 static func _move_by_id(world: SimWorld, f: SimFighter, move_id: StringName) -> MoveData:
 	if f == null or f.character >= world.characters.size():
 		return null
@@ -1447,21 +1460,18 @@ static func _move_by_id(world: SimWorld, f: SimFighter, move_id: StringName) -> 
 	return moveset.moves[i] if i >= 0 else null
 
 
-## After a projectile hit ends the blackout, keep only the move's own hit-stop
-## on anyone the caster just hit (and on the caster). Everyone else is released.
+## After a hit ends the blackout, keep the move's own hit-stop from every
+## hit that landed this tick (casters and stoics). Clear only leftover
+## blackout hit-stop on everyone else.
 static func _apply_impact_hitstop(world: SimWorld, casters: Array[SimFighter]) -> void:
 	var impact: Dictionary[int, int] = {}
 	for event: SimEvent in world.events:
 		if event.type != &"hit":
 			continue
-		var caster: SimFighter = null
-		for f: SimFighter in casters:
-			if f.id == event.actor:
-				caster = f
-				break
-		if caster == null:
+		var actor: SimFighter = _fighter(world, event.actor)
+		if actor == null:
 			continue
-		var move: MoveData = _move_by_id(world, caster, event.move_id)
+		var move: MoveData = _move_by_id(world, actor, event.move_id)
 		if move == null:
 			continue
 		impact[event.target] = move.hitstop_ticks
@@ -1494,7 +1504,12 @@ static func finish_blackout(world: SimWorld, casters: Array[SimFighter], stoics:
 		_clear_blackout(world, casters)
 		_end_world_blackout(world)
 	apply_hits(world)
-	step_projectiles(world)
+	var owners: Array[int] = []
+	for caster: SimFighter in casters:
+		owners.append(caster.id)
+	for stoic: SimFighter in stoics:
+		owners.append(stoic.id)
+	step_projectiles(world, owners)
 	if _hit_event_from(world, casters):
 		_end_world_blackout(world)
 		_apply_impact_hitstop(world, casters)

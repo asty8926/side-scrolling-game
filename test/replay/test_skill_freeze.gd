@@ -159,7 +159,6 @@ func test_a_well_timed_cast_dodges_an_incoming_hit_from_the_keyboard() -> void:
 	for _i: int in 40:
 		driver.step_once()
 	assert_eq(ranger.hp, start_hp, "the well-timed cast dodged the scratch")
-	assert_eq(ranger.is_invulnerable() or ranger.hp == start_hp, true)
 
 
 func test_a_well_timed_awakening_dodges_an_incoming_hit_from_the_keyboard() -> void:
@@ -287,4 +286,71 @@ func test_a_blackout_cannot_carry_the_caster_through_a_closed_barrier() -> void:
 	for _i: int in 24:
 		_step(world)
 	assert_gte(ranger.x, bx + world.movement.half_width, "the backflip stops at the barrier")
+
+func test_the_caster_stays_invulnerable_on_the_last_freeze_tick() -> void:
+	var world: SimWorld = SimSetup.create(&"test_room", 1)
+	var ranger: SimFighter = world.fighters[0]
+	ranger.mp = 200 * SimFighter.MP_UNIT
+	var start_hp: int = ranger.hp
+	# Keep the King behind the ranger so Rail Stinger cannot hit and end the
+	# freeze early while we wait for the last tick.
+	var king: SimFighter = SimSetup.add_monster_at(world, SimSetup.PHORU_KING, ranger.x - 8000)
+	_step(world, A)
+	assert_gt(world.skill_blackout_ticks, 1)
+	while world.skill_blackout_ticks > 1:
+		_step(world)
+	assert_eq(world.skill_blackout_ticks, 1)
+	# A stoic slam overlapping the caster on the last freeze tick must miss.
+	king.x = ranger.x + 400
+	king.facing = SimFighter.LEFT
+	king.hp = world.characters[king.character].max_hp
+	var slam: int = world.characters[king.character].moveset.index_of(&"phoru_king_slam")
+	assert_gte(slam, 0)
+	king.move = slam
+	king.move_tick = 36  # first active tick (startup 36)
+	king.hit_keys.clear()
+	assert_false(SimCombat.can_be_hit_in(world, ranger), "still protected on the last freeze tick")
+	_step(world)
+	assert_eq(ranger.hp, start_hp, "a stoic hit on the last freeze tick is dodged")
+
+
+func test_a_frozen_monster_projectile_stays_put() -> void:
+	var world: SimWorld = SimSetup.create(&"test_room", 1)
+	var ranger: SimFighter = world.fighters[0]
+	ranger.mp = 200 * SimFighter.MP_UNIT
+	var slinger: SimFighter = SimSetup.add_monster_at(world, SimSetup.SLINGER_PHORU, ranger.x + 2500)
+	slinger.facing = SimFighter.LEFT
+	var appeared: bool = false
+	for _i: int in 200:
+		_step(world)
+		if not world.projectiles.is_empty():
+			appeared = true
+			break
+	assert_true(appeared, "the slinger loosed a stone")
+	var shot: SimProjectile = world.projectiles[0]
+	var x: int = shot.x
+	var left: int = shot.ticks_left
+	ranger.mp = 200 * SimFighter.MP_UNIT
+	_step(world, A)
+	assert_gt(world.skill_blackout_ticks, 0)
+	assert_eq(_move_id(world, ranger), &"ranger_rail_stinger")
+	# The cast tick itself is live, so the stone may have moved once. Snapshot
+	# after that tick; later blackout ticks must leave it frozen.
+	var slinger_shot: SimProjectile = null
+	for projectile: SimProjectile in world.projectiles:
+		if projectile.owner == slinger.id:
+			slinger_shot = projectile
+			break
+	assert_not_null(slinger_shot)
+	x = slinger_shot.x
+	left = slinger_shot.ticks_left
+	_step(world)
+	slinger_shot = null
+	for projectile: SimProjectile in world.projectiles:
+		if projectile.owner == slinger.id:
+			slinger_shot = projectile
+			break
+	assert_not_null(slinger_shot)
+	assert_eq(slinger_shot.x, x, "a frozen shot does not move")
+	assert_eq(slinger_shot.ticks_left, left, "a frozen shot does not age")
 
