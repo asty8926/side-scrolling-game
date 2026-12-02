@@ -12,6 +12,8 @@ func after_each() -> void:
 	SaveGame.default_path = SaveGame.PATH
 	SaveGame.invalidate()
 	ProgressTracker.reset_run()
+	ProgressTracker.last_drop_roll = -1
+	SimSetup.reset_gear_bonus()
 
 
 func test_the_exp_curve_and_kill_values() -> void:

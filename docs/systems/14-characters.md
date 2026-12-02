@@ -24,10 +24,11 @@ Boot opens an Elsword-style character list, not a Continue / New Game title. You
 - Levels and EXP are stored on the slot. Killing a dungeon monster awards EXP (Phoru 10, Thief 14, Slinger 16, Chief 40, King 80) [ours]; a dungeon clear adds 100 EXP minus 15 per rank letter below the best [ours]. The curve to the next level is 80 + 40 × current level [ours]. Combat stats do not scale with level yet.
 - The player panel shows `Lv. N    EXP  a / b`. The results screen shows EXP gained (kills plus the clear bonus) and a level-up note.
 - The skill window (pause menu Skills, or K) assigns unlocked Special Actives to the four skill keys (A/S/D/C). Unlock levels [ours]: Rail Stinger and Assault Kick at 1, Perfect Storm at 5, Crescent Kick at 10. A new level-1 character starts with Rail Stinger and Assault Kick assigned and the last two slots empty. Locked skills cannot be assigned. The sim never reads the save; `SimSetup.skill_loadout` is applied when the character is selected.
+- The inventory (pause menu Inventory, or I) shows the bag and three equipment slots: weapon, armor, accessory. Equipment drops in dungeons [ours] (regular Phorus 20%, Chief 40%, King 60%). Equipped gear adds attack and max HP through `SimSetup.bonus_attack` / `bonus_max_hp` when the world is built, without mutating shared character data. Consumables still cannot be used.
 
 ## Files
 
-- `game/ui/save_game.gd`, `game/ui/save_slots.gd`, `game/ui/character_select.gd`, `game/ui/skill_book.gd`, `game/ui/skill_window.gd`
-- Tests: `test/unit/test_save_slots.gd`, `test/unit/test_skill_book.gd`, `test/unit/test_skill_loadout.gd`, `test/view/test_character_select.gd`, `test/view/test_skill_window.gd`
+- `game/ui/save_game.gd`, `game/ui/save_slots.gd`, `game/ui/character_select.gd`, `game/ui/skill_book.gd`, `game/ui/skill_window.gd`, `game/ui/gear_book.gd`, `game/ui/inventory_window.gd`
+- Tests: `test/unit/test_save_slots.gd`, `test/unit/test_skill_book.gd`, `test/unit/test_skill_loadout.gd`, `test/unit/test_gear_book.gd`, `test/view/test_character_select.gd`, `test/view/test_skill_window.gd`, `test/view/test_inventory_window.gd`
 
-Evidence: `docs/evidence/character-select.png`, `docs/evidence/skill-window.png`.
+Evidence: `docs/evidence/character-select.png`, `docs/evidence/skill-window.png`, `docs/evidence/inventory.png`.

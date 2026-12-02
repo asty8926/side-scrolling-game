@@ -20,6 +20,7 @@ func after_each() -> void:
 	CharacterSelectView.chosen_path = ""
 	SaveGame.default_path = SaveGame.PATH
 	SimSetup.reset_skill_loadout()
+	SimSetup.reset_gear_bonus()
 	# Do not leave move/attack actions stuck for later tests.
 	for action: StringName in [&"up", &"down", &"attack_z", &"attack_x", &"ui_accept", &"ui_cancel", &"ui_up", &"ui_down"]:
 		if InputMap.has_action(action):

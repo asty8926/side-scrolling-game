@@ -148,6 +148,7 @@ func _play(save: SaveGame) -> void:
 	SaveGame.invalidate()
 	chosen_path = path
 	SimSetup.set_skill_loadout(SkillBook.effective(save.skill_slots, save.level))
+	GearBook.apply_save(save)
 	var next: StringName = save.last_setup
 	if not SimSetup.has_setup(next):
 		next = &"town"
@@ -192,6 +193,7 @@ func _finish_delete() -> void:
 		chosen_path = ""
 		SaveGame.default_path = SaveGame.PATH
 		SimSetup.reset_skill_loadout()
+		SimSetup.reset_gear_bonus()
 	_mode = "list"
 	_refresh_slots()
 	_refresh()

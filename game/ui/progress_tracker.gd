@@ -21,6 +21,13 @@ static func reset_run() -> void:
 	run_start_level = 1
 	_run_setup = &""
 	_run_path = ""
+	last_drops = []
+
+
+## Tests set this to a fixed 0-99 so drops are deterministic; -1 rolls at random.
+static var last_drop_roll: int = -1
+static var last_drops: Array[StringName] = []
+var _drops: Array[StringName] = []
 
 
 func _ready() -> void:
@@ -50,6 +57,8 @@ func _on_ticked(_tick: int) -> void:
 	if driver.setup != _run_setup or path != _run_path:
 		_begin_run(path, driver.setup)
 	var gained: int = 0
+	_drops = []
+	last_drops = []
 	for event: SimEvent in driver.world.events:
 		if event.type != &"death":
 			continue
@@ -62,11 +71,22 @@ func _on_ticked(_tick: int) -> void:
 			continue
 		if fighter.character >= driver.world.characters.size():
 			continue
-		gained += Progression.kill_exp(driver.world.characters[fighter.character].id)
-	if gained <= 0:
+		var monster_id: StringName = driver.world.characters[fighter.character].id
+		gained += Progression.kill_exp(monster_id)
+		var roll: int = last_drop_roll if last_drop_roll >= 0 else randi() % 100
+		var drop_id: StringName = GearBook.roll_drop(monster_id, roll)
+		if drop_id != &"":
+			_drops.append(drop_id)
+	if gained <= 0 and _drops.is_empty():
 		return
 	var save: SaveGame = SaveGame.load_from(path)
-	Progression.grant(save, gained)
-	run_kill_exp += gained
+	if gained > 0:
+		Progression.grant(save, gained)
+		run_kill_exp += gained
+	for drop_id: StringName in _drops:
+		save.items[drop_id] = save.items.get(drop_id, 0) + 1
+		last_drops.append(drop_id)
 	if save.save_to(path) != OK:
 		push_warning("ProgressTracker: cannot write %s" % path)
+
+

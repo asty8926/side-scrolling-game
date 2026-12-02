@@ -40,6 +40,37 @@ static func set_skill_loadout(slots: Array[StringName]) -> void:
 static func reset_skill_loadout() -> void:
 	skill_loadout = []
 
+## Attack and max HP added to the ranger from equipped gear (0 = no bonus).
+static var bonus_attack: int = 0
+static var bonus_max_hp: int = 0
+
+
+static func set_gear_bonus(attack: int, max_hp: int) -> void:
+	bonus_attack = attack
+	bonus_max_hp = max_hp
+
+
+static func reset_gear_bonus() -> void:
+	bonus_attack = 0
+	bonus_max_hp = 0
+
+
+static func apply_gear_bonus(world: SimWorld) -> void:
+	if world == null or (bonus_attack == 0 and bonus_max_hp == 0):
+		return
+	for i: int in world.characters.size():
+		var data: CharacterData = world.characters[i]
+		if data.id != &"ranger":
+			continue
+		var copy: CharacterData = data.duplicate() as CharacterData
+		copy.attack += bonus_attack
+		copy.max_hp += bonus_max_hp
+		world.characters[i] = copy
+		for fighter: SimFighter in world.fighters:
+			if fighter.character == i:
+				fighter.hp = copy.max_hp
+		return
+
 
 const TEST_ROOM: String = "res://data/rooms/test_room.tres"
 ## The town (docs/systems/11): its room alone is the sim; NPCs and the gate are view data.
@@ -107,6 +138,7 @@ static func _test_room(world_seed: int, room_path: String = TEST_ROOM) -> SimWor
 		push_error("SimSetup: cannot add the ranger from %s" % RANGER)
 		return null
 	world.fighters[0].home_x = world.fighters[0].x  # respawn point
+	apply_gear_bonus(world)
 	return world
 
 
