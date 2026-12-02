@@ -24,7 +24,7 @@ var _runner: DialogueRunner = null
 var _shop: ShopView
 var _select: DungeonSelectView
 ## Where shop purchases are saved (tests point it at a scratch file).
-var save_path: String = SaveGame.default_path
+var save_path: String = ""
 var _choice: int = 0
 ## Dialogue flags set this session (set_flag actions); shared by every NPC.
 var flags: Dictionary[StringName, bool] = {}

@@ -159,6 +159,12 @@ static func load_from(path: String = PATH) -> SaveGame:
 
 ## Whether `path` is a readable save of this VERSION with every field valid
 ## (anything else is backed up before it is replaced).
+## True when `path` or its recoverable `.tmp` sibling exists (an interrupted
+## replacement can leave only the temporary file; load_from still reads it).
+static func exists(path: String) -> bool:
+	return FileAccess.file_exists(path) or FileAccess.file_exists(path + ".tmp")
+
+
 static func is_current_save(path: String) -> bool:
 	var config: ConfigFile = ConfigFile.new()
 	if config.load(path) != OK or not config.has_section_key("save", "version"):

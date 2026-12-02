@@ -14,15 +14,15 @@ Boot opens an Elsword-style character list, not a Continue / New Game title. You
 ## What is built
 
 - Six slots in `user://saves/slot_N.cfg`, format `SaveGame` version 2.
-- Version 1 `user://save.cfg` files still load. The first time the list is opened, a readable legacy file is copied into the first empty slot and named Rena. The original file is kept.
+- Version 1 `user://save.cfg` files still load. The first time the list is opened, a readable legacy file is copied into the first empty slot and named Rena. The original file is kept. A recoverable `.tmp` leftover from an interrupted write counts as a present file, both for the legacy save and for an already-occupied slot.
 - Create: pick an empty slot, type a name (2–12 letters, digits, spaces, hyphens or apostrophes, at least one letter) [ours], confirm with Enter. The only class for now is Rena (Ranger). Play starts in town.
 - Select a named slot with Z to enter that character's last room (town until mid-run saves exist).
 - X on a named slot asks to delete it; Z confirms, X cancels. This cannot be undone.
 - After a character is in play, the pause menu's Characters button opens the list again. X on an empty slot closes it.
 - `--setup=` and GUT skip the overlay so tests and debug jumps still start in the requested room.
-- Shop purchases and dungeon results write to the active slot (`SaveGame.default_path`).
+- Shop purchases and dungeon results write to the active slot (`SaveGame.default_path`), even if the town was not rebuilt after a character switch.
 - Levels and EXP are stored on the slot. Killing a dungeon monster awards EXP (Phoru 10, Thief 14, Slinger 16, Chief 40, King 80) [ours]; a dungeon clear adds 100 EXP minus 15 per rank letter below the best [ours]. The curve to the next level is 80 + 40 × current level [ours]. Combat stats do not scale with level yet, and skills are not unlocked by level yet.
-- The player panel shows `Lv. N    EXP  a / b`. The results screen shows EXP gained and a level-up note.
+- The player panel shows `Lv. N    EXP  a / b`. The results screen shows EXP gained (kills plus the clear bonus) and a level-up note.
 
 ## Files
 
