@@ -354,3 +354,72 @@ func test_a_frozen_monster_projectile_stays_put() -> void:
 	assert_eq(slinger_shot.x, x, "a frozen shot does not move")
 	assert_eq(slinger_shot.ticks_left, left, "a frozen shot does not age")
 
+
+func test_frozen_shots_stay_put_when_the_caster_has_hitstop() -> void:
+	# A caster who already has impact hit-stop is not in blackout_casters, so
+	# finish_blackout would pass an empty owner list. That must still pause
+	# frozen monsters' shots, not treat the list as "everyone".
+	var world: SimWorld = SimSetup.create(&"test_room", 1)
+	var ranger: SimFighter = world.fighters[0]
+	ranger.mp = 200 * SimFighter.MP_UNIT
+	var slinger: SimFighter = SimSetup.add_monster_at(world, SimSetup.SLINGER_PHORU, ranger.x + 2500)
+	slinger.facing = SimFighter.LEFT
+	var appeared: bool = false
+	for _i: int in 200:
+		_step(world)
+		if not world.projectiles.is_empty():
+			appeared = true
+			break
+	assert_true(appeared, "the slinger loosed a stone")
+	ranger.mp = 200 * SimFighter.MP_UNIT
+	_step(world, A)
+	assert_gt(world.skill_blackout_ticks, 0)
+	var slinger_shot: SimProjectile = null
+	for projectile: SimProjectile in world.projectiles:
+		if projectile.owner == slinger.id:
+			slinger_shot = projectile
+			break
+	assert_not_null(slinger_shot)
+	var x: int = slinger_shot.x
+	var left: int = slinger_shot.ticks_left
+	ranger.hitstop = 4
+	_step(world)
+	slinger_shot = null
+	for projectile: SimProjectile in world.projectiles:
+		if projectile.owner == slinger.id:
+			slinger_shot = projectile
+			break
+	assert_not_null(slinger_shot)
+	assert_eq(slinger_shot.x, x, "an empty owner list must not unfreeze shots")
+	assert_eq(slinger_shot.ticks_left, left)
+
+
+func test_shared_tick_impact_keeps_the_longer_hitstop() -> void:
+	# Caster hits the boss (Rail, 4 ticks), then the boss hits another
+	# fighter (slam, default 2). The later event must not overwrite the
+	# boss's longer freeze.
+	var world: SimWorld = SimSetup.create(&"test_room", 1)
+	var ranger: SimFighter = world.fighters[0]
+	var king: SimFighter = SimSetup.add_monster_at(world, SimSetup.PHORU_KING, ranger.x + 4000)
+	var dummy: SimFighter = SimSetup.add_dummy_at(world, ranger.x + 2000)
+	var rail: MoveData = null
+	var slam: MoveData = null
+	for move: MoveData in world.characters[ranger.character].moveset.moves:
+		if move.id == &"ranger_rail_stinger":
+			rail = move
+			break
+	for move: MoveData in world.characters[king.character].moveset.moves:
+		if move.id == &"phoru_king_slam":
+			slam = move
+			break
+	assert_not_null(rail)
+	assert_not_null(slam)
+	assert_gt(rail.hitstop_ticks, slam.hitstop_ticks)
+	world.emit_event(&"hit", ranger.id, king.id, rail.id)
+	world.emit_event(&"hit", king.id, dummy.id, slam.id)
+	var casters: Array[SimFighter] = [ranger]
+	SimCombat._apply_impact_hitstop(world, casters)
+	assert_eq(king.hitstop, rail.hitstop_ticks, "the boss keeps the longer freeze")
+	assert_eq(dummy.hitstop, slam.hitstop_ticks)
+	assert_eq(ranger.hitstop, rail.hitstop_ticks)
+

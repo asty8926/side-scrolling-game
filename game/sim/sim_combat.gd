@@ -866,12 +866,13 @@ static func apply_hits(world: SimWorld) -> void:
 ## overlap (fighters in id order) or vanish at a wall / end of lifetime. A
 ## piercing arrow flies on after a hit, `pierce` times; a multi-hit one
 ## re-hits everything it overlaps every `rehit_ticks`.
-## Advances projectiles. When `owners` is not empty, only those owners' shots
-## move, age, and hit; everyone else's stay frozen in place (skill blackout).
-static func step_projectiles(world: SimWorld, owners: Array[int] = []) -> void:
+## Advances projectiles. When `restrict` is true, only `owners` may move,
+## age, or hit (an empty list pauses every shot). When it is false, every
+## shot advances (the live combat path).
+static func step_projectiles(world: SimWorld, owners: Array[int] = [], restrict: bool = false) -> void:
 	var alive: Array[SimProjectile] = []
 	for projectile: SimProjectile in world.projectiles:
-		if not owners.is_empty() and owners.find(projectile.owner) < 0:
+		if restrict and owners.find(projectile.owner) < 0:
 			alive.append(projectile)
 			continue
 		var shot: ProjectileData = projectile_data(world, projectile)
@@ -1474,8 +1475,16 @@ static func _apply_impact_hitstop(world: SimWorld, casters: Array[SimFighter]) -
 		var move: MoveData = _move_by_id(world, actor, event.move_id)
 		if move == null:
 			continue
-		impact[event.target] = move.hitstop_ticks
-		impact[event.actor] = move.hitstop_ticks
+		# Keep the longer freeze when two hits land on the same fighter
+		# (a caster hitting the boss, then the boss hitting someone else).
+		if impact.has(event.target):
+			impact[event.target] = maxi(impact[event.target], move.hitstop_ticks)
+		else:
+			impact[event.target] = move.hitstop_ticks
+		if impact.has(event.actor):
+			impact[event.actor] = maxi(impact[event.actor], move.hitstop_ticks)
+		else:
+			impact[event.actor] = move.hitstop_ticks
 	for other: SimFighter in world.fighters:
 		if impact.has(other.id):
 			other.hitstop = impact[other.id]
@@ -1509,7 +1518,7 @@ static func finish_blackout(world: SimWorld, casters: Array[SimFighter], stoics:
 		owners.append(caster.id)
 	for stoic: SimFighter in stoics:
 		owners.append(stoic.id)
-	step_projectiles(world, owners)
+	step_projectiles(world, owners, true)
 	if _hit_event_from(world, casters):
 		_end_world_blackout(world)
 		_apply_impact_hitstop(world, casters)
