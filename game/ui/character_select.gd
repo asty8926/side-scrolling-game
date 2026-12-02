@@ -264,6 +264,9 @@ func _set_chrome_visible(on: bool) -> void:
 		if child is InventoryWindow:
 			if not on:
 				(child as InventoryWindow).close()
+		if child is ClassWindow:
+			if not on:
+				(child as ClassWindow).close()
 			continue
 		(child as CanvasLayer).visible = on
 

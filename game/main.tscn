@@ -1,4 +1,4 @@
-[gd_scene load_steps=34 format=3 uid="uid://ct4vh1ogesovc"]
+[gd_scene load_steps=35 format=3 uid="uid://ct4vh1ogesovc"]
 
 [ext_resource type="Script" uid="uid://dlr0ckqydok58" path="res://game/sim_driver.gd" id="1_driver"]
 [ext_resource type="Script" uid="uid://dmgaipp6eaeby" path="res://game/input/input_hint.gd" id="2_hint"]
@@ -30,6 +30,7 @@
 [ext_resource type="Script" uid="uid://w6a2sxn5mug8" path="res://game/ui/progress_tracker.gd" id="36_progress"]
 [ext_resource type="Script" uid="uid://qwjevjavujsp" path="res://game/ui/skill_window.gd" id="37_skills"]
 [ext_resource type="Script" uid="uid://d18el46jypy80" path="res://game/ui/inventory_window.gd" id="38_inv"]
+[ext_resource type="Script" uid="uid://e9s3w6t0yh2ab" path="res://game/ui/class_window.gd" id="38_class"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_material"]
 sky_top_color = Color(0.32, 0.55, 0.85, 1)
@@ -192,7 +193,7 @@ script = ExtResource("12_display")
 script = ExtResource("17_sound")
 driver = NodePath("../SimDriver")
 
-[node name="PauseMenu" type="CanvasLayer" parent="." node_paths=PackedStringArray("driver", "display_mode", "sound_fx", "character_select", "skill_window", "inventory_window")]
+[node name="PauseMenu" type="CanvasLayer" parent="." node_paths=PackedStringArray("driver", "display_mode", "sound_fx", "character_select", "skill_window", "inventory_window", "class_window")]
 script = ExtResource("15_pause")
 driver = NodePath("../SimDriver")
 display_mode = NodePath("../DisplayMode")
@@ -200,6 +201,7 @@ sound_fx = NodePath("../SoundFx")
 character_select = NodePath("../CharacterSelect")
 skill_window = NodePath("../SkillWindow")
 inventory_window = NodePath("../InventoryWindow")
+class_window = NodePath("../ClassWindow")
 
 [node name="StageBanner" type="CanvasLayer" parent="." node_paths=PackedStringArray("driver")]
 script = ExtResource("16_stage")
@@ -235,3 +237,8 @@ script = ExtResource("38_inv")
 driver = NodePath("../SimDriver")
 character_select = NodePath("../CharacterSelect")
 pause_menu = NodePath("../PauseMenu")
+
+[node name="ClassWindow" type="CanvasLayer" parent="." node_paths=PackedStringArray("driver", "character_select")]
+script = ExtResource("38_class")
+driver = NodePath("../SimDriver")
+character_select = NodePath("../CharacterSelect")

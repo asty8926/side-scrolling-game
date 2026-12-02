@@ -11,6 +11,7 @@ extends CanvasLayer
 @export var character_select: CharacterSelectView
 @export var skill_window: SkillWindow
 @export var inventory_window: InventoryWindow
+@export var class_window: ClassWindow
 
 ## Gameplay actions and what they do, in the order shown.
 const CONTROLS: Array[Array] = [
@@ -120,6 +121,12 @@ func open_inventory_window() -> void:
 		inventory_window.open()
 
 
+func open_class_window() -> void:
+	close()
+	if class_window != null:
+		class_window.open()
+
+
 ## Leaves the menu and loads another room (a restart when it is the current one).
 func go_to(setup: StringName) -> void:
 	close()
@@ -218,6 +225,7 @@ func _build() -> void:
 	_button(column, "Characters", "CharactersButton", open_character_select)
 	_button(column, "Skills", "SkillsButton", open_skill_window)
 	_button(column, "Inventory", "InventoryButton", open_inventory_window)
+	_button(column, "Class", "ClassButton", open_class_window)
 	var rooms: HBoxContainer = HBoxContainer.new()
 	rooms.name = "Rooms"
 	rooms.add_theme_constant_override("separation", 12)
