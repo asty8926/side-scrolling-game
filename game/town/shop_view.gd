@@ -9,6 +9,8 @@ extends PanelContainer
 var save_path: String = ""
 var shop: ShopData = null
 var save: SaveGame = null
+## Path the open shop loaded; if the active slot changes, the shop closes.
+var _loaded_path: String = ""
 var _selected: int = 0
 var _title: Label
 var _wallet: Label
@@ -55,7 +57,8 @@ func selected() -> int:
 
 func open(stock: ShopData) -> void:
 	shop = stock
-	save = SaveGame.load_from(_active_path())
+	_loaded_path = _active_path()
+	save = SaveGame.load_from(_loaded_path)
 	_selected = 0
 	visible = true
 	_refresh()
@@ -64,6 +67,7 @@ func open(stock: ShopData) -> void:
 func close() -> void:
 	visible = false
 	shop = null
+	_loaded_path = ""
 
 
 ## Moves the highlight by `step`, wrapping over the items and "Leave".
@@ -78,6 +82,9 @@ func move(step: int) -> void:
 ## item was bought (and saved).
 func confirm() -> bool:
 	if not visible:
+		return false
+	if _active_path() != _loaded_path:
+		close()
 		return false
 	if _selected >= shop.items.size():
 		close()
@@ -126,3 +133,8 @@ static func _label(parent: Control, id: String, font_size: int, color: Color) ->
 	label.add_theme_color_override("font_color", color)
 	parent.add_child(label)
 	return label
+
+
+func _process(_delta: float) -> void:
+	if visible and _loaded_path != "" and _active_path() != _loaded_path:
+		close()

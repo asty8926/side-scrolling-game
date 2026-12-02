@@ -83,12 +83,14 @@ static func load_from(path: String = PATH) -> SaveGame:
 		return save
 	var config: ConfigFile = ConfigFile.new()
 	if config.load(path) != OK:
+		save.rejected = true
 		push_warning("SaveGame: cannot read %s, starting fresh" % path)
 		return save
 	# A file without a version is not trusted: its fields may mean anything.
 	# Version 1 is the pre-character format and still loads.
 	var version: Variant = config.get_value("save", "version") if config.has_section_key("save", "version") else null
 	if not (version is int) or version < MIN_VERSION or version > VERSION:
+		save.rejected = true
 		push_warning("SaveGame: unknown save version in %s, starting fresh" % path)
 		return save
 	var clears_value: Variant = config.get_value("dungeon", "clears", 0)
