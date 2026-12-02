@@ -25,6 +25,7 @@ const CONTROLS: Array[Array] = [
 ]
 ## Rooms the menu can jump to: [setup, button text].
 const ROOMS: Array[Array] = [
+	[&"training", "Practice"],
 	[&"arena", "Training room"],
 	[&"town", "Town"],
 	[&"dungeon", "Dungeon: stage 1"],

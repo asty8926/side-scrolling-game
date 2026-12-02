@@ -136,6 +136,10 @@ Rules [ours]: one air attack per jump; the double jump gives one more and may ca
 | `↑↑Z` | `ranger_double_z` → `ranger_double_z_land` | 100% + 182% [doc] | 0 + 7 | 3 / 24 / 4, then 1 / 4 / 14 | dives at (110, −160) sub/tick, shockwave 1800 sub wide on landing |
 - [ ] A **command list screen** in game generated from the same data (so it can't get out of sync).
 
+## Practice room (built)
+
+The pause menu's **Practice** button loads the training room (`training`: Rena and a dummy, no monsters). A `PracticeHud` is always on there (release builds too): the current move, frame and phase, the combo count, and a 32-frame input strip of recent presses. The symbols are the same as the F1 debug overlay (`DebugOverlay.input_row`), using the physical-key labels. F4 still resets the dummy in debug builds.
+
 ## Open questions
 
 1. Which moves from TR/NW do we keep for our single "best-of" kit? Proposal: base Rena kicks/arrows + TR `ZZZZZ` reset trick + `>>ZX` + `>>↑ZZ` (leap behind) + NW `>>XZ HoldZ`.
