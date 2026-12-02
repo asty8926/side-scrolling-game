@@ -34,7 +34,9 @@ var _gate_used: bool = false
 ## tries again (no retry every tick while standing on it).
 var _gate_wait_exit: bool = false
 ## A quest accept or turn-in that has not been written yet (retried each frame).
-var _pending_quest_save: SaveGame = null
+## The action and id are reapplied on a fresh load so a later shop purchase is kept.
+var _pending_quest_action: StringName = &""
+var _pending_quest_id: StringName = &""
 var _pending_quest_path: String = ""
 
 
@@ -171,6 +173,10 @@ func open_dungeon_select() -> void:
 func confirm_dungeon() -> bool:
 	if not select_open():
 		return false
+	_retry_quest_write()
+	if _has_pending_quest():
+		push_warning("TownView: cannot enter a dungeon until the hunt is saved")
+		return false
 	var dungeon: DungeonData = _select.current()
 	if dungeon == null or dungeon.first_stage() == &"":
 		return false
@@ -202,25 +208,55 @@ func _slot_save() -> SaveGame:
 	return SaveGame.load_from(_slot_path())
 
 
+func _has_pending_quest() -> bool:
+	return _pending_quest_action != &"" and _pending_quest_path != ""
+
+
+func _clear_pending_quest() -> void:
+	_pending_quest_action = &""
+	_pending_quest_id = &""
+	_pending_quest_path = ""
+
+
+func _apply_pending_quest(save: SaveGame) -> bool:
+	if _pending_quest_action == &"accept_quest":
+		return QuestBook.accept(save, _pending_quest_id) or QuestBook.is_active(save, _pending_quest_id)
+	if _pending_quest_action == &"turn_in_quest":
+		return QuestBook.turn_in(save, _pending_quest_id) or QuestBook.is_done(save, _pending_quest_id)
+	return false
+
+
 func _retry_quest_write() -> void:
-	if _pending_quest_save == null or _pending_quest_path == "":
+	if not _has_pending_quest():
 		return
-	if _pending_quest_save.save_to(_pending_quest_path) != OK:
+	var save: SaveGame = SaveGame.load_from(_pending_quest_path)
+	if save.rejected or not save.is_playable():
 		push_warning("TownView: cannot write quest to %s" % _pending_quest_path)
 		return
-	_pending_quest_save = null
-	_pending_quest_path = ""
+	if not _apply_pending_quest(save):
+		push_warning("TownView: cannot apply pending quest %s to %s" % [_pending_quest_id, _pending_quest_path])
+		return
+	if save.save_to(_pending_quest_path) != OK:
+		push_warning("TownView: cannot write quest to %s" % _pending_quest_path)
+		return
+	_clear_pending_quest()
 
 
 func _process(_delta: float) -> void:
 	_retry_quest_write()
 
 
+func _exit_tree() -> void:
+	_retry_quest_write()
+
+
 func _sync_quest_flags() -> void:
 	_retry_quest_write()
-	if _pending_quest_save != null and _pending_quest_path == _slot_path():
-		if not _pending_quest_save.rejected and _pending_quest_save.is_playable():
-			QuestBook.sync_flags(_pending_quest_save, flags)
+	if _has_pending_quest() and _pending_quest_path == _slot_path():
+		var pending: SaveGame = SaveGame.load_from(_pending_quest_path)
+		if not pending.rejected and pending.is_playable():
+			_apply_pending_quest(pending)
+			QuestBook.sync_flags(pending, flags)
 		return
 	var save: SaveGame = _slot_save()
 	if save.rejected or not save.is_playable():
@@ -240,21 +276,25 @@ func _apply_requests(requests: PackedStringArray) -> void:
 		if save.rejected or not save.is_playable():
 			continue
 		if request.begins_with("accept_quest:"):
-			if QuestBook.accept(save, StringName(request.trim_prefix("accept_quest:"))):
+			var quest_id: StringName = StringName(request.trim_prefix("accept_quest:"))
+			if QuestBook.accept(save, quest_id):
 				wrote = true
+				_pending_quest_action = &"accept_quest"
+				_pending_quest_id = quest_id
 		elif request.begins_with("turn_in_quest:"):
-			if QuestBook.turn_in(save, StringName(request.trim_prefix("turn_in_quest:"))):
+			var quest_id: StringName = StringName(request.trim_prefix("turn_in_quest:"))
+			if QuestBook.turn_in(save, quest_id):
 				wrote = true
+				_pending_quest_action = &"turn_in_quest"
+				_pending_quest_id = quest_id
 	if wrote:
 		var path: String = _slot_path()
 		if save.save_to(path) != OK:
-			_pending_quest_save = save
 			_pending_quest_path = path
 			push_warning("TownView: cannot write quest to %s" % path)
 			QuestBook.sync_flags(save, flags)
 		else:
-			_pending_quest_save = null
-			_pending_quest_path = ""
+			_clear_pending_quest()
 			_sync_quest_flags()
 
 
