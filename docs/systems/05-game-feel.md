@@ -68,7 +68,7 @@ Asty (t32u): a well-timed Special Active freezes the world so you can dodge an i
 - `skill_freeze_ticks` lives on the Special Active's first move (0 on follow-ups and on ordinary Actives).
 - On cast, every other fighter gets that many ticks of hitstop, **except** the caster and anyone with `stoic_hits > 0` (our mini-boss / boss flag, per the 2015 patch). Doors still freeze.
 - The caster keeps playing the move during the freeze (the awakening freeze still pauses everyone, including the awakener). Inputs stay buffered (`mark_frozen`).
-- The caster is invulnerable for `skill_freeze_ticks` from the moment of the cast, so a skill pressed on the tick an enemy hit would land dodges it. We follow ElWiki's "short time upon use", not the Steam guide's full-animation claim: that is what makes the timing skilled [ours].
+- The caster is invulnerable for as long as the blackout lasts, from the moment of the cast, so a skill pressed on the tick an enemy hit would land dodges it. If the first hit ends the freeze early, that invulnerability ends with it; invulnerability from another source (a move's `invincible_to`, Mana Break, a get-up) is kept. We follow ElWiki's "short time upon use", not the Steam guide's full-animation claim: that is what makes the timing skilled [ours].
 - The freeze ends early when the caster's first hit lands (wikiwiki).
 - A later blackout overwrites an earlier one (wikiwiki).
 - Values [est], a little longer than each skill's startup, in the post-2021 Awakening-freeze ballpark (~0.3 s) and varied by skill: Rail Stinger 18, Assault Kick 16 (70 MP, still freezes), Crescent Kick 20, Perfect Storm 24. Options to disable come later.

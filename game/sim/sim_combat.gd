@@ -423,6 +423,13 @@ static func can_be_hit(target: SimFighter) -> bool:
 	return not target.is_invulnerable()
 
 
+## Like can_be_hit, plus the skill-blackout caster (invulnerable for as long
+## as the freeze lasts, without writing that window onto invuln_ticks so a
+## leftover freeze cannot outlive an early end).
+static func can_be_hit_in(world: SimWorld, target: SimFighter) -> bool:
+	return can_be_hit(target) and not is_skill_blackout_caster(world, target)
+
+
 ## Damage of `move` from `attacker_character` on `target`: reduced while the
 ## target is knocked down (falling or lying).
 static func hit_damage(world: SimWorld, attacker_character: int, target: SimFighter, move: MoveData) -> int:
@@ -819,7 +826,7 @@ static func resolve_hits(world: SimWorld, f: SimFighter) -> void:
 		if f.move_tick < box.from_tick or f.move_tick > box.to_tick:
 			continue
 		for target: SimFighter in world.fighters:
-			if target.id == f.id or target.character >= world.characters.size() or not can_be_hit(target) or world.door_locked(target):
+			if target.id == f.id or target.character >= world.characters.size() or not can_be_hit_in(world, target) or world.door_locked(target):
 				continue
 			if f.player == SimFighter.NO_PLAYER and target.player == SimFighter.NO_PLAYER:
 				# Monsters hit players only (not each other or the dummy).
@@ -943,7 +950,7 @@ static func _projectile_targets(world: SimWorld, projectile: SimProjectile, shot
 	var out: Array[SimFighter] = []
 	var monster_shot: bool = _fired_by_non_player(world, projectile)
 	for target: SimFighter in world.fighters:
-		if target.id == projectile.owner or target.character >= world.characters.size() or not can_be_hit(target) or world.door_locked(target):
+		if target.id == projectile.owner or target.character >= world.characters.size() or not can_be_hit_in(world, target) or world.door_locked(target):
 			continue
 		if monster_shot and target.player == SimFighter.NO_PLAYER:
 			continue  # monster shots fly through other monsters and the dummy
@@ -1341,7 +1348,9 @@ static func _apply_skill_freeze(world: SimWorld, caster: SimFighter, skill: Move
 	# A later (or same-tick) blackout overwrites an earlier one: this caster
 	# must keep playing, so drop any hitstop a previous cast just applied.
 	caster.hitstop = 0
-	caster.invuln_ticks = maxi(caster.invuln_ticks, ticks)
+	# Invulnerability is the active blackout itself (is_skill_blackout_caster),
+	# not invuln_ticks, so it ends when the first hit clears the freeze and
+	# any independent invulnerability is kept.
 	world.skill_blackout_ticks = ticks
 	world.skill_blackout_caster = caster.id
 	world.emit_event(&"skill_freeze", caster.id, ticks, skill.id)

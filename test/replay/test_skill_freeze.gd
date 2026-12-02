@@ -49,7 +49,7 @@ func test_a_cast_freezes_regular_monsters_not_the_caster_and_grants_invuln() -> 
 	_step(world, A)
 	assert_eq(_move_id(world, ranger), &"ranger_rail_stinger")
 	assert_eq(ranger.hitstop, 0, "the caster is not frozen")
-	assert_gt(ranger.invuln_ticks, 0, "the caster is invulnerable")
+	assert_true(SimCombat.is_skill_blackout_caster(world, ranger), "the caster is invulnerable")
 	assert_eq(phoru.hitstop, 18, "the Phoru is frozen for the skill's ticks")
 	var move_tick: int = ranger.move_tick
 	_step(world, 0, A)
@@ -74,7 +74,7 @@ func test_a_stoic_boss_is_not_frozen() -> void:
 	var king: SimFighter = SimSetup.add_monster_at(world, SimSetup.PHORU_KING, world.fighters[0].x + 4000)
 	_step(world, A)
 	assert_eq(king.hitstop, 0, "bosses have been immune to blackout since 2015-04-28")
-	assert_gt(world.fighters[0].invuln_ticks, 0)
+	assert_true(SimCombat.is_skill_blackout_caster(world, world.fighters[0]))
 
 
 func test_the_first_hit_ends_the_freeze_early() -> void:
@@ -97,6 +97,8 @@ func test_the_first_hit_ends_the_freeze_early() -> void:
 	assert_eq(world.skill_blackout_ticks, 0, "a landing hit clears the blackout")
 	assert_eq(impact_hitstop, assault.hitstop_ticks, "the target keeps the move's own hit-stop")
 	assert_between(unfreeze_tick, 1, 15, "it ended before the full freeze elapsed")
+	assert_false(SimCombat.is_skill_blackout_caster(world, ranger), "blackout invuln ends with the freeze")
+	assert_eq(ranger.invuln_ticks, 0, "Assault Kick has no leftover independent invuln")
 
 
 func test_a_freeze_on_a_non_skill_is_rejected() -> void:
@@ -153,7 +155,7 @@ func test_a_well_timed_cast_dodges_an_incoming_hit_from_the_keyboard() -> void:
 	Input.flush_buffered_events()
 	Input.action_release(&"skill_1")
 	assert_eq(_move_id(world, ranger), &"ranger_rail_stinger", "A starts Rail Stinger")
-	assert_gt(ranger.invuln_ticks, 0)
+	assert_true(SimCombat.is_skill_blackout_caster(world, ranger))
 	for _i: int in 40:
 		driver.step_once()
 	assert_eq(ranger.hp, start_hp, "the well-timed cast dodged the scratch")

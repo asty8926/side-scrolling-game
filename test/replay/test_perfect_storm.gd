@@ -73,8 +73,8 @@ func test_rena_is_invincible_while_casting_and_backflips() -> void:
 	var ranger: SimFighter = world.fighters[0]
 	var x: int = ranger.x
 	_cast(world, 2)
-	assert_true(ranger.is_invulnerable(), "invincible during the cast")
-	assert_false(SimCombat.can_be_hit(ranger))
+	assert_true(ranger.is_invulnerable() or SimCombat.is_skill_blackout_caster(world, ranger), "invincible during the cast")
+	assert_false(SimCombat.can_be_hit_in(world, ranger))
 	# Invuln lasts for the 24-tick blackout, a little longer than the 17-tick
 	# invincible_to window of the move itself.
 	_cast_idle(world, 30)
