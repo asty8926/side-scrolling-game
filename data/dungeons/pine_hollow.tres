@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="DungeonData" format=3 uid="uid://ckhvejru2rey0"]
+
+[ext_resource type="Script" uid="uid://dpcvw388kkoqe" path="res://game/sim/dungeon_data.gd" id="1_dungeon"]
+
+[resource]
+script = ExtResource("1_dungeon")
+id = &"pine_hollow"
+display_name = "Pine Hollow"
+recommended_level = 3
+stages = Array[StringName]([&"pine_1", &"pine_2", &"pine_3"])

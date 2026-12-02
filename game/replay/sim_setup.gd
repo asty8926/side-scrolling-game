@@ -18,16 +18,17 @@ extends RefCounted
 ## - dungeon_2: data/rooms/dungeon_2.tres, stage 2: three sub-rooms, the
 ##   Phoru Chief in the last one, and a large door.
 ## - dungeon_3: data/rooms/dungeon_3.tres, the boss room: no barriers and no
-##   door; the Phoru King and two Phorus. Beating them
-##   ends the dungeon.
+##   door; the Phoru King and two Phorus. Beating them ends the dungeon.
+## - pine_1 / pine_2 / pine_3: Pine Hollow, a second early dungeon that reuses
+##   the same monsters. The Phoru Chief is the last-stage boss.
 ## - town: data/rooms/town.tres with the ranger only; NPCs, dialogue and the
 ##   dungeon gate come from data/town/town.tres on the view side (TownView).
-const SETUPS: Array[StringName] = [&"empty", &"test_room", &"training", &"arena", &"dungeon", &"dungeon_2", &"dungeon_3", &"town"]
+const SETUPS: Array[StringName] = [&"empty", &"test_room", &"training", &"arena", &"dungeon", &"dungeon_2", &"dungeon_3", &"pine_1", &"pine_2", &"pine_3", &"town"]
 ## Dungeon stages in order for Forest Road (kept for older callers). Prefer
 ## DungeonData.stages via list_dungeons() / dungeon_for().
 const STAGES: Array[StringName] = [&"dungeon", &"dungeon_2", &"dungeon_3"]
 ## Dungeon catalog shown at the town gate (docs/systems/09, 11).
-const DUNGEON_PATHS: Array[String] = ["res://data/dungeons/forest_road.tres"]
+const DUNGEON_PATHS: Array[String] = ["res://data/dungeons/forest_road.tres", "res://data/dungeons/pine_hollow.tres"]
 ## Assigned Special Active ids for skill keys 1-4 (set from the character
 ## save at play time). Empty: each skill uses the button on its MoveData.
 static var skill_loadout: Array[StringName] = []
@@ -49,6 +50,9 @@ const DUNGEON_ROOM: String = "res://data/rooms/dungeon_1.tres"
 const DUNGEON_ROOM_2: String = "res://data/rooms/dungeon_2.tres"
 const PHORU_CHIEF: String = "res://data/characters/phoru_chief.tres"
 const DUNGEON_ROOM_3: String = "res://data/rooms/dungeon_3.tres"
+const PINE_ROOM_1: String = "res://data/rooms/pine_1.tres"
+const PINE_ROOM_2: String = "res://data/rooms/pine_2.tres"
+const PINE_ROOM_3: String = "res://data/rooms/pine_3.tres"
 const PHORU_KING: String = "res://data/characters/phoru_king.tres"
 const THIEF_PHORU: String = "res://data/characters/thief_phoru.tres"
 const SLINGER_PHORU: String = "res://data/characters/slinger_phoru.tres"
@@ -84,6 +88,12 @@ static func create(setup: StringName, world_seed: int) -> SimWorld:
 			return _dungeon(world_seed, DUNGEON_ROOM_2)
 		&"dungeon_3":
 			return _dungeon(world_seed, DUNGEON_ROOM_3)
+		&"pine_1":
+			return _dungeon(world_seed, PINE_ROOM_1)
+		&"pine_2":
+			return _dungeon(world_seed, PINE_ROOM_2)
+		&"pine_3":
+			return _dungeon(world_seed, PINE_ROOM_3)
 		&"town":
 			return _test_room(world_seed, TOWN_ROOM)
 	push_error("SimSetup: unknown setup '%s'" % setup)
