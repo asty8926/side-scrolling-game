@@ -367,3 +367,37 @@ func test_the_wired_main_scene_pauses_for_skills_and_k() -> void:
 	window.open()
 	assert_false(window.is_open(), "character select in the wired scene stays in front")
 	assert_false(driver.is_paused_by(&"skills"))
+
+
+
+func test_closing_character_select_does_not_show_the_skill_window() -> void:
+	SaveGame.default_path = ROOT + "/absent_save.cfg"
+	var root: Node = Node.new()
+	add_child_autofree(root)
+	var driver: SimDriver = SimDriver.new()
+	driver.setup = &"training"
+	driver.paused = true
+	var window: SkillWindow = SkillWindow.new()
+	window.swallow_input = false
+	window.driver = driver
+	var select: CharacterSelectView = CharacterSelectView.new()
+	select.swallow_input = false
+	select.driver = driver
+	var hud: CanvasLayer = CanvasLayer.new()
+	hud.name = "Hud"
+	root.add_child(driver)
+	root.add_child(window)
+	root.add_child(select)
+	root.add_child(hud)
+	await get_tree().process_frame
+	window.open()
+	assert_true(window.is_open())
+	assert_true(driver.is_paused_by(&"skills"))
+	select.open()
+	assert_false(window.is_open(), "character select closes the skill window")
+	assert_false(hud.visible)
+	assert_false(driver.is_paused_by(&"skills"))
+	select.close()
+	assert_false(window.is_open(), "chrome restore must not force-show the skill window")
+	assert_true(hud.visible, "gameplay chrome comes back")
+	assert_false(driver.is_paused_by(&"skills"))
