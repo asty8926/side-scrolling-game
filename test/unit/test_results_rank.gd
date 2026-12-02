@@ -15,6 +15,7 @@ func after_all() -> void:
 
 func after_each() -> void:
 	ProgressTracker.reset_run()
+	ProgressTracker.reset_pending()
 	SaveGame.invalidate()
 	DungeonRun.active = null
 
