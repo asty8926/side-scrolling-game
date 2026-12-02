@@ -102,9 +102,7 @@ func interact() -> void:
 		if _runner.is_done():
 			var requests: PackedStringArray = _runner.requests
 			_close()
-			for request: String in requests:
-				if request.begins_with("open_shop:"):
-					open_shop(StringName(request.trim_prefix("open_shop:")))
+			_apply_requests(requests)
 		else:
 			_show_node()
 		return
@@ -119,6 +117,7 @@ func interact() -> void:
 	if npc == null:
 		return
 	if npc.dialogue != null:
+		_sync_quest_flags()
 		var runner: DialogueRunner = DialogueRunner.new(npc.dialogue, flags)
 		if runner.is_done():
 			return
@@ -191,6 +190,45 @@ func close_dungeon_select() -> void:
 
 
 ## Opens the shop `id` (data/shops/<id>.tres); the sim waits while it is open.
+func _slot_path() -> String:
+	return save_path if save_path != "" else SaveGame.default_path
+
+
+func _slot_save() -> SaveGame:
+	if not SaveGame.exists(_slot_path()):
+		return SaveGame.new()
+	return SaveGame.load_from(_slot_path())
+
+
+func _sync_quest_flags() -> void:
+	var save: SaveGame = _slot_save()
+	if save.rejected or not save.is_playable():
+		return
+	QuestBook.sync_flags(save, flags)
+
+
+func _apply_requests(requests: PackedStringArray) -> void:
+	var wrote: bool = false
+	var save: SaveGame = _slot_save()
+	for request: String in requests:
+		if request.begins_with("open_shop:"):
+			open_shop(StringName(request.trim_prefix("open_shop:")))
+			continue
+		if ReplayRecorder.is_active():
+			continue
+		if save.rejected or not save.is_playable():
+			continue
+		if request.begins_with("accept_quest:"):
+			if QuestBook.accept(save, StringName(request.trim_prefix("accept_quest:"))):
+				wrote = true
+		elif request.begins_with("turn_in_quest:"):
+			if QuestBook.turn_in(save, StringName(request.trim_prefix("turn_in_quest:"))):
+				wrote = true
+	if wrote:
+		save.save_to(_slot_path())
+		_sync_quest_flags()
+
+
 func open_shop(id: StringName) -> void:
 	var stock: ShopData = ShopData.for_id(id)
 	if stock == null or not stock.validate().is_empty():

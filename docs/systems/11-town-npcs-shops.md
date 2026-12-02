@@ -80,7 +80,7 @@ Evidence: `docs/evidence/town.png`, dungeon select: `docs/evidence/dungeon-selec
 - Validated at load (an NPC with a broken graph fails `TownData.validate`): unique ids, start exists, every link exists, every node reachable, every node can reach an END, no ACTION/CONDITION loop without a line or choice in between (so the runner cannot hang), known actions, an arg where one is needed, one target per choice.
 - `DialogueRunner` walks a graph and stops on lines and choices. Flags live in `TownView.flags` for the session (not saved yet).
 - In the box, ↑/↓ (the movement keys) move the ▶ highlight, wrapping around; Interact or Z picks it.
-- `NpcData.dialogue` replaces `lines` when set. Old Corrin (`data/dialogue/elder.tres`) greets once, sets `met_elder`, then offers "The Phoru King / The doors / Goodbye"; Pell (`data/dialogue/pell.tres`) says something else once you have met Corrin.
+- `NpcData.dialogue` replaces `lines` when set. Old Corrin (`data/dialogue/elder.tres`) greets once, sets `met_elder`, then offers "The Phoru King / The doors / Goodbye / A hunt"; Pell (`data/dialogue/pell.tres`) says something else once you have met Corrin.
 - Why not Dialogue Manager yet (ADR 0002 said re-check at M3 start): the addon adds its own runtime and syntax; this graph is ~200 lines, has no dependency, and its node kinds map 1:1 to a later `GraphEdit` editor. Switching stays possible because the node kinds match Dialogue Manager's (line, response, condition, mutation).
 
 ![Town](../evidence/town.png)
@@ -114,15 +114,23 @@ Evidence: `docs/evidence/town.png`.
 - Validated at load (an NPC with a broken graph fails `TownData.validate`): unique ids, start exists, every link exists, every node reachable, every node can reach an END, no ACTION/CONDITION loop without a line or choice in between (so the runner cannot hang), known actions, an arg where one is needed, one target per choice.
 - `DialogueRunner` walks a graph and stops on lines and choices. Flags live in `TownView.flags` for the session (not saved yet).
 - In the box, ↑/↓ (the movement keys) move the ▶ highlight, wrapping around; Interact or Z picks it.
-- `NpcData.dialogue` replaces `lines` when set. Old Corrin (`data/dialogue/elder.tres`) greets once, sets `met_elder`, then offers "The Phoru King / The doors / Goodbye"; Pell (`data/dialogue/pell.tres`) says something else once you have met Corrin.
+- `NpcData.dialogue` replaces `lines` when set. Old Corrin (`data/dialogue/elder.tres`) greets once, sets `met_elder`, then offers "The Phoru King / The doors / Goodbye / A hunt"; Pell (`data/dialogue/pell.tres`) says something else once you have met Corrin.
 - Why not Dialogue Manager yet (ADR 0002 said re-check at M3 start): the addon adds its own runtime and syntax; this graph is ~200 lines, has no dependency, and its node kinds map 1:1 to a later `GraphEdit` editor. Switching stays possible because the node kinds match Dialogue Manager's (line, response, condition, mutation).
 
 ![Town](../evidence/town.png)
 
+## Kill quests (built)
+
+- One active hunt at a time, stored on the character save (`quest_id`, `quest_count`, `quests_done`). Missing keys load as empty and are not a repair.
+- Catalog [ours]: **Forest Road hunt** (`phoru_hunt`) — defeat 5 Phorus (Phoru, Thief Phoru, or Slinger Phoru). Reward: 200 ED and 40 EXP.
+- Dialogue actions `accept_quest` and `turn_in_quest` take a quest id (the graph validator checks it). Old Corrin offers the hunt from the "A hunt" choice. Flags `quest_active_*`, `quest_ready_*`, and `quest_done_*` are synced from the save when a talk starts.
+- Dungeon kills count toward the active hunt in `ProgressTracker` (same write as EXP and drops, including a pending retry if the write fails).
+- Talking cannot change a quest while a replay is being recorded.
+
 ## Open questions
 
 1. How much economy do we want? Proposal: one currency, equipment with few stats, consumables (HP only), cosmetic later.
-2. Story/quest system scope for M3: proposal = flags + 1 "go clear the dungeon" quest.
+2. Story/quest system scope for M3: more hunts (Tree Knights in Pine Hollow), a board NPC, and more than one active quest. First hunt is on Old Corrin.
 3. Town art direction (our own IP).
 
 ## Sources

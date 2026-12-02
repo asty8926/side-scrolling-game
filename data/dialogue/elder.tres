@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="DialogueGraph" load_steps=12 format=3 uid="uid://cbm6yyt7lpsym"]
+[gd_resource type="Resource" script_class="DialogueGraph" load_steps=25 format=3 uid="uid://cbm6yyt7lpsym"]
 
 [ext_resource type="Script" uid="uid://i2lbf6o0p4w1" path="res://game/town/dialogue_graph.gd" id="1_graph"]
 [ext_resource type="Script" uid="uid://coshmmmhwrix" path="res://game/town/dialogue_node.gd" id="2_node"]
@@ -38,8 +38,8 @@ script = ExtResource("2_node")
 id = &"ask"
 kind = 1
 text = "What would you like to know?"
-choices = PackedStringArray("The Phoru King", "The doors", "Goodbye")
-choice_next = Array[StringName]([&"king", &"doors", &"bye"])
+choices = PackedStringArray("The Phoru King", "The doors", "Goodbye", "A hunt")
+choice_next = Array[StringName]([&"king", &"doors", &"bye", &"hunt_gate"])
 
 [sub_resource type="Resource" id="N_king"]
 script = ExtResource("2_node")
@@ -62,6 +62,103 @@ kind = 0
 text = "The gate is east of the village. Come back any time."
 next = &"end"
 
+[sub_resource type="Resource" id="N_hunt_gate"]
+script = ExtResource("2_node")
+id = &"hunt_gate"
+kind = 3
+arg = &"quest_ready_phoru_hunt"
+next = &"hunt_ready"
+else_next = &"hunt_active"
+
+[sub_resource type="Resource" id="N_hunt_active"]
+script = ExtResource("2_node")
+id = &"hunt_active"
+kind = 3
+arg = &"quest_active_phoru_hunt"
+next = &"hunt_progress"
+else_next = &"hunt_done"
+
+[sub_resource type="Resource" id="N_hunt_done"]
+script = ExtResource("2_node")
+id = &"hunt_done"
+kind = 3
+arg = &"quest_done_phoru_hunt"
+next = &"hunt_already"
+else_next = &"hunt_offer"
+
+[sub_resource type="Resource" id="N_hunt_offer"]
+script = ExtResource("2_node")
+id = &"hunt_offer"
+kind = 0
+text = "The Phorus on Forest Road need thinning. Five of them, and I'll see you paid."
+next = &"hunt_ask"
+
+[sub_resource type="Resource" id="N_hunt_ask"]
+script = ExtResource("2_node")
+id = &"hunt_ask"
+kind = 1
+text = "Will you take the hunt?"
+choices = PackedStringArray("I'll take it", "Not now")
+choice_next = Array[StringName]([&"hunt_accept", &"hunt_later"])
+
+[sub_resource type="Resource" id="N_hunt_accept"]
+script = ExtResource("2_node")
+id = &"hunt_accept"
+kind = 2
+action = &"accept_quest"
+arg = &"phoru_hunt"
+next = &"hunt_accepted"
+
+[sub_resource type="Resource" id="N_hunt_accepted"]
+script = ExtResource("2_node")
+id = &"hunt_accepted"
+kind = 0
+text = "Good. Come back when five have fallen."
+next = &"ask"
+
+[sub_resource type="Resource" id="N_hunt_later"]
+script = ExtResource("2_node")
+id = &"hunt_later"
+kind = 0
+text = "Whenever you are ready, ranger."
+next = &"ask"
+
+[sub_resource type="Resource" id="N_hunt_progress"]
+script = ExtResource("2_node")
+id = &"hunt_progress"
+kind = 0
+text = "Keep at it, ranger. The road is still not safe."
+next = &"ask"
+
+[sub_resource type="Resource" id="N_hunt_ready"]
+script = ExtResource("2_node")
+id = &"hunt_ready"
+kind = 0
+text = "That's five. The village owes you."
+next = &"hunt_turn"
+
+[sub_resource type="Resource" id="N_hunt_turn"]
+script = ExtResource("2_node")
+id = &"hunt_turn"
+kind = 2
+action = &"turn_in_quest"
+arg = &"phoru_hunt"
+next = &"hunt_thanks"
+
+[sub_resource type="Resource" id="N_hunt_thanks"]
+script = ExtResource("2_node")
+id = &"hunt_thanks"
+kind = 0
+text = "200 ED and a little experience. The forest is grateful."
+next = &"ask"
+
+[sub_resource type="Resource" id="N_hunt_already"]
+script = ExtResource("2_node")
+id = &"hunt_already"
+kind = 0
+text = "The road is quieter thanks to you."
+next = &"ask"
+
 [sub_resource type="Resource" id="N_end"]
 script = ExtResource("2_node")
 id = &"end"
@@ -70,4 +167,4 @@ kind = 4
 [resource]
 script = ExtResource("1_graph")
 start = &"start"
-nodes = Array[ExtResource("2_node")]([SubResource("N_start"), SubResource("N_hello"), SubResource("N_met"), SubResource("N_again"), SubResource("N_ask"), SubResource("N_king"), SubResource("N_doors"), SubResource("N_bye"), SubResource("N_end")])
+nodes = Array[ExtResource("2_node")]([SubResource("N_start"), SubResource("N_hello"), SubResource("N_met"), SubResource("N_again"), SubResource("N_ask"), SubResource("N_king"), SubResource("N_doors"), SubResource("N_bye"), SubResource("N_hunt_gate"), SubResource("N_hunt_active"), SubResource("N_hunt_done"), SubResource("N_hunt_offer"), SubResource("N_hunt_ask"), SubResource("N_hunt_accept"), SubResource("N_hunt_accepted"), SubResource("N_hunt_later"), SubResource("N_hunt_progress"), SubResource("N_hunt_ready"), SubResource("N_hunt_turn"), SubResource("N_hunt_thanks"), SubResource("N_hunt_already"), SubResource("N_end")])

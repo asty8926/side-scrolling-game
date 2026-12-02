@@ -209,7 +209,7 @@ func test_the_elder_asks_and_the_choice_keys_pick_an_answer() -> void:
 	await get_tree().process_frame
 	assert_string_contains(view.shown_line(), "Break them")
 	view.interact()
-	view.move_choice(-1)  # wraps from the first option to Goodbye
+	view.move_choice(2)  # Goodbye (A hunt is last)
 	assert_eq(view.choice_index(), 2)
 	view.interact()
 	assert_string_contains(view.shown_line(), "east of the village")
@@ -236,7 +236,7 @@ func test_the_merchant_remembers_the_elder() -> void:
 	# elder set must carry across NPCs.
 	_talk_to(driver, view, view.town.npcs[0])
 	view.interact()
-	view.move_choice(-1)  # Goodbye
+	view.move_choice(2)  # Goodbye
 	view.interact()
 	view.interact()
 	assert_null(view.talking_to(), "the elder's talk is closed")
@@ -248,6 +248,67 @@ func _rich_save(ed: int) -> void:
 	var save: SaveGame = SaveGame.new()
 	save.ed = ed
 	assert_eq(save.save_to(SAVE), OK)
+
+
+func _playable_save() -> void:
+	var save: SaveGame = SaveGame.new()
+	save.character_name = "Asty"
+	assert_eq(save.save_to(SAVE), OK)
+
+
+func test_corrin_offers_a_hunt_and_accepting_it_is_saved() -> void:
+	_playable_save()
+	var driver: SimDriver = _driver()
+	var view: TownView = _town_view(driver)
+	view.save_path = SAVE
+	await get_tree().process_frame
+	_talk_to(driver, view, view.town.npcs[0])
+	view.interact()  # past the greeting, to the menu
+	view.move_choice(3)  # A hunt
+	view.interact()
+	assert_string_contains(view.shown_line(), "Five of them")
+	view.interact()
+	view.interact()  # I'll take it (first choice)
+	assert_string_contains(view.shown_line(), "Come back when five have fallen")
+	view.interact()  # back to the menu
+	view.move_choice(2)
+	view.interact()
+	view.interact()  # Goodbye
+	assert_null(view.talking_to())
+	var save: SaveGame = SaveGame.load_from(SAVE)
+	assert_eq(save.quest_id, QuestBook.PHORU_HUNT)
+	assert_eq(save.quest_count, 0)
+	# A second visit while the hunt is on does not offer it again.
+	_talk_to(driver, view, view.town.npcs[0])
+	assert_string_contains(view.shown_line(), "Back again")
+	view.interact()
+	view.move_choice(3)
+	view.interact()
+	assert_string_contains(view.shown_line(), "Keep at it")
+	view.interact()
+	view.move_choice(2)
+	view.interact()
+	view.interact()
+	# Five matching kills, then the board pays out.
+	for _i: int in 5:
+		assert_true(QuestBook.note_kill(save, &"phoru"))
+	assert_eq(save.save_to(SAVE), OK)
+	_talk_to(driver, view, view.town.npcs[0])
+	view.interact()
+	view.move_choice(3)
+	view.interact()
+	assert_string_contains(view.shown_line(), "The village owes you")
+	view.interact()  # turn in, then thanks
+	assert_string_contains(view.shown_line(), "200 ED")
+	view.interact()
+	view.move_choice(2)
+	view.interact()
+	view.interact()
+	save = SaveGame.load_from(SAVE)
+	assert_eq(save.ed, 200)
+	assert_eq(save.exp, 40)
+	assert_true(QuestBook.is_done(save, QuestBook.PHORU_HUNT))
+	assert_eq(save.quest_id, &"")
 
 
 func test_pell_opens_his_shop_and_a_purchase_is_saved() -> void:

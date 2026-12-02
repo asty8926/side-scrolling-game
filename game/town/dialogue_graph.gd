@@ -10,7 +10,7 @@ extends Resource
 ## Actions an ACTION node may run, each with an arg: set_flag / clear_flag a
 ## flag name; give_item an item id (recorded for the inventory to come);
 ## open_shop a shop in data/shops (the town opens it when the talk ends).
-const ACTIONS: Array[StringName] = [&"set_flag", &"clear_flag", &"give_item", &"open_shop"]
+const ACTIONS: Array[StringName] = [&"set_flag", &"clear_flag", &"give_item", &"open_shop", &"accept_quest", &"turn_in_quest"]
 
 @export var start: StringName = &""
 @export var nodes: Array[DialogueNode] = []
@@ -89,6 +89,9 @@ static func _node_problems(each: DialogueNode, ids: Dictionary[StringName, Dialo
 				else:
 					for problem: String in shop.validate():
 						problems.append("shop %s: %s" % [each.arg, problem])
+			elif each.action == &"accept_quest" or each.action == &"turn_in_quest":
+				if not QuestBook.is_known(each.arg):
+					problems.append("action %s refers to unknown quest %s" % [each.id, each.arg])
 		DialogueNode.Kind.CONDITION:
 			if each.arg == &"":
 				problems.append("condition %s needs a flag in arg" % each.id)
