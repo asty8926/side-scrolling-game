@@ -76,7 +76,9 @@ static func step_fighter(world: SimWorld, f: SimFighter, history: InputHistory) 
 		f.vx = f.dash_dir * m.dash_speed
 	else:
 		f.vx = dir * walk_speed(world, f)
-		if dir != 0:
+		# Monsters keep the facing SimAI already set, so a retreat walk
+		# can move away while still looking at the player.
+		if dir != 0 and f.player != SimFighter.NO_PLAYER:
 			f.facing = dir
 
 	# Drop-through, jump, double jump.

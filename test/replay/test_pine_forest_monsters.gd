@@ -25,6 +25,7 @@ func test_both_monsters_have_valid_data() -> void:
 		assert_eq(data.ai, CharacterData.AiKind.WALKER)
 	var mong: CharacterData = load(SimSetup.APPLE_MONG) as CharacterData
 	assert_eq(mong.ai_retreat_range, 4200)
+	assert_eq(mong.ai_stop_range, 4500)
 	var knight: CharacterData = load(SimSetup.TREE_KNIGHT) as CharacterData
 	assert_eq(knight.ai_retreat_range, 0)
 	var slinger: CharacterData = load("res://data/characters/slinger_phoru.tres") as CharacterData
@@ -97,6 +98,10 @@ func test_the_apple_mong_walks_away_when_the_player_steps_in() -> void:
 	var distance: int = absi(mong.x - ranger.x)
 	assert_gt(distance, start, "backs off")
 	assert_gte(distance, 3500, "returns to its pocket")
+	assert_eq(mong.facing, SimFighter.LEFT if mong.x > ranger.x else SimFighter.RIGHT, "faces the player while backing off")
+	var settled: int = mong.x
+	_run(world, 20)
+	assert_eq(mong.x, settled, "the pocket has a stationary band, so it does not jitter")
 
 
 func test_an_apple_flies_through_another_monster() -> void:
