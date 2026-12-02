@@ -122,14 +122,78 @@ pushback = 500
 camera_shake = true
 super_armor = true
 
-[sub_resource type="Resource" id="hit_shock"]
+[sub_resource type="Resource" id="hit_shock_0"]
 script = ExtResource("2_hit")
-offset_x = 1800
+offset_x = 250
 offset_y = 0
-width = 4000
+width = 500
 height = 700
 from_tick = 24
+to_tick = 25
+
+[sub_resource type="Resource" id="hit_shock_1"]
+script = ExtResource("2_hit")
+offset_x = 750
+offset_y = 0
+width = 500
+height = 700
+from_tick = 26
+to_tick = 27
+
+[sub_resource type="Resource" id="hit_shock_2"]
+script = ExtResource("2_hit")
+offset_x = 1250
+offset_y = 0
+width = 500
+height = 700
+from_tick = 28
+to_tick = 29
+
+[sub_resource type="Resource" id="hit_shock_3"]
+script = ExtResource("2_hit")
+offset_x = 1750
+offset_y = 0
+width = 500
+height = 700
+from_tick = 30
+to_tick = 31
+
+[sub_resource type="Resource" id="hit_shock_4"]
+script = ExtResource("2_hit")
+offset_x = 2250
+offset_y = 0
+width = 500
+height = 700
+from_tick = 32
+to_tick = 33
+
+[sub_resource type="Resource" id="hit_shock_5"]
+script = ExtResource("2_hit")
+offset_x = 2750
+offset_y = 0
+width = 500
+height = 700
+from_tick = 34
+to_tick = 35
+
+[sub_resource type="Resource" id="hit_shock_6"]
+script = ExtResource("2_hit")
+offset_x = 3250
+offset_y = 0
+width = 500
+height = 700
+from_tick = 36
+to_tick = 37
+
+[sub_resource type="Resource" id="hit_shock_7"]
+script = ExtResource("2_hit")
+offset_x = 3750
+offset_y = 0
+width = 500
+height = 700
+from_tick = 38
 to_tick = 39
+
 
 [sub_resource type="Resource" id="move_shock"]
 script = ExtResource("1_move")
@@ -139,7 +203,7 @@ start = 6
 startup = 24
 active = 16
 recovery = 28
-hitboxes = Array[ExtResource("2_hit")]([SubResource("hit_shock")])
+hitboxes = Array[ExtResource("2_hit")]([SubResource("hit_shock_0"), SubResource("hit_shock_1"), SubResource("hit_shock_2"), SubResource("hit_shock_3"), SubResource("hit_shock_4"), SubResource("hit_shock_5"), SubResource("hit_shock_6"), SubResource("hit_shock_7")])
 damage_percent = 90
 hitstun_ticks = 30
 kd = 0
