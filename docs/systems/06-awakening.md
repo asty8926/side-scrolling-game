@@ -55,7 +55,8 @@ Pattern Asty likes: **awakening = temporary transformation + the class resource 
 - [x] Awakening gauge per player: +1 unit per hit dealt, +2 per hit received (gives Elsword's 100 dealt / 50 received per bead), values in data. Max 3 beads.
 - [ ] Awakening key: physical **Left Ctrl** on all platforms by default; on macOS also allow **Left Cmd** (see open question 1). Consumes all beads; duration = 30 s × beads (data); +20% damage (data).
 - [x] Re-awaken allowed while awakened if beads ≥ 1 (adds duration and stack).
-- [ ] Awakening activation: short freeze (~0.3 s, data) + flash VFX; character is invulnerable during the freeze (our decision; Elsword "can rarely be interrupted").
+- [x] Awakening activation: short freeze (~0.3 s, data); the character is invulnerable during the freeze, so a well-timed Ctrl dodges an incoming hit (our decision; Elsword "can rarely be interrupted"). The freeze and the invuln last `awk_freeze_ticks` whether 1, 2 or 3 beads are spent; only the awakened duration and stack count scale with beads.
+- [ ] Flash VFX on awakening.
 - [ ] 3-stack awakening triggers a **visual transformation** hook (model/material swap or overlay VFX) and a class hook `on_awaken(stacks)` used by Nature's Force.
 - [ ] UI: 3 bead icons + charge gauge next to the portrait.
 - [x] Co-op ready: awakening is an input command processed by the simulation like any move (not a UI-side effect).
@@ -68,13 +69,13 @@ Pattern Asty likes: **awakening = temporary transformation + the class resource 
 | Charge | 1 per hit dealt, 2 per hit taken, 100 per bead (100 dealt or 50 taken) | [doc] ElWiki |
 | Duration | 30 s (1800 ticks) per bead spent; re-awakening adds time and stacks (max 3) | [doc] ElWiki |
 | Attack | +20% on every hit while awakened | [doc] ElWiki |
-| Freeze | 18 ticks (~0.3 s), a global pause through hit-stop | [doc] ElWiki |
+| Freeze | 18 ticks (~0.3 s), a global pause through hit-stop, plus the same invuln dodge; same length for 1, 2 or 3 beads | [doc] ElWiki |
 | Rena | NF refilled to 5, each NF already held gives 15 MP, unlimited NF at 3 stacks | [doc] ElWiki |
 
 How it works in the sim:
 - `SimFighter.awk_charge`, `awk_beads`, `awk_ticks` and `awk_stacks` (**snapshot v23**).
 - `SimCombat._tick_awakening` counts the time down (`awaken_end`). When the awaken button is pressed (`InputFrame.AWAKEN`, Left Ctrl by default) with at least one bead, it spends every bead (`awaken` event). This only works when not down and not in hitstun.
-- The activation sets the fighter's hit-stop to the freeze, which pauses the whole world, and gives the same time of invulnerability.
+- The activation sets the fighter's hit-stop to the freeze, which pauses the whole world, and gives the same time of invulnerability. Both use `awk_freeze_ticks`, not the number of beads spent.
 - `_awakening_charge` adds charge on every landed hit except doors (`awaken_bead` when a bead fills). `_awakened_damage` adds the bonus.
 - View: the fighter glows gold while awakened. The training HUD shows `◆◆◇  40%`, `◆◆◆  Ctrl!`, or `AWAKENED x3  28 s` on the HP line. Sounds: `awaken` plays the skill sound, `awaken_bead` the gate chime.
 
