@@ -62,6 +62,10 @@ var exp: int = 0
 var last_setup: StringName = &"town"
 ## Assigned Special Active ids for skill keys 1-4 (empty = defaults for the level).
 var skill_slots: Array[StringName] = []
+## Equipped gear ids (empty = nothing in that slot).
+var equipped_weapon: StringName = &""
+var equipped_armor: StringName = &""
+var equipped_accessory: StringName = &""
 
 
 ## Unreadable file or unknown version: do not migrate or treat as current.
@@ -199,7 +203,33 @@ static func load_from(path: String = PATH) -> SaveGame:
 					save.repaired = true
 					push_warning("SaveGame: character/%s must be a skill id in %s" % [key, path])
 			save.skill_slots = slots
+		save.equipped_weapon = _load_equipped(config, "weapon", path, save)
+		save.equipped_armor = _load_equipped(config, "armor", path, save)
+		save.equipped_accessory = _load_equipped(config, "accessory", path, save)
 	return save
+
+
+static func _load_equipped(config: ConfigFile, key: String, path: String, save: SaveGame) -> StringName:
+	if not config.has_section_key("character", key):
+		return &""
+	var value: Variant = config.get_value("character", key, "")
+	if value is String:
+		var text: String = value
+		var id: StringName = StringName(text)
+		if text == "":
+			return &""
+		if GearBook.is_known(id) and GearBook.slot_of(id) == StringName(key):
+			return id
+		if GearBook.is_known(id):
+			save.repaired = true
+			push_warning("SaveGame: character/%s must be equipment for that slot in %s" % [key, path])
+			return &""
+		save.rejected = true
+		push_warning("SaveGame: character/%s must be known equipment or empty in %s" % [key, path])
+		return &""
+	save.rejected = true
+	push_warning("SaveGame: character/%s must be an item id in %s" % [key, path])
+	return &""
 
 
 ## True when `path` or its recoverable `.tmp` sibling exists (an interrupted
@@ -240,6 +270,9 @@ func save_to(path: String = PATH) -> Error:
 	var slots: Array[StringName] = SkillBook.effective(skill_slots, level)
 	for i: int in SkillBook.SLOT_COUNT:
 		config.set_value("character", "skill_%d" % i, String(slots[i]))
+	config.set_value("character", "weapon", String(equipped_weapon))
+	config.set_value("character", "armor", String(equipped_armor))
+	config.set_value("character", "accessory", String(equipped_accessory))
 	# Staged writes go to <path>.new and only a verified save is ever kept as
 	# <path>.tmp, so load_from()'s .tmp fallback never shows an interrupted
 	# first write as saved.
@@ -255,7 +288,7 @@ func save_to(path: String = PATH) -> Error:
 	var error: Error = config.save(staged)
 	if error == OK:
 		var check: SaveGame = SaveGame.load_from(staged)
-		if check.clears != clears or check.best_rank != best_rank or check.best_ticks != best_ticks or check.ed != ed or check.items != items or check.character_name != character_name or check.class_id != class_id or check.level != level or check.exp != exp or check.last_setup != last_setup or check.skill_slots != SkillBook.effective(skill_slots, level):
+		if check.clears != clears or check.best_rank != best_rank or check.best_ticks != best_ticks or check.ed != ed or check.items != items or check.character_name != character_name or check.class_id != class_id or check.level != level or check.exp != exp or check.last_setup != last_setup or check.skill_slots != SkillBook.effective(skill_slots, level) or check.equipped_weapon != equipped_weapon or check.equipped_armor != equipped_armor or check.equipped_accessory != equipped_accessory:
 			error = ERR_FILE_CORRUPT
 	if error != OK:
 		push_warning("SaveGame: could not save %s (error %d); the previous save is kept" % [path, error])

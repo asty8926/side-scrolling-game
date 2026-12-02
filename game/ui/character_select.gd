@@ -146,7 +146,9 @@ func _play(save: SaveGame) -> void:
 	var path: String = _slot_path(_index)
 	SaveGame.default_path = path
 	chosen_path = path
+	SaveGame.invalidate()
 	SimSetup.set_skill_loadout(SkillBook.effective(save.skill_slots, save.level))
+	GearBook.apply_save(save)
 	var next: StringName = save.last_setup
 	if not SimSetup.has_setup(next):
 		next = &"town"
@@ -154,7 +156,10 @@ func _play(save: SaveGame) -> void:
 	if driver != null:
 		if driver.setup != next:
 			driver.change_setup(next)
-		# Already in that room (first boot if main.tscn is town later).
+		else:
+			# Same room: apply this save's gear without rebuilding (and without
+			# stacking on a previous character's bonuses).
+			SimSetup.apply_gear_bonus(driver.world)
 
 
 func _finish_create() -> void:
@@ -191,6 +196,7 @@ func _finish_delete() -> void:
 		chosen_path = ""
 		SaveGame.default_path = SaveGame.PATH
 		SimSetup.reset_skill_loadout()
+		SimSetup.reset_gear_bonus()
 	_mode = "list"
 	_refresh_slots()
 	_refresh()
@@ -254,6 +260,10 @@ func _set_chrome_visible(on: bool) -> void:
 		if child is PauseMenu:
 			if not on:
 				(child as PauseMenu).close()
+			continue
+		if child is InventoryWindow:
+			if not on:
+				(child as InventoryWindow).close()
 			continue
 		if child is ClassWindow:
 			if not on:

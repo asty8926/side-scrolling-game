@@ -24,6 +24,10 @@ static var pending_run_id: int = 0
 ## results total). The rest is still written to the slot, but not shown on
 ## a later run.
 static var pending_run_exp: int = 0
+## Tests set this to a fixed 0-99 so drops are deterministic; -1 rolls at random.
+static var last_drop_roll: int = -1
+static var last_drops: Array[StringName] = []
+static var pending_drops: Array[StringName] = []
 
 
 static func has_run() -> bool:
@@ -36,6 +40,7 @@ static func reset_run() -> void:
 	run_start_level = 1
 	_run_setup = &""
 	_run_path = ""
+	last_drops = []
 
 
 ## Drops a pending award (tests only).
@@ -44,6 +49,7 @@ static func reset_pending() -> void:
 	pending_path = ""
 	pending_run_id = 0
 	pending_run_exp = 0
+	pending_drops = []
 
 
 func _ready() -> void:
@@ -77,16 +83,23 @@ func _hold_pending(path: String, amount: int) -> void:
 
 
 func _retry_pending() -> void:
-	if pending_kill_exp <= 0 or pending_path == "":
+	if (pending_kill_exp <= 0 and pending_drops.is_empty()) or pending_path == "":
 		return
 	var save: SaveGame = SaveGame.load_from(pending_path)
-	Progression.grant(save, pending_kill_exp)
+	if pending_kill_exp > 0:
+		Progression.grant(save, pending_kill_exp)
+	for drop_id: StringName in pending_drops:
+		if save.items.has(drop_id):
+			save.items[drop_id] += 1
+		else:
+			save.items[drop_id] = 1
 	if save.save_to(pending_path) != OK:
 		push_warning("ProgressTracker: cannot write %s" % pending_path)
 		return
 	# Only the originating run's results should count this award.
 	if has_run() and pending_path == _run_path and pending_run_id == _run_id:
 		run_kill_exp += pending_run_exp
+		last_drops.append_array(pending_drops)
 	reset_pending()
 
 
@@ -107,6 +120,8 @@ func _on_ticked(_tick: int) -> void:
 	if not has_run() or path != _run_path:
 		_begin_run(path, driver.setup)
 	var gained: int = 0
+	var drops: Array[StringName] = []
+	last_drops = []
 	for event: SimEvent in driver.world.events:
 		if event.type != &"death":
 			continue
@@ -119,13 +134,31 @@ func _on_ticked(_tick: int) -> void:
 			continue
 		if fighter.character >= driver.world.characters.size():
 			continue
-		gained += Progression.kill_exp(driver.world.characters[fighter.character].id)
-	if gained <= 0:
+		var monster_id: StringName = driver.world.characters[fighter.character].id
+		gained += Progression.kill_exp(monster_id)
+		var roll: int = last_drop_roll if last_drop_roll >= 0 else randi() % 100
+		var drop_id: StringName = GearBook.roll_drop(monster_id, roll)
+		if drop_id != &"":
+			drops.append(drop_id)
+	if gained <= 0 and drops.is_empty():
 		return
 	var save: SaveGame = SaveGame.load_from(path)
-	Progression.grant(save, gained)
+	if gained > 0:
+		Progression.grant(save, gained)
+	for drop_id: StringName in drops:
+		if save.items.has(drop_id):
+			save.items[drop_id] += 1
+		else:
+			save.items[drop_id] = 1
 	if save.save_to(path) != OK:
-		_hold_pending(path, gained)
+		if gained > 0:
+			_hold_pending(path, gained)
+		if not drops.is_empty():
+			if pending_path == "" or pending_path == path:
+				pending_path = path
+				pending_drops.append_array(drops)
 		push_warning("ProgressTracker: cannot write %s" % path)
 		return
-	run_kill_exp += gained
+	if gained > 0:
+		run_kill_exp += gained
+	last_drops = drops

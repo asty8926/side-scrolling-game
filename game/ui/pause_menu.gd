@@ -10,6 +10,7 @@ extends CanvasLayer
 @export var sound_fx: SoundFx
 @export var character_select: CharacterSelectView
 @export var skill_window: SkillWindow
+@export var inventory_window: InventoryWindow
 @export var class_window: ClassWindow
 
 ## Gameplay actions and what they do, in the order shown.
@@ -25,6 +26,7 @@ const CONTROLS: Array[Array] = [
 	[&"skill_3", "skill 3"],
 	[&"skill_4", "skill 4"],
 	[&"skill_menu", "skill window"],
+	[&"inventory_menu", "inventory"],
 	[&"awaken", "awaken"],
 	[&"interact", "talk (town)"],
 ]
@@ -75,6 +77,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
+## Puts keyboard focus back on Resume (inventory closes over an open pause menu).
+func restore_keyboard_focus() -> void:
+	if is_open() and _resume_button != null:
+		_resume_button.grab_focus()
+
+
 func open() -> void:
 	if is_open():
 		return
@@ -105,6 +113,12 @@ func open_skill_window() -> void:
 	close()
 	if skill_window != null:
 		skill_window.open()
+
+
+func open_inventory_window() -> void:
+	close()
+	if inventory_window != null:
+		inventory_window.open()
 
 
 func open_class_window() -> void:
@@ -210,6 +224,7 @@ func _build() -> void:
 	_sound_button = _button(column, "Sound", "SoundButton", cycle_volume)
 	_button(column, "Characters", "CharactersButton", open_character_select)
 	_button(column, "Skills", "SkillsButton", open_skill_window)
+	_button(column, "Inventory", "InventoryButton", open_inventory_window)
 	_button(column, "Class", "ClassButton", open_class_window)
 	var rooms: HBoxContainer = HBoxContainer.new()
 	rooms.name = "Rooms"

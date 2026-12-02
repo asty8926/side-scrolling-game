@@ -26,12 +26,16 @@ static func run(replay: Replay) -> Result:
 		result.problems = invalid
 		return result
 	var previous: Array[StringName] = SimSetup.skill_loadout.duplicate()
+	var previous_attack: int = SimSetup.bonus_attack
+	var previous_hp: int = SimSetup.bonus_max_hp
 	var slots: Array[StringName] = []
 	for text: String in replay.skill_slots:
 		slots.append(StringName(text))
 	SimSetup.set_skill_loadout(slots)
+	SimSetup.set_gear_bonus(replay.bonus_attack, replay.bonus_max_hp)
 	result = _play(replay)
 	SimSetup.set_skill_loadout(previous)
+	SimSetup.set_gear_bonus(previous_attack, previous_hp)
 	return result
 
 

@@ -42,6 +42,58 @@ static func reset_skill_loadout() -> void:
 	skill_loadout = []
 
 
+## Attack and max HP added to the ranger from equipped gear (0 = no bonus).
+static var bonus_attack: int = 0
+static var bonus_max_hp: int = 0
+
+
+static func set_gear_bonus(attack: int, max_hp: int) -> void:
+	bonus_attack = attack
+	bonus_max_hp = max_hp
+
+
+static func reset_gear_bonus() -> void:
+	bonus_attack = 0
+	bonus_max_hp = 0
+
+
+## Attack and max HP already added to the ranger in `world` (0 if none).
+static func applied_gear_bonus(world: SimWorld) -> Vector2i:
+	if world == null:
+		return Vector2i.ZERO
+	var base: CharacterData = load(RANGER) as CharacterData
+	if base == null:
+		return Vector2i.ZERO
+	for data: CharacterData in world.characters:
+		if data.id == &"ranger":
+			return Vector2i(data.attack - base.attack, data.max_hp - base.max_hp)
+	return Vector2i.ZERO
+
+
+static func apply_gear_bonus(world: SimWorld) -> void:
+	if world == null:
+		return
+	var base: CharacterData = load(RANGER) as CharacterData
+	if base == null:
+		return
+	for i: int in world.characters.size():
+		var data: CharacterData = world.characters[i]
+		if data.id != &"ranger":
+			continue
+		var copy: CharacterData = base.duplicate() as CharacterData
+		copy.attack += bonus_attack
+		copy.max_hp += bonus_max_hp
+		var old_max: int = data.max_hp
+		world.characters[i] = copy
+		for fighter: SimFighter in world.fighters:
+			if fighter.character == i:
+				if fighter.hp >= old_max:
+					fighter.hp = copy.max_hp
+				else:
+					fighter.hp = mini(fighter.hp, copy.max_hp)
+		return
+
+
 const TEST_ROOM: String = "res://data/rooms/test_room.tres"
 ## The town (docs/systems/11): its room alone is the sim; NPCs and the gate are view data.
 const TOWN: String = "res://data/town/town.tres"
@@ -117,6 +169,7 @@ static func _test_room(world_seed: int, room_path: String = TEST_ROOM) -> SimWor
 		push_error("SimSetup: cannot add the ranger from %s" % RANGER)
 		return null
 	world.fighters[0].home_x = world.fighters[0].x  # respawn point
+	apply_gear_bonus(world)
 	return world
 
 
