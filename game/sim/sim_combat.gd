@@ -1503,6 +1503,20 @@ static func _end_world_blackout(world: SimWorld) -> void:
 	world.skill_blackout_caster = -1
 
 
+## Ends a blackout started on the still-unfrozen cast tick when a caster hit
+## has already landed (an earlier projectile, or a same-tick melee).
+static func end_blackout_if_caster_hit(world: SimWorld) -> void:
+	if world.skill_blackout_ticks <= 0:
+		return
+	var casters: Array[SimFighter] = []
+	var caster: SimFighter = _fighter(world, world.skill_blackout_caster)
+	if caster != null:
+		casters.append(caster)
+	if _pending_from(world, casters) or _hit_event_from(world, casters):
+		_end_world_blackout(world)
+		_apply_impact_hitstop(world, casters)
+
+
 static func finish_blackout(world: SimWorld, casters: Array[SimFighter], stoics: Array[SimFighter] = []) -> void:
 	for caster: SimFighter in casters:
 		resolve_hits(world, caster)

@@ -429,6 +429,9 @@ func step(inputs: Array[InputFrame]) -> void:
 		SimCombat.resolve_hits(self, fighter)
 	SimCombat.apply_hits(self)
 	SimCombat.step_projectiles(self)
+	# begin_tick may have started a blackout on this still-unfrozen tick;
+	# a caster hit (melee or a shot already in flight) must end it now.
+	SimCombat.end_blackout_if_caster_hit(self)
 	for fighter: SimFighter in fighters:
 		SimCombat.fire_projectiles(self, fighter)
 	for fighter: SimFighter in fighters:

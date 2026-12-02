@@ -423,3 +423,38 @@ func test_shared_tick_impact_keeps_the_longer_hitstop() -> void:
 	assert_eq(dummy.hitstop, slam.hitstop_ticks)
 	assert_eq(ranger.hitstop, rail.hitstop_ticks)
 
+
+func test_a_hit_on_the_cast_tick_ends_the_blackout() -> void:
+	# A shot already in flight that lands on the tick a new Special Active
+	# starts must end the new blackout (the live path never calls finish_blackout).
+	var pack: Array = _world_with_phoru()
+	var world: SimWorld = pack[0]
+	var ranger: SimFighter = pack[1]
+	var phoru: SimFighter = pack[2]
+	var moveset: MoveSet = world.characters[ranger.character].moveset
+	var rail_index: int = moveset.index_of(&"ranger_rail_stinger")
+	assert_gt(rail_index, -1)
+	var shot: SimProjectile = SimProjectile.new()
+	shot.id = world.take_id()
+	shot.owner = ranger.id
+	shot.character = ranger.character
+	shot.move = rail_index
+	shot.index = 0
+	shot.x = phoru.x
+	shot.y = phoru.y
+	shot.dir = ranger.facing
+	shot.ticks_left = 10
+	world.projectiles.append(shot)
+	ranger.mp = 200 * SimFighter.MP_UNIT
+	_step(world, S)
+	assert_eq(_move_id(world, ranger), &"ranger_assault_kick")
+	assert_eq(world.skill_blackout_ticks, 0, "a landing hit on the cast tick ends the freeze")
+	assert_eq(world.skill_blackout_caster, -1)
+	var hit: bool = false
+	for event: SimEvent in world.events:
+		if event.type == &"hit" and event.actor == ranger.id:
+			hit = true
+			break
+	assert_true(hit, "the earlier shot still lands")
+	var rail: MoveData = moveset.moves[rail_index]
+	assert_eq(phoru.hitstop, rail.hitstop_ticks, "the target keeps the shot's own hit-stop")

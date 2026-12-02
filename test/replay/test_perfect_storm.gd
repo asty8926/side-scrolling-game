@@ -79,7 +79,7 @@ func test_rena_is_invincible_while_casting_and_backflips() -> void:
 	# invincible_to window of the move itself.
 	_cast_idle(world, 30)
 	assert_lt(ranger.x, x, "the backflip moves her back")
-	assert_false(ranger.is_invulnerable(), "not after the blackout")
+	assert_true(SimCombat.can_be_hit_in(world, ranger), "not after the blackout")
 
 
 func test_a_second_cast_waits_for_the_cooldown() -> void:
