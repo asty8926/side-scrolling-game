@@ -143,6 +143,7 @@ func test_kill_exp_is_kept_across_dungeon_stages() -> void:
 	driver.ticked.emit(world.tick)
 	var first: int = Progression.kill_exp(data.id)
 	assert_eq(ProgressTracker.run_kill_exp, first)
+	world.events.clear()
 	driver.setup = &"dungeon_2"
 	driver.ticked.emit(world.tick)
 	assert_eq(ProgressTracker.run_kill_exp, first, "a later stage does not drop earlier kills")
