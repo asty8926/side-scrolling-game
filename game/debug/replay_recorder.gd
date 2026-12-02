@@ -51,6 +51,9 @@ func start() -> void:
 	_replay.setup = _driver.setup
 	_replay.start_snapshot = _driver.world.snapshot()
 	_replay.version_tag = "sim-v%d godot-%s" % [SimWorld.SNAPSHOT_VERSION, Engine.get_version_info().get("string", "?")]
+	_replay.skill_slots = PackedStringArray()
+	for id: StringName in SimSetup.skill_loadout:
+		_replay.skill_slots.append(String(id))
 	print("ReplayRecorder: recording started at tick %d (F9 to stop)" % _driver.world.tick)
 
 

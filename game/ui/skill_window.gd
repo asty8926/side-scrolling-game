@@ -134,17 +134,37 @@ func _assign() -> void:
 		_error.text = "Unlocks at level %d." % SkillBook.unlock_level(id)
 		_refresh()
 		return
-	# Move the skill if it already sits in another slot.
+	if _slots[_slot_index] == id:
+		_error.text = ""
+		_refresh()
+		return
 	for i: int in SkillBook.SLOT_COUNT:
-		if _slots[i] == id:
-			_slots[i] = &""
+		if i != _slot_index and _slots[i] == id:
+			_error.text = "Already assigned to another key."
+			_refresh()
+			return
+	if _slot_cooling(_slot_index):
+		_error.text = "That key is still cooling down."
+		_refresh()
+		return
 	_slots[_slot_index] = id
 	_commit()
 
 
 func _clear_slot() -> void:
+	if _slot_cooling(_slot_index):
+		_error.text = "That key is still cooling down."
+		_refresh()
+		return
 	_slots[_slot_index] = &""
 	_commit()
+
+
+## Remaining cooldown ticks on a slot, or 0 when no live fighter is wired.
+func _slot_cooling(slot: int) -> bool:
+	if driver == null or driver.world == null or driver.world.fighters.is_empty():
+		return false
+	return driver.world.fighters[0].skill_cooldown(slot) > 0
 
 
 func _commit() -> void:

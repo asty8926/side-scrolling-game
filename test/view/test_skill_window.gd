@@ -81,7 +81,7 @@ func test_a_level_one_window_lists_locked_skills_and_starts_with_defaults() -> v
 	assert_string_contains(view._slot_labels[2].text, "—")
 
 
-func test_assign_moves_a_skill_and_writes_the_slot() -> void:
+func test_assign_rejects_a_duplicate() -> void:
 	_make_save(10)
 	var view: SkillWindow = _view()
 	# Skills list: 0 Rail, 1 Assault, 2 Storm, 3 Crescent. Focus starts on the list.
@@ -90,11 +90,57 @@ func test_assign_moves_a_skill_and_writes_the_slot() -> void:
 	_press(view, &"down")
 	_press(view, &"left")
 	_press(view, &"attack_z")
-	assert_eq(view._slots[0], SkillBook.CRESCENT_KICK)
-	assert_eq(view._slots[3], &"")
+	assert_eq(view._slots[0], SkillBook.RAIL_STINGER)
+	assert_eq(view._slots[3], SkillBook.CRESCENT_KICK)
+	assert_string_contains(view._error.text, "Already assigned")
 	var loaded: SaveGame = SaveGame.load_from(SaveSlots.path_for(0))
-	assert_eq(loaded.skill_slots[0], SkillBook.CRESCENT_KICK)
-	assert_eq(SimSetup.skill_loadout[0], SkillBook.CRESCENT_KICK)
+	assert_eq(loaded.skill_slots[0], SkillBook.RAIL_STINGER)
+	assert_eq(SimSetup.skill_loadout[0], SkillBook.RAIL_STINGER)
+
+
+func test_assign_writes_an_empty_slot() -> void:
+	_make_save(1)
+	var view: SkillWindow = _view()
+	_press(view, &"left")
+	_press(view, &"attack_x")
+	assert_eq(view._slots[0], &"")
+	_press(view, &"right")
+	_press(view, &"attack_z")
+	assert_eq(view._slots[0], SkillBook.RAIL_STINGER)
+	var loaded: SaveGame = SaveGame.load_from(SaveSlots.path_for(0))
+	assert_eq(loaded.skill_slots[0], SkillBook.RAIL_STINGER)
+
+
+func test_a_cooling_slot_cannot_be_cleared_or_reassigned() -> void:
+	_make_save(1)
+	var driver: SimDriver = SimDriver.new()
+	driver.setup = &"training"
+	driver.paused = true
+	add_child_autofree(driver)
+	await get_tree().process_frame
+	assert_false(driver.world.fighters.is_empty())
+	driver.world.fighters[0].set_skill_cooldown(0, 30)
+	var view: SkillWindow = SkillWindow.new()
+	view.swallow_input = false
+	view.driver = driver
+	add_child_autofree(view)
+	view.open()
+	_press(view, &"left")
+	_press(view, &"attack_x")
+	assert_eq(view._slots[0], SkillBook.RAIL_STINGER)
+	assert_string_contains(view._error.text, "cooling down")
+	_press(view, &"attack_x")
+	# Clear slot 1 (ready), then try to put Assault on the cooling key.
+	_press(view, &"down")
+	_press(view, &"attack_x")
+	assert_eq(view._slots[1], &"")
+	_press(view, &"up")
+	_press(view, &"right")
+	_press(view, &"down")
+	_press(view, &"left")
+	_press(view, &"attack_z")
+	assert_eq(view._slots[0], SkillBook.RAIL_STINGER)
+	assert_string_contains(view._error.text, "cooling down")
 
 
 func test_a_locked_skill_is_not_assigned() -> void:

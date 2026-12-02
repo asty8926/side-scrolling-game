@@ -223,5 +223,7 @@ driver = NodePath("../SimDriver")
 script = ExtResource("36_progress")
 driver = NodePath("../SimDriver")
 
-[node name="SkillWindow" type="CanvasLayer" parent="."]
+[node name="SkillWindow" type="CanvasLayer" parent="." node_paths=PackedStringArray("driver", "character_select")]
 script = ExtResource("37_skills")
+driver = NodePath("../SimDriver")
+character_select = NodePath("../CharacterSelect")
