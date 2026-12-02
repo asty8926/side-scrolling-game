@@ -10,11 +10,20 @@ static var run_kill_exp: int = 0
 static var run_start_level: int = 1
 static var _run_setup: StringName = &""
 static var _run_path: String = ""
+## Monotonic id of the current results run. A pending award stores the id
+## it came from, so a retry after leaving and coming back cannot appear on
+## the next results screen.
+static var _run_id: int = 0
 ## Kill EXP granted in memory but not yet written (retried on the next tick).
 ## Kept with `pending_path` so a later slot change or leaving the dungeon
 ## cannot drop it or give it to another character.
 static var pending_kill_exp: int = 0
 static var pending_path: String = ""
+static var pending_run_id: int = 0
+## The part of `pending_kill_exp` that belongs to `pending_run_id` (for the
+## results total). The rest is still written to the slot, but not shown on
+## a later run.
+static var pending_run_exp: int = 0
 
 
 static func has_run() -> bool:
@@ -33,6 +42,8 @@ static func reset_run() -> void:
 static func reset_pending() -> void:
 	pending_kill_exp = 0
 	pending_path = ""
+	pending_run_id = 0
+	pending_run_exp = 0
 
 
 func _ready() -> void:
@@ -49,6 +60,20 @@ func _begin_run(path: String, setup: StringName) -> void:
 	run_kill_exp = 0
 	_run_setup = setup
 	_run_path = path
+	_run_id += 1
+
+
+func _hold_pending(path: String, amount: int) -> void:
+	if pending_path != "" and pending_path != path:
+		push_warning("ProgressTracker: still cannot write %s" % pending_path)
+		return
+	pending_path = path
+	pending_kill_exp += amount
+	if pending_run_id != _run_id:
+		pending_run_id = _run_id
+		pending_run_exp = amount
+	else:
+		pending_run_exp += amount
 
 
 func _retry_pending() -> void:
@@ -59,11 +84,10 @@ func _retry_pending() -> void:
 	if save.save_to(pending_path) != OK:
 		push_warning("ProgressTracker: cannot write %s" % pending_path)
 		return
-	# Only the current run's results should count this award.
-	if has_run() and pending_path == _run_path:
-		run_kill_exp += pending_kill_exp
-	pending_kill_exp = 0
-	pending_path = ""
+	# Only the originating run's results should count this award.
+	if has_run() and pending_path == _run_path and pending_run_id == _run_id:
+		run_kill_exp += pending_run_exp
+	reset_pending()
 
 
 func _on_ticked(_tick: int) -> void:
@@ -96,20 +120,12 @@ func _on_ticked(_tick: int) -> void:
 		if fighter.character >= driver.world.characters.size():
 			continue
 		gained += Progression.kill_exp(driver.world.characters[fighter.character].id)
-	# A pending award stays on its original path; only fold it in here
-	# when this tick is still writing that same slot.
-	var to_grant: int = gained
-	if pending_path == path:
-		to_grant += pending_kill_exp
-	if to_grant <= 0:
+	if gained <= 0:
 		return
 	var save: SaveGame = SaveGame.load_from(path)
-	Progression.grant(save, to_grant)
+	Progression.grant(save, gained)
 	if save.save_to(path) != OK:
-		pending_kill_exp = to_grant
-		pending_path = path
+		_hold_pending(path, gained)
 		push_warning("ProgressTracker: cannot write %s" % path)
 		return
-	pending_kill_exp = 0
-	pending_path = ""
-	run_kill_exp += to_grant
+	run_kill_exp += gained

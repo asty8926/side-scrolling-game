@@ -267,7 +267,7 @@ func test_a_pending_kill_is_not_given_to_another_character() -> void:
 	assert_eq(first.save_to(PATH), OK)
 	var other: String = PATH + ".b"
 	var second: SaveGame = SaveGame.new()
-	second.character_name = "Mira"
+	second.character_name = "Asty"
 	assert_eq(second.save_to(other), OK)
 	var driver: SimDriver = SimDriver.new()
 	driver.reload_on_change = false
@@ -306,3 +306,46 @@ func test_a_pending_kill_is_not_given_to_another_character() -> void:
 	assert_eq(SaveGame.load_from(PATH).exp, amount)
 	assert_eq(SaveGame.load_from(other).exp, 0, "the pending award stays on the original slot")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(other))
+
+
+
+func test_a_pending_kill_is_not_shown_on_a_later_run_of_the_same_slot() -> void:
+	var save: SaveGame = SaveGame.new()
+	save.character_name = "Asty"
+	assert_eq(save.save_to(PATH), OK)
+	var driver: SimDriver = SimDriver.new()
+	driver.reload_on_change = false
+	driver.paused = true
+	driver.setup = &"dungeon"
+	add_child_autofree(driver)
+	var tracker: ProgressTracker = ProgressTracker.new()
+	tracker.driver = driver
+	tracker.save_path = PATH
+	add_child_autofree(tracker)
+	await wait_physics_frames(1)
+	var world: SimWorld = driver.world
+	var monster: SimFighter = null
+	for f: SimFighter in world.fighters:
+		if world.is_monster(f):
+			monster = f
+			break
+	var amount: int = Progression.kill_exp(world.characters[monster.character].id)
+	monster.hp = 0
+	SimCombat._die(world, monster, world.characters[monster.character])
+	assert_eq(DirAccess.make_dir_absolute(ProjectSettings.globalize_path(PATH + ".new")), OK)
+	driver.ticked.emit(world.tick)
+	assert_eq(ProgressTracker.pending_kill_exp, amount)
+	driver.change_setup(&"town")
+	driver.ticked.emit(driver.world.tick)
+	assert_false(ProgressTracker.has_run())
+	assert_eq(ProgressTracker.pending_kill_exp, amount)
+	driver.change_setup(&"dungeon")
+	driver.ticked.emit(driver.world.tick)
+	assert_true(ProgressTracker.has_run())
+	assert_eq(ProgressTracker.run_kill_exp, 0, "the new run has not counted the old pending yet")
+	assert_eq(ProgressTracker.pending_kill_exp, amount)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH + ".new"))
+	driver.ticked.emit(driver.world.tick)
+	assert_eq(ProgressTracker.pending_kill_exp, 0)
+	assert_eq(SaveGame.load_from(PATH).exp, amount)
+	assert_eq(ProgressTracker.run_kill_exp, 0, "a write from a previous run is not shown on this run")
