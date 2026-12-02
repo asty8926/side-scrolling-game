@@ -308,6 +308,9 @@ func test_far_move_and_stoic_settings_are_validated() -> void:
 	king = (load(SimSetup.PHORU_KING) as CharacterData).duplicate() as CharacterData
 	king.ai_enrage_move = &"phoru_king_slam"
 	assert_false(king.validate().is_empty(), "enrage move is also the slam")
+	king = (load(SimSetup.PHORU_KING) as CharacterData).duplicate() as CharacterData
+	king.ai_enrage_range = 0
+	assert_false(king.validate().is_empty(), "enrage move with no reach")
 
 
 func test_a_boss_fight_is_deterministic() -> void:
@@ -329,15 +332,28 @@ func test_a_boss_fight_is_deterministic() -> void:
 	pass_test("600 ticks in lockstep")
 
 
-func test_enrage_uses_mid_range_when_there_is_no_far_move() -> void:
+func test_enrage_uses_its_own_reach_not_the_charge_range() -> void:
+	# The shockwave travels 4000 sub. At 6000 the old enrage guard still
+	# picked it because the charge range is 9000; the King should charge
+	# instead, and only shockwave inside 4000.
 	var setup: Array = _arena(0)
 	var world: SimWorld = setup[0]
 	var king: SimFighter = setup[1]
-	var data: CharacterData = (world.characters[king.character] as CharacterData).duplicate() as CharacterData
-	data.ai_far_move = &""
-	data.ai_far_range = 0
-	world.characters[king.character] = data
-	king.hp = data.max_hp / 2
+	king.hp = king.hp / 2
+	world.fighters[0].x = king.x - 6000
+	_idle(world, 2)
+	assert_eq(_move_id(world, king), &"phoru_king_charge", "phase 2 past the wave: close in with the charge")
+	setup = _arena(0)
+	world = setup[0]
+	king = setup[1]
+	king.hp = king.hp / 2
 	world.fighters[0].x = king.x - 3000
 	_idle(world, 2)
-	assert_eq(_move_id(world, king), &"phoru_king_shockwave", "phase 2 mid range without a far move")
+	assert_eq(_move_id(world, king), &"phoru_king_shockwave", "phase 2 inside the wave's reach")
+	setup = _arena(0)
+	world = setup[0]
+	king = setup[1]
+	king.hp = king.hp / 2
+	world.fighters[0].x = king.x - 10000
+	_idle(world, 2)
+	assert_eq(_move_id(world, king), &"", "phase 2 past the charge: walk, no shockwave")

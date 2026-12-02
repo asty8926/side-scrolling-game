@@ -15,8 +15,9 @@ extends RefCounted
 ## gets that move (a boss's jump smash; its horizontal speed is aimed so the landing smash meets the player). With `ai_anti_air_move`, a player
 ## in the air above it (more than a third of a body higher) and within the
 ## attack range gets that move (an uppercut or jump smash). When HP is at
-## most `ai_enrage_hp_pct` of max, `ai_enrage_move` replaces the close, mid
-## and far attacks (a boss's phase-2 shockwave).
+## most `ai_enrage_hp_pct` of max and the player is within `ai_enrage_range`,
+## `ai_enrage_move` is used (a boss's phase-2 shockwave). Farther than that,
+## the usual mid, far and walk choices still run, so the boss can close in.
 
 
 ## Buttons `f` holds this tick (an InputFrame bitmask), and its cooldown tick.
@@ -45,12 +46,7 @@ static func think(world: SimWorld, f: SimFighter) -> int:
 		return _press_ai_move(f, data, data.ai_anti_air_move)
 	var same_height: bool = absi(target.y - f.y) < height
 	var enraged: bool = data.ai_enrage_move != &"" and data.ai_enrage_hp_pct > 0 and data.max_hp > 0 and f.hp * 100 <= data.max_hp * data.ai_enrage_hp_pct
-	var enrage_range: int = data.ai_attack_range
-	if data.ai_mid_move != &"":
-		enrage_range = maxi(enrage_range, data.ai_mid_range)
-	if data.ai_far_move != &"":
-		enrage_range = maxi(enrage_range, data.ai_far_range)
-	if enraged and same_height and distance <= enrage_range and f.ai_ticks == 0:
+	if enraged and same_height and distance <= data.ai_enrage_range and f.ai_ticks == 0:
 		return _press_ai_move(f, data, data.ai_enrage_move)
 	if distance <= data.ai_attack_range and same_height and f.ai_ticks == 0:
 		return _press_ai_move(f, data, data.ai_attack_move)
