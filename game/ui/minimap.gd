@@ -42,7 +42,7 @@ func _ready() -> void:
 
 
 func _on_ticked(_tick: int) -> void:
-	visible = driver != null and SimSetup.STAGES.has(driver.setup) and driver.world.room != null
+	visible = driver != null and SimSetup.is_dungeon(driver.setup) and driver.world.room != null
 	if visible:
 		_map.queue_redraw()
 

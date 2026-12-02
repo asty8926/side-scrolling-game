@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="DungeonData" format=3 uid="uid://cq1p8ju6irwrt"]
+
+[ext_resource type="Script" uid="uid://dpcvw388kkoqe" path="res://game/sim/dungeon_data.gd" id="1_dungeon"]
+
+[resource]
+script = ExtResource("1_dungeon")
+id = &"forest_road"
+display_name = "Forest Road"
+recommended_level = 1
+stages = Array[StringName]([&"dungeon", &"dungeon_2", &"dungeon_3"])

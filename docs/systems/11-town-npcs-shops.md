@@ -63,11 +63,11 @@ sources:
 - `TownView` (main.tscn) draws each NPC as a capsule with a name and role label, and the gate as a pale portal at the east end.
   - Near an NPC (within 1.2 m), a prompt "[F]  Talk to …" appears. **Interact** is physical F, a new action listed in the pause menu.
   - Interact or Z shows the next line. The sim waits while the box is open (`menu_paused`).
-  - Walking into the gate starts dungeon stage 1.
+  - Walking into the gate opens the dungeon-select list (currently Forest Road). Interact or Z enters its first stage; X closes the list, and the player must step off the gate before it opens again.
 - NPCs and dialogue are view and app data, never sim state: talking is single-player UI, and co-op towns are a later concern (doc 12).
 - Not built yet: selling, using items, the blacksmith and accessory shops, portraits and typewriter text, minimap icons, and a real town backdrop (it reuses the training hall).
 
-Evidence: `docs/evidence/town.png`.
+Evidence: `docs/evidence/town.png`, dungeon select: `docs/evidence/dungeon-select.png`.
 
 ## Dialogue graphs (built)
 
@@ -97,7 +97,7 @@ Evidence: `docs/evidence/town.png`.
 - `TownView` (main.tscn) draws each NPC as a capsule with a name and role label, and the gate as a pale portal at the east end.
   - Near an NPC (within 1.2 m), a prompt "[F]  Talk to …" appears. **Interact** is physical F, a new action listed in the pause menu.
   - Interact or Z shows the next line. The sim waits while the box is open (`menu_paused`).
-  - Walking into the gate starts dungeon stage 1.
+  - Walking into the gate opens the dungeon-select list (currently Forest Road). Interact or Z enters its first stage; X closes the list, and the player must step off the gate before it opens again.
 - NPCs and dialogue are view and app data, never sim state: talking is single-player UI, and co-op towns are a later concern (doc 12).
 - Not built yet: shops and currency, portraits and typewriter text, minimap icons, and a real town backdrop (it reuses the training hall).
 
