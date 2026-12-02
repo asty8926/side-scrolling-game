@@ -218,7 +218,7 @@ func validate() -> Array[String]:
 		if ai_far_move != &"" and ai_mid_range >= ai_far_range:
 			problems.append("ai_mid_range must be < ai_far_range")
 	_check_ai_optional_move(problems, "ai_enrage_move", ai_enrage_move, [ai_attack_move, ai_far_move, ai_anti_air_move, ai_mid_move] as Array[StringName])
-	if ai_enrage_move != &"" and ai_enrage_hp_pct < 1:
+	if ai_enrage_move != &"" and (ai_enrage_hp_pct < 1 or ai_enrage_hp_pct > 100):
 		problems.append("ai_enrage_hp_pct must be in [1, 100] when ai_enrage_move is set")
 	if mana_break_rate < 0 or mana_break_min < 1 or mana_break_invuln_ticks < 0:
 		problems.append("mana_break_rate and mana_break_invuln_ticks must be >= 0 and mana_break_min >= 1")
