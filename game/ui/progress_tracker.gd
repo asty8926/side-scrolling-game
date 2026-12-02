@@ -10,25 +10,46 @@ static var run_kill_exp: int = 0
 static var run_start_level: int = 1
 static var _run_setup: StringName = &""
 static var _run_path: String = ""
+## Monotonic id of the current results run. A pending award stores the id
+## it came from, so a retry after leaving and coming back cannot appear on
+## the next results screen.
+static var _run_id: int = 0
 ## Kill EXP granted in memory but not yet written (retried on the next tick).
+## Kept with `pending_path` so a later slot change or leaving the dungeon
+## cannot drop it or give it to another character.
 static var pending_kill_exp: int = 0
+static var pending_path: String = ""
+static var pending_run_id: int = 0
+## The part of `pending_kill_exp` that belongs to `pending_run_id` (for the
+## results total). The rest is still written to the slot, but not shown on
+## a later run.
+static var pending_run_exp: int = 0
 ## Tests set this to a fixed 0-99 so drops are deterministic; -1 rolls at random.
 static var last_drop_roll: int = -1
 static var last_drops: Array[StringName] = []
-var _drops: Array[StringName] = []
+static var pending_drops: Array[StringName] = []
 
 
 static func has_run() -> bool:
 	return _run_setup != &""
 
 
+## Clears the results-screen totals. Does not drop a pending award.
 static func reset_run() -> void:
 	run_kill_exp = 0
 	run_start_level = 1
 	_run_setup = &""
 	_run_path = ""
-	pending_kill_exp = 0
 	last_drops = []
+
+
+## Drops a pending award (tests only).
+static func reset_pending() -> void:
+	pending_kill_exp = 0
+	pending_path = ""
+	pending_run_id = 0
+	pending_run_exp = 0
+	pending_drops = []
 
 
 func _ready() -> void:
@@ -43,14 +64,50 @@ func _begin_run(path: String, setup: StringName) -> void:
 	var save: SaveGame = SaveGame.load_from(path)
 	run_start_level = save.level
 	run_kill_exp = 0
-	pending_kill_exp = 0
 	_run_setup = setup
 	_run_path = path
+	_run_id += 1
+
+
+func _hold_pending(path: String, amount: int) -> void:
+	if pending_path != "" and pending_path != path:
+		push_warning("ProgressTracker: still cannot write %s" % pending_path)
+		return
+	pending_path = path
+	pending_kill_exp += amount
+	if pending_run_id != _run_id:
+		pending_run_id = _run_id
+		pending_run_exp = amount
+	else:
+		pending_run_exp += amount
+
+
+func _retry_pending() -> void:
+	if (pending_kill_exp <= 0 and pending_drops.is_empty()) or pending_path == "":
+		return
+	var save: SaveGame = SaveGame.load_from(pending_path)
+	if pending_kill_exp > 0:
+		Progression.grant(save, pending_kill_exp)
+	for drop_id: StringName in pending_drops:
+		if save.items.has(drop_id):
+			save.items[drop_id] += 1
+		else:
+			save.items[drop_id] = 1
+	if save.save_to(pending_path) != OK:
+		push_warning("ProgressTracker: cannot write %s" % pending_path)
+		return
+	# Only the originating run's results should count this award.
+	if has_run() and pending_path == _run_path and pending_run_id == _run_id:
+		run_kill_exp += pending_run_exp
+		last_drops.append_array(pending_drops)
+	reset_pending()
 
 
 func _on_ticked(_tick: int) -> void:
 	if driver == null or driver.world == null:
 		return
+	# Retry a failed write even after leaving the dungeon or changing slot.
+	_retry_pending()
 	if not SimSetup.is_dungeon(driver.setup):
 		if has_run():
 			reset_run()
@@ -63,7 +120,7 @@ func _on_ticked(_tick: int) -> void:
 	if not has_run() or path != _run_path:
 		_begin_run(path, driver.setup)
 	var gained: int = 0
-	_drops = []
+	var drops: Array[StringName] = []
 	last_drops = []
 	for event: SimEvent in driver.world.events:
 		if event.type != &"death":
@@ -82,20 +139,26 @@ func _on_ticked(_tick: int) -> void:
 		var roll: int = last_drop_roll if last_drop_roll >= 0 else randi() % 100
 		var drop_id: StringName = GearBook.roll_drop(monster_id, roll)
 		if drop_id != &"":
-			_drops.append(drop_id)
-	var to_grant: int = gained + pending_kill_exp
-	if to_grant <= 0 and _drops.is_empty():
+			drops.append(drop_id)
+	if gained <= 0 and drops.is_empty():
 		return
 	var save: SaveGame = SaveGame.load_from(path)
-	if to_grant > 0:
-		Progression.grant(save, to_grant)
-	for drop_id: StringName in _drops:
-		save.items[drop_id] = save.items.get(drop_id, 0) + 1
-		last_drops.append(drop_id)
+	if gained > 0:
+		Progression.grant(save, gained)
+	for drop_id: StringName in drops:
+		if save.items.has(drop_id):
+			save.items[drop_id] += 1
+		else:
+			save.items[drop_id] = 1
 	if save.save_to(path) != OK:
-		pending_kill_exp = to_grant
+		if gained > 0:
+			_hold_pending(path, gained)
+		if not drops.is_empty():
+			if pending_path == "" or pending_path == path:
+				pending_path = path
+				pending_drops.append_array(drops)
 		push_warning("ProgressTracker: cannot write %s" % path)
 		return
-	pending_kill_exp = 0
-	if to_grant > 0:
-		run_kill_exp += to_grant
+	if gained > 0:
+		run_kill_exp += gained
+	last_drops = drops

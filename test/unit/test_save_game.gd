@@ -7,6 +7,7 @@ const PATH: String = "user://test_save_game.cfg"
 
 func after_each() -> void:
 	ProgressTracker.reset_run()
+	ProgressTracker.reset_pending()
 	SaveGame.invalidate()
 	SaveGame.default_path = SaveGame.PATH
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
@@ -190,7 +191,8 @@ func test_a_save_with_bad_fields_is_backed_up_before_it_is_replaced() -> void:
 	config.set_value("dungeon", "clears", "lots")
 	config.save(PATH)
 	var save: SaveGame = SaveGame.load_from(PATH)
-	assert_true(save.rejected)
+	assert_true(save.repaired, "the bad field was reset")
+	assert_false(save.rejected, "the file was still readable")
 	save.record_clear(1, 300 * 60)
 	assert_eq(save.save_to(PATH), OK)
 	var kept: ConfigFile = ConfigFile.new()
@@ -198,6 +200,7 @@ func test_a_save_with_bad_fields_is_backed_up_before_it_is_replaced() -> void:
 	var clears: String = kept.get_value("dungeon", "clears", "")
 	assert_eq(clears, "lots")
 	assert_false(SaveGame.load_from(PATH).rejected)
+	assert_false(SaveGame.load_from(PATH).repaired)
 
 
 func test_the_results_screen_says_when_the_clear_and_ed_were_not_saved() -> void:
@@ -215,8 +218,10 @@ func test_a_bad_wallet_value_marks_the_save_for_backup() -> void:
 	config.set_value("save", "version", SaveGame.VERSION)
 	config.set_value("wallet", "ed", "rich")
 	config.save(PATH)
-	assert_true(SaveGame.load_from(PATH).rejected)
-	assert_false(SaveGame.is_current_save(PATH))
+	var loaded: SaveGame = SaveGame.load_from(PATH)
+	assert_true(loaded.repaired)
+	assert_false(loaded.rejected)
+	assert_false(SaveGame.is_current_save(PATH), "a repaired file is backed up before it is replaced")
 
 
 func test_a_purchase_that_cannot_be_saved_is_not_bought() -> void:
@@ -303,3 +308,15 @@ func test_a_shop_does_not_write_after_a_character_switch() -> void:
 	assert_eq(SaveGame.load_from(PATH).ed, 500)
 	assert_eq(SaveGame.load_from(PATH + ".b").ed, 20)
 	assert_eq(SaveGame.load_from(PATH + ".b").character_name, "Mira")
+
+
+
+func test_skill_slots_are_saved_and_loaded() -> void:
+	var save: SaveGame = SaveGame.new()
+	save.character_name = "Asty"
+	save.level = 10
+	save.skill_slots = [&"ranger_perfect_storm", &"ranger_rail_stinger", &"", &""]
+	assert_eq(save.save_to(PATH), OK)
+	var loaded: SaveGame = SaveGame.load_from(PATH)
+	assert_eq(loaded.skill_slots, SkillBook.effective(save.skill_slots, 10))
+	assert_false(loaded.repaired)

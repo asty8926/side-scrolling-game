@@ -26,6 +26,9 @@ const MASK: int = (1 << SHIFT) - 1
 @export var expected_final_hash: String = ""
 ## Expected events as SimEvent.to_text() lines (empty = not checked).
 @export var expected_events: PackedStringArray = PackedStringArray()
+## Skill slots in effect at the start of the recording (empty = the default
+## loadout). Playback applies this and restores the previous global afterward.
+@export var skill_slots: PackedStringArray = PackedStringArray()
 
 
 static func pack(frame: InputFrame) -> int:

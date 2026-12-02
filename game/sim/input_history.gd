@@ -90,7 +90,14 @@ func double_tap(button: int, window_ticks: int) -> bool:
 
 
 ## Sim ticks covered by the frame `ago` ticks back: 1, plus the frozen ticks
-## folded into it.
+## folded into it. 0 when `ago` is outside the history. Public so the input
+## strip can draw one column per simulation tick.
+func span_ago(ago: int) -> int:
+	if ago < 0 or ago >= _count:
+		return 0
+	return _span(ago)
+
+
 func _span(ago: int) -> int:
 	var index: int = (_head - ago + CAPACITY) % CAPACITY
 	return 1 + ((_consumed[index] & FOLD_MASK) >> FOLD_SHIFT)

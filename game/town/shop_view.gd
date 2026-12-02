@@ -4,6 +4,9 @@ extends PanelContainer
 ## counter, ↑/↓ to choose, Interact/Z to buy, the last row (or X) leaves.
 ## Every purchase is written to the save at once.
 
+## Emitted when a visible shop closes (including an automatic slot-change close).
+signal closed
+
 ## Empty: use SaveGame.default_path at open/buy time (so a character
 ## switch in town charges the new slot). Tests set a scratch path.
 var save_path: String = ""
@@ -65,9 +68,12 @@ func open(stock: ShopData) -> void:
 
 
 func close() -> void:
+	var was_open: bool = visible
 	visible = false
 	shop = null
 	_loaded_path = ""
+	if was_open:
+		closed.emit()
 
 
 ## Moves the highlight by `step`, wrapping over the items and "Leave".

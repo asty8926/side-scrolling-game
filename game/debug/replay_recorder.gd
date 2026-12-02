@@ -11,6 +11,8 @@ const SAVE_DIR: String = "user://replays"
 @export var enabled: bool = true
 
 var _driver: SimDriver
+## The recorder that is capturing right now, if any.
+static var _active: ReplayRecorder = null
 var _replay: Replay
 var _live_hash_at_end: String = ""
 
@@ -26,6 +28,10 @@ func _ready() -> void:
 
 func is_recording() -> bool:
 	return _replay != null
+
+
+static func is_active() -> bool:
+	return _active != null and _active.is_recording()
 
 
 ## Ticks recorded so far (0 when not recording).
@@ -51,21 +57,40 @@ func start() -> void:
 	_replay.setup = _driver.setup
 	_replay.start_snapshot = _driver.world.snapshot()
 	_replay.version_tag = "sim-v%d godot-%s" % [SimWorld.SNAPSHOT_VERSION, Engine.get_version_info().get("string", "?")]
+	_replay.skill_slots = PackedStringArray()
+	for id: StringName in SimSetup.skill_loadout:
+		_replay.skill_slots.append(String(id))
+	_active = self
 	print("ReplayRecorder: recording started at tick %d (F9 to stop)" % _driver.world.tick)
 
 
-## Stops, bakes expected hashes/events, saves. Returns the saved path or "".
+## Drops an in-progress recording without saving.
+func abort() -> void:
+	_replay = null
+	if _active == self:
+		_active = null
+
+
+func _exit_tree() -> void:
+	abort()
+
+
+## Stops, bakes expected hashes/events, and saves. Returns the saved path or
+## "" when the recording cannot be reproduced.
 func stop_and_save() -> String:
 	if _replay == null:
 		return ""
 	var replay: Replay = _replay
 	_replay = null
+	if _active == self:
+		_active = null
 	_live_hash_at_end = _driver.world.state_hash()
 	if not ReplayRunner.bake_expectations(replay):
 		push_error("ReplayRecorder: cannot re-run the recording, not saved")
 		return ""
 	if replay.expected_final_hash != _live_hash_at_end:
-		push_error("ReplayRecorder: replaying the recording does not reproduce the live game (desync): live %s, replay %s" % [_live_hash_at_end, replay.expected_final_hash])
+		push_error("ReplayRecorder: replaying the recording does not reproduce the live game (desync): live %s, replay %s; not saved" % [_live_hash_at_end, replay.expected_final_hash])
+		return ""
 	var err: Error = DirAccess.make_dir_recursive_absolute(SAVE_DIR)
 	if err != OK:
 		push_error("ReplayRecorder: cannot create %s: %s" % [SAVE_DIR, error_string(err)])

@@ -145,8 +145,8 @@ func _confirm() -> void:
 func _play(save: SaveGame) -> void:
 	var path: String = _slot_path(_index)
 	SaveGame.default_path = path
-	SaveGame.invalidate()
 	chosen_path = path
+	SaveGame.invalidate()
 	SimSetup.set_skill_loadout(SkillBook.effective(save.skill_slots, save.level))
 	GearBook.apply_save(save)
 	var next: StringName = save.last_setup
@@ -247,6 +247,20 @@ func _set_chrome_visible(on: bool) -> void:
 		return
 	for child: Node in parent_node.get_children():
 		if child == self or not (child is CanvasLayer):
+			continue
+		# Modal overlays have their own open/close. Hiding them with the
+		# HUD is fine; forcing them visible would skip SkillWindow.open().
+		if child is SkillWindow:
+			if not on:
+				(child as SkillWindow).close()
+			continue
+		if child is PauseMenu:
+			if not on:
+				(child as PauseMenu).close()
+			continue
+		if child is InventoryWindow:
+			if not on:
+				(child as InventoryWindow).close()
 			continue
 		(child as CanvasLayer).visible = on
 

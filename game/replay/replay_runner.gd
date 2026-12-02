@@ -25,6 +25,18 @@ static func run(replay: Replay) -> Result:
 		result.ok = false
 		result.problems = invalid
 		return result
+	var previous: Array[StringName] = SimSetup.skill_loadout.duplicate()
+	var slots: Array[StringName] = []
+	for text: String in replay.skill_slots:
+		slots.append(StringName(text))
+	SimSetup.set_skill_loadout(slots)
+	result = _play(replay)
+	SimSetup.set_skill_loadout(previous)
+	return result
+
+
+static func _play(replay: Replay) -> Result:
+	var result: Result = Result.new()
 	var world: SimWorld = SimSetup.create(replay.setup, replay.world_seed)
 	if world == null:
 		result.ok = false
