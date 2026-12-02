@@ -45,9 +45,21 @@ const RESPAWN_COLOR: Color = Color(0.85, 0.95, 1.0, 0.6)
 
 var _pieces: Array[FxPiece] = []
 var _trail_ticks: Dictionary[int, int] = {}
+## Screen darken during a Special Active or Awakening freeze (view only).
+var _veil: ColorRect
 
 
 func _ready() -> void:
+	var layer: CanvasLayer = CanvasLayer.new()
+	layer.layer = 30
+	layer.name = "BlackoutLayer"
+	_veil = ColorRect.new()
+	_veil.name = "BlackoutVeil"
+	_veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_veil.color = Color(0.02, 0.02, 0.08, 0.0)
+	layer.add_child(_veil)
+	add_child(layer)
 	if driver == null:
 		return
 	if not driver.is_node_ready():
@@ -56,6 +68,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_update_blackout_veil()
 	var remaining: Array[FxPiece] = []
 	for piece: FxPiece in _pieces:
 		if piece.advance(delta):
@@ -68,6 +81,24 @@ func _process(delta: float) -> void:
 func _on_ticked(_tick: int) -> void:
 	if driver != null:
 		present(driver.world)
+	_update_blackout_veil()
+
+
+## Darkens the screen while a Special Active blackout or the Awakening freeze
+## is running. Ordinary short hit-stop is left alone.
+func _update_blackout_veil() -> void:
+	if _veil == null:
+		return
+	var alpha: float = 0.0
+	if driver != null and driver.world != null:
+		if driver.world.skill_blackout_ticks > 0:
+			alpha = 0.58
+		else:
+			for fighter: SimFighter in driver.world.fighters:
+				if fighter.player >= 0 and fighter.is_awakened() and fighter.hitstop > 4:
+					alpha = 0.58
+					break
+	_veil.color = Color(0.02, 0.02, 0.08, alpha)
 
 
 ## Spawns view FX for the events and trailing fighters in `world`.
