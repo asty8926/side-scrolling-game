@@ -14,7 +14,7 @@ Boot opens an Elsword-style character list, not a Continue / New Game title. You
 ## What is built
 
 - Six slots in `user://saves/slot_N.cfg`, format `SaveGame` version 2.
-- Version 1 `user://save.cfg` files still load. The first time the list is opened, a readable legacy file is copied into the first empty slot and named Rena. The original file is kept. A recoverable `.tmp` leftover from an interrupted write counts as a present file, both for the legacy save and for an already-occupied slot.
+- Version 1 `user://save.cfg` files still load. The first time the list is opened, a readable legacy file is copied into the first empty slot and named Rena. The original file is kept. A recoverable `.tmp` leftover from an interrupted write counts as a present file, both for the legacy save and for an already-occupied slot. An unreadable or unknown-version legacy file is skipped and the migration flag is left unset, so a later valid load can still be copied. A readable file with one invalid field still migrates: that field is reset to its default and the rest of the progress is kept.
 - Create: pick an empty slot, type a name (2–12 letters, digits, spaces, hyphens or apostrophes, at least one letter) [ours], confirm with Enter. The only class for now is Rena (Ranger). Play starts in town.
 - Select a named slot with Z to enter that character's last room (town until mid-run saves exist).
 - X on a named slot asks to delete it; Z confirms, X cancels. This cannot be undone.

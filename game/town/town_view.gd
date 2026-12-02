@@ -211,6 +211,11 @@ func _show_node() -> void:
 	_line.text = text
 
 
+func _on_shop_closed() -> void:
+	# Automatic close (a character switch) must also release the talk pause.
+	_close()
+
+
 func _close() -> void:
 	_talking = null
 	_runner = null
@@ -363,6 +368,7 @@ func _build() -> void:
 	_box.visible = false
 	_ui.add_child(_box)
 	_shop = ShopView.new()
+	_shop.closed.connect(_on_shop_closed)
 	_ui.add_child(_shop)
 	_select = DungeonSelectView.new()
 	_ui.add_child(_select)

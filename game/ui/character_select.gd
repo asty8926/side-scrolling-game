@@ -145,7 +145,6 @@ func _confirm() -> void:
 func _play(save: SaveGame) -> void:
 	var path: String = _slot_path(_index)
 	SaveGame.default_path = path
-	SaveGame.invalidate()
 	chosen_path = path
 	var next: StringName = save.last_setup
 	if not SimSetup.has_setup(next):
