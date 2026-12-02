@@ -1,4 +1,4 @@
-[gd_scene load_steps=31 format=3 uid="uid://ct4vh1ogesovc"]
+[gd_scene load_steps=32 format=3 uid="uid://ct4vh1ogesovc"]
 
 [ext_resource type="Script" uid="uid://dlr0ckqydok58" path="res://game/sim_driver.gd" id="1_driver"]
 [ext_resource type="Script" uid="uid://dmgaipp6eaeby" path="res://game/input/input_hint.gd" id="2_hint"]
