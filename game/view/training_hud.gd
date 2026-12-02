@@ -337,12 +337,12 @@ func _refresh_skill(world: SimWorld, fighter: SimFighter) -> void:
 		if event.type == &"skill_denied" and event.actor == fighter.id:
 			for skill: MoveData in skills:
 				if skill.id == event.move_id:
-					_denied_ticks[SimCombat.skill_slot(skill)] = DENIED_FLASH_TICKS
+					_denied_ticks[SimCombat.skill_slot_for(skill)] = DENIED_FLASH_TICKS
 	var shown: int = 0
 	for label: Label in _skill_labels:
 		label.visible = false
 	for skill: MoveData in skills:
-		var slot: int = SimCombat.skill_slot(skill)
+		var slot: int = SimCombat.skill_slot_for(skill)
 		if slot < 0 or slot >= _skill_labels.size():
 			continue
 		var label: Label = _skill_labels[slot]
@@ -376,14 +376,14 @@ static func skills_of(world: SimWorld, fighter: SimFighter) -> Array[MoveData]:
 
 ## Label of the key bound to a skill's slot (A on QWERTY, Q on AZERTY).
 static func skill_key(skill: MoveData) -> String:
-	var action: StringName = StringName("skill_%d" % (SimCombat.skill_slot(skill) + 1))
+	var action: StringName = StringName("skill_%d" % (SimCombat.skill_slot_for(skill) + 1))
 	return KeyLabel.for_action(action) if InputMap.has_action(action) else "?"
 
 
 ## Slot text: key, name, MP cost, and the cooldown while it runs.
 static func skill_text(skill: MoveData, fighter: SimFighter) -> String:
 	var skill_name: String = String(skill.id).trim_prefix("ranger_").capitalize()
-	var cooldown: int = fighter.skill_cooldown(SimCombat.skill_slot(skill))
+	var cooldown: int = fighter.skill_cooldown(SimCombat.skill_slot_for(skill))
 	var text: String = "[%s]  %s  %d MP" % [skill_key(skill), skill_name, skill.mp_cost]
 	if cooldown > 0:
 		text += "  -  %.1f s" % (float(cooldown) / 60.0)

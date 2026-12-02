@@ -5,6 +5,10 @@ extends ReplayTest
 const FIXTURE: String = "res://test/replay/fixtures/example_scripted_10s.tres"
 
 
+func after_each() -> void:
+	SimSetup.reset_skill_loadout()
+
+
 func test_fixture_reproduces_its_hashes() -> void:
 	var result: ReplayRunner.Result = assert_replay(FIXTURE)
 	if result != null:
@@ -59,3 +63,15 @@ func test_pack_round_trip_and_run_length() -> void:
 	assert_eq(replay.tick_count(), 3)
 	var back: InputFrame = replay.expand()[1]
 	assert_eq([back.held, back.pressed, back.released], [frame.held, frame.pressed, frame.released])
+
+
+
+func test_playback_ignores_the_process_loadout_and_restores_it() -> void:
+	var dirty: Array[StringName] = [SkillBook.CRESCENT_KICK, SkillBook.PERFECT_STORM, &"", &""]
+	SimSetup.set_skill_loadout(dirty)
+	var replay: Replay = load(FIXTURE) as Replay
+	var result: ReplayRunner.Result = ReplayRunner.run(replay)
+	assert_true(result.ok, "\n".join(result.problems))
+	assert_eq(SimSetup.skill_loadout, dirty, "the previous loadout is restored")
+	SimSetup.reset_skill_loadout()
+	assert_eq(result.final_hash, ReplayRunner.run(replay).final_hash)

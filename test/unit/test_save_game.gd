@@ -308,3 +308,15 @@ func test_a_shop_does_not_write_after_a_character_switch() -> void:
 	assert_eq(SaveGame.load_from(PATH).ed, 500)
 	assert_eq(SaveGame.load_from(PATH + ".b").ed, 20)
 	assert_eq(SaveGame.load_from(PATH + ".b").character_name, "Mira")
+
+
+
+func test_skill_slots_are_saved_and_loaded() -> void:
+	var save: SaveGame = SaveGame.new()
+	save.character_name = "Asty"
+	save.level = 10
+	save.skill_slots = [&"ranger_perfect_storm", &"ranger_rail_stinger", &"", &""]
+	assert_eq(save.save_to(PATH), OK)
+	var loaded: SaveGame = SaveGame.load_from(PATH)
+	assert_eq(loaded.skill_slots, SkillBook.effective(save.skill_slots, 10))
+	assert_false(loaded.repaired)

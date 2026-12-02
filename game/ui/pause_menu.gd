@@ -9,6 +9,7 @@ extends CanvasLayer
 @export var display_mode: DisplayMode
 @export var sound_fx: SoundFx
 @export var character_select: CharacterSelectView
+@export var skill_window: SkillWindow
 
 ## Gameplay actions and what they do, in the order shown.
 const CONTROLS: Array[Array] = [
@@ -18,10 +19,11 @@ const CONTROLS: Array[Array] = [
 	[&"down", "drop through a platform"],
 	[&"attack_z", "kick (Z strings)"],
 	[&"attack_x", "arrows (X strings)"],
-	[&"skill_1", "skill 1: Rail Stinger (100 MP)"],
-	[&"skill_2", "skill 2: Assault Kick (70 MP)"],
-	[&"skill_3", "skill 3: Perfect Storm (200 MP)"],
-	[&"skill_4", "skill 4: Crescent Kick (180 MP)"],
+	[&"skill_1", "skill 1"],
+	[&"skill_2", "skill 2"],
+	[&"skill_3", "skill 3"],
+	[&"skill_4", "skill 4"],
+	[&"skill_menu", "skill window"],
 	[&"awaken", "awaken"],
 	[&"interact", "talk (town)"],
 ]
@@ -96,6 +98,12 @@ func open_character_select() -> void:
 	close()
 	if character_select != null:
 		character_select.open()
+
+
+func open_skill_window() -> void:
+	close()
+	if skill_window != null:
+		skill_window.open()
 
 
 ## Leaves the menu and loads another room (a restart when it is the current one).
@@ -194,6 +202,7 @@ func _build() -> void:
 	_fullscreen_button = _button(column, "Fullscreen", "FullscreenButton", toggle_fullscreen)
 	_sound_button = _button(column, "Sound", "SoundButton", cycle_volume)
 	_button(column, "Characters", "CharactersButton", open_character_select)
+	_button(column, "Skills", "SkillsButton", open_skill_window)
 	var rooms: HBoxContainer = HBoxContainer.new()
 	rooms.name = "Rooms"
 	rooms.add_theme_constant_override("separation", 12)

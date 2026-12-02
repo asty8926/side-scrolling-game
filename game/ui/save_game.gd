@@ -2,8 +2,9 @@ class_name SaveGame
 extends RefCounted
 ## Player progress saved in user://save.cfg or a character slot
 ## (user://saves/slot_N.cfg; view and app only, never the sim;
-## docs/systems/12): the character's name, class, level and EXP, last room,
-## dungeon clears, the best overall rank and the fastest clear, ED and items.
+## docs/systems/12, 14): the character's name, class, level and EXP, skill
+## slots, last room, dungeon clears, the best overall rank and the fastest
+## clear, ED and items.
 ## Validated at load like GameSettings: a missing or invalid file or value
 ## keeps the default, with a warning, and never crashes. Version 1 files
 ## still load (no name, level 1) and are written back as version 2.
@@ -55,10 +56,12 @@ var character_name: String = ""
 var class_id: StringName = CLASS_RANGER
 ## Level, starting at 1.
 var level: int = 1
-## EXP toward the next level (level-up is a later PR).
+## EXP toward the next level.
 var exp: int = 0
 ## Last room to load after character select (town until mid-run saves exist).
 var last_setup: StringName = &"town"
+## Assigned Special Active ids for skill keys 1-4 (empty = defaults for the level).
+var skill_slots: Array[StringName] = []
 
 
 ## Unreadable file or unknown version: do not migrate or treat as current.
@@ -176,6 +179,25 @@ static func load_from(path: String = PATH) -> SaveGame:
 		else:
 			save.repaired = true
 			push_warning("SaveGame: character/last_setup must be a known room in %s" % path)
+		if config.has_section_key("character", "skill_0"):
+			var slots: Array[StringName] = []
+			for i: int in SkillBook.SLOT_COUNT:
+				var key: String = "skill_%d" % i
+				var value: Variant = config.get_value("character", key, "")
+				if value is String:
+					var text: String = value
+					var id: StringName = StringName(text)
+					if text == "" or SkillBook.is_known(id):
+						slots.append(id)
+					else:
+						slots.append(&"")
+						save.repaired = true
+						push_warning("SaveGame: character/%s must be a known skill or empty in %s" % [key, path])
+				else:
+					slots.append(&"")
+					save.repaired = true
+					push_warning("SaveGame: character/%s must be a skill id in %s" % [key, path])
+			save.skill_slots = slots
 	return save
 
 
@@ -214,6 +236,9 @@ func save_to(path: String = PATH) -> Error:
 	config.set_value("character", "level", level)
 	config.set_value("character", "exp", exp)
 	config.set_value("character", "last_setup", String(last_setup))
+	var slots: Array[StringName] = SkillBook.effective(skill_slots, level)
+	for i: int in SkillBook.SLOT_COUNT:
+		config.set_value("character", "skill_%d" % i, String(slots[i]))
 	# Staged writes go to <path>.new and only a verified save is ever kept as
 	# <path>.tmp, so load_from()'s .tmp fallback never shows an interrupted
 	# first write as saved.
@@ -229,7 +254,7 @@ func save_to(path: String = PATH) -> Error:
 	var error: Error = config.save(staged)
 	if error == OK:
 		var check: SaveGame = SaveGame.load_from(staged)
-		if check.clears != clears or check.best_rank != best_rank or check.best_ticks != best_ticks or check.ed != ed or check.items != items or check.character_name != character_name or check.class_id != class_id or check.level != level or check.exp != exp or check.last_setup != last_setup:
+		if check.clears != clears or check.best_rank != best_rank or check.best_ticks != best_ticks or check.ed != ed or check.items != items or check.character_name != character_name or check.class_id != class_id or check.level != level or check.exp != exp or check.last_setup != last_setup or check.skill_slots != SkillBook.effective(skill_slots, level):
 			error = ERR_FILE_CORRUPT
 	if error != OK:
 		push_warning("SaveGame: could not save %s (error %d); the previous save is kept" % [path, error])

@@ -29,6 +29,19 @@ const SETUPS: Array[StringName] = [&"empty", &"test_room", &"training", &"arena"
 const STAGES: Array[StringName] = [&"dungeon", &"dungeon_2", &"dungeon_3"]
 ## Dungeon catalog shown at the town gate (docs/systems/09, 11).
 const DUNGEON_PATHS: Array[String] = ["res://data/dungeons/forest_road.tres", "res://data/dungeons/pine_hollow.tres"]
+## Assigned Special Active ids for skill keys 1-4 (set from the character
+## save at play time). Empty: each skill uses the button on its MoveData.
+static var skill_loadout: Array[StringName] = []
+
+
+static func set_skill_loadout(slots: Array[StringName]) -> void:
+	skill_loadout = slots.duplicate()
+
+
+static func reset_skill_loadout() -> void:
+	skill_loadout = []
+
+
 const TEST_ROOM: String = "res://data/rooms/test_room.tres"
 ## The town (docs/systems/11): its room alone is the sim; NPCs and the gate are view data.
 const TOWN: String = "res://data/town/town.tres"
