@@ -156,6 +156,9 @@ func open_dungeon_select() -> void:
 	var dungeons: Array[DungeonData] = SimSetup.list_dungeons()
 	if dungeons.is_empty():
 		push_warning("TownView: no dungeons to enter")
+		# Same retry rule as a failed transition: step off before trying again,
+		# so a missing catalog does not warn every tick while standing on the gate.
+		_gate_wait_exit = true
 		return
 	_select.open(dungeons)
 	_prompt.visible = false
